@@ -54,9 +54,11 @@ class TemplateBlockSyncService:
 
     @staticmethod
     def _index_existing_blocks(existing_blocks: list[TemplateBlock]) -> dict[str, TemplateBlock]:
-        """Lập chỉ mục các TemplateBlock hiện có theo mã và tên block."""
+        """Lập chỉ mục các TemplateBlock hiện có theo sub_section_id, mã và tên block."""
         indexed = {}
         for b in existing_blocks:
+            if b.sub_section_id:
+                indexed[f"sub_id:{b.sub_section_id}"] = b
             cfg_code = (b.config or {}).get("code")
             if cfg_code:
                 indexed[cfg_code] = b
@@ -75,7 +77,11 @@ class TemplateBlockSyncService:
         block_map: dict[str, TemplateBlock],
     ) -> TemplateBlock:
         """Cập nhật hoặc tạo mới TemplateBlock tương ứng với một tiểu mục."""
-        block = block_map.get(sub.code) or block_map.get(sub.name)
+        block = (
+            block_map.get(f"sub_id:{sub.id}")
+            or block_map.get(sub.code)
+            or block_map.get(sub.name)
+        )
         if block:
             return cls._update_existing_block(block, sub, position)
 
@@ -108,6 +114,9 @@ class TemplateBlockSyncService:
         block.position = position
         block.is_active = True
         update_fields = ["name", "position", "is_active"]
+        if block.sub_section_id != sub.id:
+            block.sub_section = sub
+            update_fields.append("sub_section")
         if cfg_updated:
             block.config = cfg
             update_fields.append("config")
@@ -128,6 +137,7 @@ class TemplateBlockSyncService:
 
         return TemplateBlock.objects.create(
             template=template,
+            sub_section=sub,
             code=code,
             name=sub.name,
             block_type=block_type,

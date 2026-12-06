@@ -154,6 +154,7 @@ const TemplateBuilder = () => {
   const blockMap = useMemo(() => {
     const map = {};
     (blocks || []).forEach((b) => {
+      if (b.sub_section) map[`sub_${b.sub_section}`] = b;
       if (b.config?.code) map[b.config.code] = b;
       if (b.config?.table_code) map[b.config.table_code] = b;
       if (b.code) map[b.code] = b;

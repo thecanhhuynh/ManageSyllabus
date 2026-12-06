@@ -198,6 +198,14 @@ class TemplateBlock(BaseModel):
         on_delete=models.CASCADE,
         related_name='blocks',
     )
+    sub_section = models.OneToOneField(
+        'TemplateSubSection',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='block',
+        help_text="Liên kết 1-1 tới tiểu mục tương ứng trong Template Builder",
+    )
     code = models.CharField(
         max_length=50,
         help_text="Mã block, auto-generate theo thứ tự: BLOCK_001",

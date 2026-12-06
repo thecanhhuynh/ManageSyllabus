@@ -137,7 +137,13 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    'DEFAULT_THROTTLE_CLASSES': (
+        'syllabuses.throttles.ReadGreedyThrottle',
+    ),
 }
+
+import sys
+RATE_LIMIT_ENABLED = 'test' not in sys.argv
 
 import cloudinary
 import cloudinary.uploader

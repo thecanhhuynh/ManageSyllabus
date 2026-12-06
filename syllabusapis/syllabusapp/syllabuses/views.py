@@ -32,7 +32,20 @@ from handlers.docx_cleaner import DocxCleanerService
 from handlers.renderer import MasterTemplateRenderer, SyllabusDocxRenderer
 from handlers.block_style_renderer import BlockStyleDocxRenderer
 from handlers.shell_renderer import ShellDocxRenderer
+from syllabuses.throttles import (
+    AuthIntervalThrottle,
+    BulkBroadcastIntervalThrottle,
+    DocxExportIntervalThrottle,
+    PreviewInlineGreedyThrottle,
+    ReadGreedyThrottle,
+    WriteGreedyThrottle,
+)
 from services.notify_service import NotifyService
+from services.template import (
+    TemplateBulkSpacingService,
+    TemplateCloneService,
+    TemplateHeaderFooterService,
+)
 from services.user_service import UserService
 from syllabuses import perms
 from syllabuses.filters import (
@@ -252,6 +265,7 @@ class LecturerView(viewsets.ReadOnlyModelViewSet):
     filterset_class = LecturerFilter
 
 class SyllabusView(viewsets.ModelViewSet):
+    throttle_classes = [ReadGreedyThrottle, WriteGreedyThrottle]
     queryset = Syllabus.objects.select_related(
         'subject', 'faculty', 'lecturer__user', 'approved_by'
     ).prefetch_related('training_programs').all().order_by("-created_date")
@@ -592,6 +606,7 @@ from handlers.block_style_validator import (
 )
 
 class TemplateSyllabusView(viewsets.ModelViewSet):
+    throttle_classes = [ReadGreedyThrottle, WriteGreedyThrottle]
     queryset = TemplateSyllabus.objects.prefetch_related('main_sections__sub_sections').all()
     permission_classes = [perms.IsSpecialist | perms.IsAdmin]
     pagination_class = TemplatePagination
@@ -610,141 +625,17 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
             return [permissions.IsAuthenticated()]
         return [(perms.IsSpecialist | perms.IsAdmin)()]
 
-    def _clone_template_files(self, old_template, new_template):
-        """Sao chép file DOCX gốc và file sạch từ biểu mẫu cũ sang biểu mẫu mới."""
-        if old_template.file and old_template.file.name:
-            try:
-                old_template.file.open('rb')
-                content = old_template.file.read()
-                filename = os.path.basename(old_template.file.name)
-                new_template.file.save(filename, ContentFile(content), save=False)
-            except Exception:
-                pass
-            finally:
-                try:
-                    old_template.file.close()
-                except Exception:
-                    pass
-
-        if not (old_template.file_clean and old_template.file_clean.name):
-            return
-        try:
-            old_template.file_clean.open('rb')
-            clean_content = old_template.file_clean.read()
-            clean_filename = os.path.basename(old_template.file_clean.name)
-            new_template.file_clean.save(clean_filename, ContentFile(clean_content), save=False)
-        except Exception:
-            pass
-        finally:
-            try:
-                old_template.file_clean.close()
-            except Exception:
-                pass
-
-    def _clone_custom_columns(self, old_template, new_template):
-        """Nhân bản các cột tùy biến đang hoạt động sang biểu mẫu mới."""
-        for col in old_template.custom_columns.filter(is_active=True):
-            CustomColumn.objects.create(
-                template=new_template,
-                table_code=col.table_code,
-                level=col.level,
-                column_key=col.column_key,
-                column_label=col.column_label,
-                column_type=col.column_type,
-                default_value=col.default_value,
-                position=col.position,
-                is_active=True,
-            )
-
-    @staticmethod
-    def _merge_cloned_block_config(old_cfg: dict | None, new_cfg: dict | None) -> dict:
-        """Gộp cấu hình block cũ với các khóa mặc định mới chưa có."""
-        merged = copy.deepcopy(old_cfg or {})
-        for key, val in (new_cfg or {}).items():
-            if key not in merged:
-                merged[key] = val
-        return merged
-
-    def _clone_template_blocks(self, old_template, new_template):
-        """Đồng bộ và sao chép cấu hình các block từ biểu mẫu cũ sang mới."""
-        from services.template_block_sync_service import TemplateBlockSyncService
-        TemplateBlockSyncService.sync_blocks_for_template(new_template)
-        old_blocks = list(old_template.blocks.all())
-        old_by_code = {b.code: b for b in old_blocks}
-        matched_old_ids = set()
-
-        for new_b in new_template.blocks.all():
-            old_b = old_by_code.get(new_b.code)
-            if not old_b:
-                continue
-            matched_old_ids.add(old_b.id)
-            new_b.config = self._merge_cloned_block_config(old_b.config, new_b.config)
-            new_b.xml_template = old_b.xml_template
-            new_b.style_config = copy.deepcopy(old_b.style_config or {})
-            new_b.reference_class = old_b.reference_class
-            new_b.position = old_b.position
-            new_b.is_active = old_b.is_active
-            new_b.save()
-
-        for old_b in old_blocks:
-            if old_b.id in matched_old_ids or not old_b.is_active:
-                continue
-            TemplateBlock.objects.create(
-                template=new_template,
-                code=old_b.code,
-                name=old_b.name,
-                block_type=old_b.block_type,
-                xml_template=old_b.xml_template,
-                style_config=copy.deepcopy(old_b.style_config or {}),
-                config=copy.deepcopy(old_b.config or {}),
-                reference_class=old_b.reference_class,
-                position=old_b.position,
-                is_active=old_b.is_active,
-            )
-
-    def _clone_sections(self, old_template, new_template):
-        """Nhân bản toàn bộ phần lớn và mục con sang biểu mẫu mới."""
-        for old_main in old_template.main_sections.all():
-            new_main = TemplateMainSection.objects.create(
-                name=old_main.name,
-                template=new_template,
-                code=old_main.code,
-                position=old_main.position
-            )
-            for old_sub in old_main.sub_sections.all():
-                strategy = SUB_SECTION_STRATEGIES.get(old_sub.type, DefaultStrategy())
-                strategy.clone(old_sub, new_main)
-
-    @action(detail=True, methods=['post'], url_path='clone')
-    @transaction.atomic
+    @action(detail=True, methods=['post'], url_path='clone', throttle_classes=[DocxExportIntervalThrottle])
     def clone_template(self, request, pk=None):
         """Nhân bản toàn bộ biểu mẫu gồm file, phần mục, cột tùy biến và block."""
         old_template = self.get_object()
         new_name = request.data.get("new_name", old_template.name)
         new_version = request.data.get("new_version", f"{old_template.version}_copy")
-
-        if TemplateSyllabus.objects.filter(name=new_name, version=new_version).exists():
-            return Response(
-                {"err_msg": "Template với tên và phiên bản này đã tồn tại."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        new_template = TemplateSyllabus.objects.create(
-            name=new_name,
-            version=new_version,
-            is_active=False,
-            parent_id=old_template.id,
-            block_layout=copy.deepcopy(old_template.block_layout or {})
-        )
-        self._clone_template_files(old_template, new_template)
-        new_template.save()
-
-        self._clone_sections(old_template, new_template)
-        self._clone_custom_columns(old_template, new_template)
-        self._clone_template_blocks(old_template, new_template)
-
-        serializer = self.get_serializer(new_template)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        try:
+            new_template = TemplateCloneService.clone(old_template, new_name, new_version)
+        except ValueError as err:
+            return Response({"err_msg": str(err)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(new_template).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['get'], url_path='control-fields')
     def get_control_fields(self, request, pk=None):
@@ -883,7 +774,7 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
 
         return Response({'message': 'Lưu draft thành công.'}, status=status.HTTP_200_OK)
 
-    @action(detail=True, methods=['post'], url_path='publish-style')
+    @action(detail=True, methods=['post'], url_path='publish-style', throttle_classes=[BulkBroadcastIntervalThrottle])
     def publish_style(self, request, pk=None):
         """
         Lưu block_layout chính thức vào DB + gửi SSE cho Lecturer.
@@ -971,23 +862,14 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
     def header_footer(self, request, pk=None):
         """Xem hoặc cập nhật cấu hình Header/Footer của biểu mẫu."""
         template = self.get_object()
-        block_layout = template.block_layout or {}
         if request.method == 'GET':
-            return Response(block_layout.get('header_footer', {}))
+            return Response(TemplateHeaderFooterService.get_config(template))
 
         hf_data = request.data.get('header_footer', request.data)
-        date_line_cfg = (hf_data.get('footer') or {}).get('date_line') or {}
-        date_text = date_line_cfg.get('text') if isinstance(date_line_cfg, dict) else date_line_cfg
-
-        from handlers.header_footer_validator import validate_date_line
-        is_valid, err_msg = validate_date_line(date_text)
-        if not is_valid:
+        saved_hf, err_msg = TemplateHeaderFooterService.update_config(template, hf_data)
+        if err_msg:
             return Response({'error': err_msg}, status=status.HTTP_400_BAD_REQUEST)
-
-        block_layout['header_footer'] = hf_data
-        template.block_layout = block_layout
-        template.save(update_fields=['block_layout'])
-        return Response({'message': 'Cập nhật Header/Footer thành công.', 'header_footer': hf_data})
+        return Response({'message': 'Cập nhật Header/Footer thành công.', 'header_footer': saved_hf})
 
     @action(
         detail=True,
@@ -998,312 +880,37 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
     def upload_logo(self, request, pk=None):
         """Tải lên ảnh logo header mới và xóa logo cũ của biểu mẫu."""
         template = self.get_object()
-        logo_file = request.FILES.get('logo')
-        if not logo_file:
-            return Response({'error': 'Thiếu file logo.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        ext = os.path.splitext(logo_file.name)[1].lower()
-        if ext not in {'.png', '.jpg', '.jpeg', '.gif', '.webp'}:
-            return Response({'error': f'Định dạng không hỗ trợ: {ext}.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        if logo_file.size > 5 * 1024 * 1024:
-            return Response({'error': 'File quá lớn (max 5MB).'}, status=status.HTTP_400_BAD_REQUEST)
-
-        old_hf = (template.block_layout or {}).get('header_footer', {})
-        old_logo_url = old_hf.get('header', {}).get('logo_url') or old_hf.get('logo_url')
-
-        filename = f"logo_{template.id}_{int(time.time())}{ext}"
-        relative_path = os.path.join('templates', 'logos', filename)
-        saved_path = default_storage.save(relative_path, logo_file)
-        logo_url = f"/media/{saved_path.replace(os.sep, '/')}"
-
-        self._update_template_logo(template, logo_url)
-        if old_logo_url and old_logo_url != logo_url:
-            self._delete_logo_by_url(old_logo_url)
+        logo_url, err_msg = TemplateHeaderFooterService.upload_logo(template, request.FILES.get('logo'))
+        if err_msg:
+            return Response({'error': err_msg}, status=status.HTTP_400_BAD_REQUEST)
         return Response({'logo_url': logo_url}, status=status.HTTP_200_OK)
-
-    @staticmethod
-    def _delete_logo_by_url(logo_url: str) -> None:
-        """Xóa file logo trong bộ nhớ lưu trữ theo đường dẫn URL."""
-        try:
-            rel = logo_url.lstrip('/')
-            if rel.startswith('media/'):
-                rel = rel[6:]
-            if rel and default_storage.exists(rel):
-                default_storage.delete(rel)
-        except Exception:
-            logger.exception("Failed to delete logo file")
 
     @action(detail=True, methods=['delete'], url_path='delete-logo')
     def delete_logo(self, request, pk=None):
         """Xóa logo header hiện tại khỏi bộ nhớ và cấu hình biểu mẫu."""
         template = self.get_object()
-        hf = (template.block_layout or {}).get('header_footer', {})
-        logo_url = hf.get('header', {}).get('logo_url') or hf.get('logo_url')
-        if not logo_url:
-            return Response({'error': 'Không có logo để xóa.'}, status=status.HTTP_404_NOT_FOUND)
-
-        try:
-            rel = logo_url.lstrip('/')
-            if rel.startswith('media/'):
-                rel = rel[6:]
-            if default_storage.exists(rel):
-                default_storage.delete(rel)
-        except Exception:
-            logger.exception("Failed to delete logo file")
-
-        self._update_template_logo(template, None)
+        ok, err_msg = TemplateHeaderFooterService.delete_logo(template)
+        if not ok:
+            return Response({'error': err_msg}, status=status.HTTP_404_NOT_FOUND)
         return Response({'status': 'ok'}, status=status.HTTP_200_OK)
 
-    @staticmethod
-    def _update_template_logo(template, logo_url):
-        """Cập nhật đường dẫn logo header vào block_layout của biểu mẫu."""
-        layout = dict(template.block_layout or {})
-        hf = dict(layout.get('header_footer') or {})
-        header = dict(hf.get('header') or {})
-        header['logo_url'] = logo_url
-        hf['header'] = header
-        layout['header_footer'] = hf
-        template.block_layout = layout
-        template.save(update_fields=['block_layout'])
-
-    _BULK_SPACING_KEYS = {"line_spacing", "space_before_pt", "space_after_pt"}
-    _BULK_STYLE_KEYS = {
-        "font_name",
-        "font_size_pt",
-        "alignment",
-        "bold",
-        "italic",
-        "underline",
-        "color",
-        "line_spacing",
-        "space_before_pt",
-        "space_after_pt",
-    }
-
-    @classmethod
-    def _parse_bulk_style_payload(cls, data: dict) -> tuple[dict, dict, str | None]:
-        """Phân tích và kiểm tra payload định dạng hàng loạt cho block."""
-        if data.get("reset_default"):
-            reset_title = bool(data.get("reset_title", True))
-            reset_content = bool(data.get("reset_content", True))
-            if not reset_title and not reset_content:
-                return {}, {}, "Vui lòng chọn ít nhất một phần cần khôi phục mặc định."
-            return {}, {}, None
-
-        spacing = data.get("spacing")
-        title_raw = data.get("title_style")
-        content_raw = data.get("content_style")
-
-        if spacing is not None:
-            if not isinstance(spacing, dict) or not spacing or not set(spacing.keys()).issubset(cls._BULK_SPACING_KEYS):
-                return {}, {}, "spacing không hợp lệ."
-
-        if title_raw is not None and (not isinstance(title_raw, dict) or not set(title_raw.keys()).issubset(cls._BULK_STYLE_KEYS)):
-            return {}, {}, "title_style không hợp lệ."
-
-        if content_raw is not None and (not isinstance(content_raw, dict) or not set(content_raw.keys()).issubset(cls._BULK_STYLE_KEYS)):
-            return {}, {}, "content_style không hợp lệ."
-
-        base_spacing = dict(spacing or {})
-        title_updates = {**base_spacing, **(title_raw or {})}
-        content_updates = {**base_spacing, **(content_raw or {})}
-        if not title_updates and not content_updates:
-            return {}, {}, "Vui lòng chọn ít nhất một thuộc tính định dạng."
-        return title_updates, content_updates, None
-
-    @action(detail=True, methods=['post'], url_path='bulk-spacing')
+    @action(detail=True, methods=['post'], url_path='bulk-spacing', throttle_classes=[BulkBroadcastIntervalThrottle])
     def bulk_spacing(self, request, pk=None):
         """Áp dụng hoặc khôi phục định dạng hàng loạt cho các block."""
         template = self.get_object()
-        scope = request.data.get("scope", "all")
-        scope_value = request.data.get("scope_value")
-        overwrite = bool(request.data.get("overwrite", True))
-        dry_run = bool(request.data.get("dry_run", False))
-        reset_default = bool(request.data.get("reset_default", False))
-
-        title_updates, content_updates, err = self._parse_bulk_style_payload(request.data)
+        payload, err = TemplateBulkSpacingService.execute_bulk(template, request.data)
         if err:
             return Response({"error": err}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(payload)
 
-        blocks = list(self._get_blocks_for_bulk(template, scope, scope_value))
-        affected = [
-            {"id": b.id, "code": b.code, "name": b.name, "block_type": b.block_type}
-            for b in blocks
-        ]
-
-        if dry_run:
-            return Response({
-                "dry_run": True,
-                "updated_count": len(blocks),
-                "affected_blocks": affected,
-            })
-
-        if reset_default:
-            updated_count = self._apply_bulk_reset(
-                template,
-                blocks,
-                bool(request.data.get("reset_title", True)),
-                bool(request.data.get("reset_content", True)),
-            )
-        else:
-            updated_count = self._apply_bulk_style(
-                template, blocks, title_updates, content_updates, overwrite
-            )
-        return Response({
-            "dry_run": False,
-            "updated_count": updated_count,
-            "affected_blocks": affected,
-            "can_rollback": updated_count > 0,
-        })
-
-    @action(detail=True, methods=['post'], url_path='rollback-bulk-spacing')
+    @action(detail=True, methods=['post'], url_path='rollback-bulk-spacing', throttle_classes=[BulkBroadcastIntervalThrottle])
     def rollback_bulk_spacing(self, request, pk=None):
         """Hoàn tác lần áp dụng định dạng hàng loạt gần nhất từ snapshot."""
         template = self.get_object()
-        layout = dict(template.block_layout or {})
-        snapshot = layout.get("bulk_spacing_backup")
-        if not snapshot:
-            return Response(
-                {"error": "Không có snapshot để hoàn tác."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        restored = 0
-        with transaction.atomic():
-            for block_id_str, style_config in snapshot.items():
-                try:
-                    block = TemplateBlock.objects.get(
-                        id=int(block_id_str),
-                        template=template,
-                    )
-                except TemplateBlock.DoesNotExist:
-                    continue
-                block.style_config = style_config
-                block.save(update_fields=["style_config"])
-                restored += 1
-
-            del layout["bulk_spacing_backup"]
-            template.block_layout = layout
-            template.save(update_fields=["block_layout"])
-
+        restored, err = TemplateBulkSpacingService.rollback(template)
+        if err:
+            return Response({"error": err}, status=status.HTTP_404_NOT_FOUND)
         return Response({"status": "ok", "restored_count": restored})
-
-    @staticmethod
-    def _get_blocks_for_bulk(template, scope, scope_value):
-        """Lọc danh sách block thuộc phạm vi áp dụng định dạng hàng loạt."""
-        qs = TemplateBlock.objects.filter(template=template, is_active=True)
-        if scope == "main_section" and scope_value:
-            try:
-                ms = TemplateMainSection.objects.get(id=scope_value, template=template)
-            except TemplateMainSection.DoesNotExist:
-                return qs.none()
-            sub_codes = list(ms.sub_sections.values_list("code", flat=True))
-            return qs.filter(
-                Q(code__in=sub_codes)
-                | Q(config__code__in=sub_codes)
-                | Q(config__table_code__in=sub_codes)
-            )
-
-        if scope == "block_type" and scope_value:
-            return qs.filter(block_type=scope_value)
-
-        if scope == "selected":
-            if not isinstance(scope_value, list) or not scope_value:
-                return qs.none()
-            int_ids = [int(v) for v in scope_value if str(v).isdigit()]
-            str_codes = [str(v) for v in scope_value if not str(v).isdigit()]
-            return qs.filter(
-                Q(id__in=int_ids)
-                | Q(code__in=str_codes)
-                | Q(config__code__in=str_codes)
-                | Q(config__table_code__in=str_codes)
-            )
-
-        return qs
-
-    @staticmethod
-    def _merge_style_section(existing: dict, updates: dict, overwrite: bool) -> dict:
-        """Gộp thuộc tính định dạng mới vào cấu hình hiện có của block."""
-        merged = dict(existing or {})
-        for key, val in updates.items():
-            if overwrite or merged.get(key) is None:
-                merged[key] = val
-        return merged
-
-    @classmethod
-    def _apply_bulk_reset(
-        cls,
-        template,
-        blocks,
-        reset_title: bool,
-        reset_content: bool,
-    ) -> int:
-        """Sao lưu và xóa định dạng tiêu đề hoặc nội dung của các block."""
-        if not blocks:
-            return 0
-        cls._backup_bulk_styles(template, blocks)
-
-        updated = 0
-        with transaction.atomic():
-            for block in blocks:
-                cfg = dict(block.style_config or {})
-                if reset_title:
-                    cfg.pop("title_style", None)
-                if reset_content:
-                    cfg.pop("content_style", None)
-                block.style_config = cfg
-                block.save(update_fields=["style_config"])
-                updated += 1
-        return updated
-
-    @staticmethod
-    def _backup_bulk_styles(template, blocks) -> None:
-        """Lưu snapshot style_config của các block vào block_layout để hoàn tác."""
-        snapshot = {str(b.id): dict(b.style_config or {}) for b in blocks}
-        layout = dict(template.block_layout or {})
-        layout["bulk_spacing_backup"] = snapshot
-
-        draft_styles = layout.get("block_styles", {})
-        for b in blocks:
-            draft_styles.pop(b.code, None)
-        layout["block_styles"] = draft_styles
-
-        template.block_layout = layout
-        template.save(update_fields=["block_layout"])
-
-    @classmethod
-    def _apply_bulk_style(
-        cls,
-        template,
-        blocks,
-        title_updates: dict,
-        content_updates: dict,
-        overwrite: bool,
-    ) -> int:
-        """Sao lưu và cập nhật style_config hàng loạt cho danh sách block."""
-        if not blocks:
-            return 0
-
-        cls._backup_bulk_styles(template, blocks)
-
-        updated = 0
-        with transaction.atomic():
-            for block in blocks:
-                cfg = dict(block.style_config or {})
-                if title_updates:
-                    cfg["title_style"] = cls._merge_style_section(
-                        cfg.get("title_style"), title_updates, overwrite
-                    )
-                if content_updates:
-                    cfg["content_style"] = cls._merge_style_section(
-                        cfg.get("content_style"), content_updates, overwrite
-                    )
-                block.style_config = cfg
-                block.save(update_fields=["style_config"])
-                updated += 1
-
-        return updated
 
     @staticmethod
     def _resolve_preview_syllabus(template, syllabus_id):
@@ -1312,7 +919,7 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
             return Syllabus.objects.filter(id=syllabus_id).first()
         return None
 
-    @action(detail=True, methods=['post'], url_path='preview')
+    @action(detail=True, methods=['post'], url_path='preview', throttle_classes=[DocxExportIntervalThrottle])
     def preview_template(self, request, pk=None):
         """API Render Template thành bản Preview DOCX."""
         template = self.get_object()
@@ -1417,7 +1024,7 @@ class TemplateBlockView(viewsets.ModelViewSet):
             )
         )
 
-    @action(detail=True, methods=['post'], url_path='preview-inline')
+    @action(detail=True, methods=['post'], url_path='preview-inline', throttle_classes=[PreviewInlineGreedyThrottle])
     def preview_inline(self, request, pk=None, template_id=None):
         """Tạo dữ liệu xem trước nội tuyến cho một block của biểu mẫu."""
         block = self.get_object()
@@ -1610,7 +1217,7 @@ class TemplateBlockView(viewsets.ModelViewSet):
             tpl.block_layout = layout
             tpl.save(update_fields=["block_layout"])
 
-    @action(detail=True, methods=['post'], url_path='batch-save')
+    @action(detail=True, methods=['post'], url_path='batch-save', throttle_classes=[WriteGreedyThrottle])
     def batch_save(self, request, pk=None, template_id=None):
         """Lưu đồng bộ style, config, nhãn tùy chỉnh và cột tùy biến của block."""
         block = self.get_object()
@@ -1941,6 +1548,7 @@ class ScheduleView(viewsets.ViewSet, generics.ListAPIView):
 
 class ExportSyllabusDocxView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [DocxExportIntervalThrottle]
 
     def get(self, request, syllabus_id):
         """Xuất file DOCX chính thức cho đề cương đã được phê duyệt."""
@@ -2082,6 +1690,7 @@ def sse_sync_stream(request):
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [AuthIntervalThrottle]
 
     def post(self, request):
         """Đăng ký tài khoản người dùng mới thông qua UserService."""

@@ -144,7 +144,8 @@ class ShellDocxRenderer:
     ) -> None:
         """Duyệt các mục chính và render lần lượt từng block có áp style."""
         main_sections = template.main_sections.all().order_by("position")
-        blocks = TemplateBlock.objects.filter(template=template, is_active=True)
+        blocks = list(TemplateBlock.objects.filter(template=template, is_active=True))
+        block_by_sub_id = {b.sub_section_id: b for b in blocks if b.sub_section_id}
         block_by_code = {b.config.get("code") or b.code: b for b in blocks}
         block_by_name = {b.name: b for b in blocks}
         custom_cols = self._load_template_custom_columns(template)
@@ -154,14 +155,14 @@ class ShellDocxRenderer:
 
         if isinstance(preview_sections, list):
             self._render_preview_sections(
-                doc, preview_sections, block_by_code, block_by_name,
+                doc, preview_sections, block_by_sub_id, block_by_code, block_by_name,
                 data_ctx, block_layout, sub_sections_map, custom_cols,
                 syllabus, draft_styles, draft_configs,
             )
             return
 
         if not main_sections.exists():
-            for block in blocks.order_by("position"):
+            for block in sorted(blocks, key=lambda item: item.position):
                 self._render_styled_block(
                     doc, block, data_ctx, block_layout, sub_sections_map,
                     custom_cols, syllabus, draft_styles, block.position,
@@ -172,7 +173,11 @@ class ShellDocxRenderer:
         for ms in main_sections:
             self._render_main_section_header(doc, ms, block_layout)
             for sub in ms.sub_sections.all().order_by("position"):
-                block = block_by_code.get(sub.code) or block_by_name.get(sub.name)
+                block = (
+                    block_by_sub_id.get(sub.id)
+                    or block_by_code.get(sub.code)
+                    or block_by_name.get(sub.name)
+                )
                 if not block or not block.is_active:
                     continue
                 self._render_styled_block(
@@ -185,6 +190,7 @@ class ShellDocxRenderer:
         self,
         doc: Document,
         preview_sections: list[dict],
+        block_by_sub_id: dict,
         block_by_code: dict,
         block_by_name: dict,
         data_ctx: dict,
@@ -205,7 +211,12 @@ class ShellDocxRenderer:
             )
             self._render_main_section_header(doc, ms_obj, block_layout)
             for sub_idx, sub_data in enumerate(ms_data.get("sub_sections") or [], start=1):
-                block = block_by_code.get(sub_data.get("code")) or block_by_name.get(sub_data.get("name"))
+                sub_id = sub_data.get("id")
+                block = (
+                    block_by_sub_id.get(sub_id)
+                    or block_by_code.get(sub_data.get("code"))
+                    or block_by_name.get(sub_data.get("name"))
+                )
                 if not block or not block.is_active:
                     continue
                 self._render_styled_block(
