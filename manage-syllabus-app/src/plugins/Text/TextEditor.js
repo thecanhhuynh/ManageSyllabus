@@ -24,23 +24,16 @@ const TextEditor = ({item, basePath}) => {
     const cleaned = cleanWhitespace(e.target.value);
     updateLocalBlock(item.code, {content: cleaned});
   };
-  const CustomLabel = item.place_holder ? (
-    <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
-      {item.place_holder}
-    </span>
-  ) : null;
   const renderFormItem = () => {
     if (item.display_mode === "readonly") {
       return (
         <Form.Item
           name={textPath}
-          label={CustomLabel}
           style={{marginBottom: 0}}
         >
           <Input
             readOnly
-            variant="borderless"
-            className="px-0 font-medium text-gray-800 text-sm"
+            className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-2 font-medium text-[#4b5563] text-sm"
           />
         </Form.Item>
       );
@@ -49,7 +42,6 @@ const TextEditor = ({item, basePath}) => {
     return (
       <Form.Item
         name={textPath}
-        label={CustomLabel}
         style={{marginBottom: 0}}
       >
         <TextArea

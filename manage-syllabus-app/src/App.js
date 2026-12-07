@@ -1,7 +1,6 @@
 import {BrowserRouter, Outlet, Route, Routes} from "react-router-dom";
 import MyHeader from "./components/layout/AppHeader";
 import MyFooter from "./components/layout/AppFooter";
-import {Container} from "react-bootstrap";
 import Home from "./screens/Home/Home";
 import "bootstrap/dist/css/bootstrap.min.css";
 import {ConfigProvider} from "antd";
@@ -104,8 +103,13 @@ const App = () => {
     <ConfigProvider
       theme={{
         token: {
-          colorPrimary: "#368bd5",
-          borderRadius: 6,
+          colorPrimary: "#1890ff",
+          colorSuccess: "#16a34a",
+          colorWarning: "#d97706",
+          colorError: "#ef4444",
+          borderRadius: 8,
+          fontFamily:
+            "'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         },
       }}
     >
@@ -123,9 +127,16 @@ const App = () => {
             >
               <MyHeader />
               <div
-                style={{flex: 1, padding: "40px 0", backgroundColor: "#f9f9f9"}}
+                style={{flex: 1, padding: "28px 0", backgroundColor: "#f8fafc"}}
               >
-                <Container>
+                <div
+                  style={{
+                    maxWidth: 1600,
+                    width: "100%",
+                    margin: "0 auto",
+                    padding: "0 32px",
+                  }}
+                >
                   <Routes>
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
@@ -194,7 +205,7 @@ const App = () => {
                       />
                     </Route>
                   </Routes>
-                </Container>
+                </div>
               </div>
               <MyFooter />
             </div>

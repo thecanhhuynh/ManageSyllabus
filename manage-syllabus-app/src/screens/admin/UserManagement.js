@@ -434,7 +434,9 @@ const UserManagement = () => {
         <Space size="middle">
           <Button
             type="text"
-            icon={<EditOutlined style={{color: "#1677ff"}} />}
+            size="small"
+            icon={<EditOutlined />}
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-blue-50 font-medium"
             onClick={() => handleOpenEdit(record)}
           >
             Sửa
@@ -478,7 +480,7 @@ const UserManagement = () => {
   ];
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-3">
           <Button

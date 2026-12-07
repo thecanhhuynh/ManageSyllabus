@@ -1,10 +1,20 @@
 import React, {useContext} from "react";
-import {Form, Select} from "antd";
+import {Form, Select, Tag} from "antd";
 import {MySelectionDataContext} from "../../config/contexts/MyContext";
 import UpdateRequireWrapper from "../../components/wrapper/UpdateRequireWrapper";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
 
 const EMPTY_ARRAY = [];
+
+const renderSelectionTag = ({label, closable, onClose}) => (
+  <Tag
+    closable={closable}
+    onClose={onClose}
+    className="inline-flex items-center px-2.5 py-0.5 mr-1.5 my-0.5 text-[13px] font-medium rounded-md border border-[#93c5fd] bg-[#eff6ff] text-[#1890ff]"
+  >
+    {label}
+  </Tag>
+);
 
 const SelectionEditor = ({item, basePath}) => {
   const {selectionDictionary, isDictLoading} = useContext(
@@ -42,6 +52,7 @@ const SelectionEditor = ({item, basePath}) => {
         <Select
           mode="multiple"
           maxTagCount="responsive"
+          tagRender={renderSelectionTag}
           placeholder={item.place_holder || "Vui lòng chọn..."}
           style={{width: "100%"}}
           options={optionsForThisSelect}

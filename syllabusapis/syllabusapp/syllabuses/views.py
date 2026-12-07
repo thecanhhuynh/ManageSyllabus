@@ -1541,7 +1541,7 @@ class TypeLearningMaterialsView(viewsets.ViewSet, generics.ListAPIView):
     serializer_class = TypeRequirementSerializer
     permission_classes = [permissions.IsAuthenticated]
 
-class ScheduleView(viewsets.ViewSet, generics.ListAPIView):
+class ScheduleView(viewsets.ViewSet, generics.ListAPIView, generics.CreateAPIView):
     queryset = ScheduleGroup.objects.all()
     serializer_class = ScheduleGroupSerializer
     permission_classes = [permissions.IsAuthenticated]

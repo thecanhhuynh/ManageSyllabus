@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { Button, Input, Tag, Popconfirm, Tooltip } from "antd";
+import { Button, Input, Popconfirm, Tooltip } from "antd";
 import {
   DragOutlined,
   DeleteOutlined,
-  FormatPainterOutlined,
 } from "@ant-design/icons";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -22,11 +21,11 @@ const isCustomDeletableBlock = (resolvedType, code) => {
   return CUSTOM_DELETABLE_TYPES.has((resolvedType || "").toLowerCase());
 };
 
-const TYPE_COLORS = {
-  table: "cyan",
-  reference: "purple",
-  selection: "orange",
-  text: "blue",
+const TYPE_LABELS = {
+  table: "Table",
+  reference: "Reference",
+  selection: "Selection",
+  text: "Text",
 };
 
 const hasStyleEntries = (styleObj) =>
@@ -71,6 +70,7 @@ const SortableSubSectionRow = ({
   sub,
   sectionId,
   block,
+  isActive = false,
   onUpdateName,
   onOpenStyleDrawer,
   onRemove,
@@ -112,7 +112,7 @@ const SortableSubSectionRow = ({
   const resolvedType = block?.block_type || sub.type || "text";
   const resolvedCode = sub.code || block?.config?.code || block?.code || "";
   const canDeleteBlock = isCustomDeletableBlock(resolvedType, resolvedCode);
-  const tagColor = TYPE_COLORS[resolvedType] || "default";
+  const typeLabel = TYPE_LABELS[resolvedType] || resolvedType;
   const isPersistedBlock = typeof block?.id === "number";
   const isFormatted = hasCustomBlockFormat(block);
   const titlePreviewStyle = buildSubTitleStyle(block);
@@ -121,20 +121,28 @@ const SortableSubSectionRow = ({
     <div
       ref={setNodeRef}
       style={style}
-      className="p-3 bg-white border border-gray-200 rounded-lg shadow-2xs hover:border-blue-400 hover:shadow-xs transition-all flex items-center justify-between gap-3 group"
+      className={`px-3.5 py-2.5 rounded-[8px] border transition-colors flex items-center justify-between gap-3 ${
+        isActive
+          ? "bg-[#eff6ff] border-[#1890ff]"
+          : "bg-[#f8fafc] hover:bg-white border-[#e2e8f0] hover:border-[#93c5fd]"
+      }`}
     >
-      <div className="flex items-center gap-3 flex-1 min-w-0">
+      <div className="flex items-center gap-2.5 flex-1 min-w-0">
         <div
           {...attributes}
           {...listeners}
-          className="cursor-grab p-1 text-gray-400 hover:text-blue-500 transition-colors"
+          className="cursor-grab p-1 text-[#9ca3af] hover:text-[#1890ff] transition-colors shrink-0"
           title="Kéo thả đổi vị trí"
         >
           <DragOutlined />
         </div>
 
-        <span className="text-xs font-semibold text-gray-500 w-12 shrink-0">
-          Mục {sub.position}.
+        <span
+          className={`text-[13px] font-semibold shrink-0 ${
+            isActive ? "text-[#1890ff]" : "text-[#1f2937]"
+          }`}
+        >
+          {sub.position}.
         </span>
 
         <Input
@@ -142,23 +150,26 @@ const SortableSubSectionRow = ({
           onChange={handleChange}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
+          variant="borderless"
           style={titlePreviewStyle}
-          className="font-medium text-gray-800 flex-1 max-w-md bg-transparent hover:bg-gray-50 focus:bg-white"
+          className={`font-medium flex-1 max-w-md bg-transparent hover:bg-white/80 focus:bg-white rounded px-1.5 py-0.5 text-[14px] ${
+            isActive ? "text-[#1890ff]" : "text-[#1f2937]"
+          }`}
           placeholder="Nhập tên tiêu đề hiển thị..."
         />
 
-        <Tag color={tagColor} className="uppercase text-xs shrink-0">
-          {resolvedType}
-        </Tag>
+        <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#e2e8f0] text-[#6b7280] text-[11px] font-medium shrink-0">
+          {typeLabel}
+        </span>
 
         {isFormatted && (
-          <Tag color="blue" className="text-[10px] m-0 shrink-0">
+          <span className="px-2 py-0.5 rounded-full bg-[#eff6ff] text-[#1890ff] text-[11px] font-medium shrink-0">
             Đã định dạng
-          </Tag>
+          </span>
         )}
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0">
         <Tooltip
           title={
             isPersistedBlock
@@ -168,12 +179,11 @@ const SortableSubSectionRow = ({
         >
           <Button
             size="small"
-            type="primary"
-            className="bg-blue-600 hover:bg-blue-700 flex items-center gap-1"
-            icon={<FormatPainterOutlined />}
+            type="text"
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-[#eff6ff] font-semibold"
             onClick={() => onOpenStyleDrawer(block, sub)}
           >
-            Định dạng
+            {isActive ? "Đang chỉnh sửa →" : "Định dạng"}
           </Button>
         </Tooltip>
 
@@ -191,6 +201,7 @@ const SortableSubSectionRow = ({
               type="text"
               icon={<DeleteOutlined />}
               title="Xóa mục"
+              className="hover:bg-red-50"
             />
           </Popconfirm>
         )}

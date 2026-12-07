@@ -131,33 +131,40 @@ const SubjectManagement = () => {
     {
       title: "Hành động",
       key: "action",
-      width: 120,
+      width: 180,
       fixed: "right",
       render: (_, record) => (
-        <Space>
+        <Space size="small">
           <Button
             type="text"
-            className="text-blue-500"
+            size="small"
             icon={<EditOutlined />}
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-blue-50 font-medium"
             onClick={() => {
               form.setFieldsValue(record);
               setIsModalVisible(true);
             }}
-          />
+          >
+            Sửa
+          </Button>
           <Button
             type="text"
+            size="small"
             disabled
             danger
             icon={<DeleteOutlined />}
+            className="font-medium"
             onClick={() => handleDelete(record.id)}
-          />
+          >
+            Xóa
+          </Button>
         </Space>
       ),
     },
   ];
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-3">
           <Button

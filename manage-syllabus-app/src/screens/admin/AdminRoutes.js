@@ -1,6 +1,7 @@
 import {useContext} from "react";
 import {Navigate} from "react-router-dom";
 import {MyUserContext} from "../../config/contexts/MyContext";
+import AdminLayout from "../../components/layout/AdminLayout";
 
 const AdminRoutes = ({children}) => {
   const [user] = useContext(MyUserContext);
@@ -12,7 +13,7 @@ const AdminRoutes = ({children}) => {
     return <Navigate to="/" replace />;
   }
 
-  return children;
+  return <AdminLayout>{children}</AdminLayout>;
 };
 
 export default AdminRoutes;

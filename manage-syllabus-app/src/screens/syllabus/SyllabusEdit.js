@@ -1,24 +1,21 @@
 import {
   message,
-  Tabs,
-  Typography,
-  Card,
   notification,
   Button,
-  Tag,
   Tooltip,
   Modal,
   Input,
+  Spin,
 } from "antd";
-import { SuccessAlert, WarningAlert } from "../../components/common";
-import {useEffect, useState, useRef, useContext} from "react";
+import { StatusTag, SuccessAlert, WarningAlert } from "../../components/common";
+import {useEffect, useState, useRef, useContext, useTransition} from "react";
 import {useParams} from "react-router-dom";
 import {
   CheckCircleOutlined,
-  ClockCircleOutlined,
   FileWordOutlined,
   ExclamationCircleOutlined,
   SafetyCertificateOutlined,
+  SaveOutlined,
 } from "@ant-design/icons";
 import {authApis, endpoints} from "../../config/Apis";
 import cookies from "react-cookies";
@@ -31,8 +28,6 @@ import SignatureService from "../../services/signatureService";
 import SignaturePadModal from "../../components/signature/SignaturePadModal";
 import {resolveMediaUrl} from "../../utils/mediaUtils";
 
-const {Title} = Typography;
-
 /**
  * Trang chỉnh sửa chi tiết đề cương môn học, hỗ trợ ký nộp duyệt, phê duyệt, hủy duyệt, xuất DOCX và đồng bộ SSE theo thời gian thực.
  */
@@ -42,6 +37,20 @@ const SyllabusEdit = () => {
   const syllabusId = params.syllabusId;
   const [loading, setLoading] = useState(true);
   const [syllabusData, setSyllabusData] = useState({});
+  const [selectedSectionId, setSelectedSectionId] = useState(null);
+  const [activeSectionId, setActiveSectionId] = useState(null);
+  const [isSwitchingTab, startTabTransition] = useTransition();
+  const [isSectionSaving, setIsSectionSaving] = useState(false);
+  const activeFormRef = useRef(null);
+
+  const handleSelectSection = (secId) => {
+    if (secId === selectedSectionId) return;
+    setSelectedSectionId(secId);
+    window.scrollTo({top: 0, behavior: "smooth"});
+    startTabTransition(() => {
+      setActiveSectionId(secId);
+    });
+  };
   const [approving, setApproving] = useState(false);
   const [unapproving, setUnapproving] = useState(false);
   const [signing, setSigning] = useState(false);
@@ -397,233 +406,211 @@ const SyllabusEdit = () => {
     return <MySpinner message="Đang tải dữ liệu đề cương..." />;
   }
 
-  const tabItems = [
-    ...(syllabusData.main_sections?.map((mainSection, index) => ({
-      key: mainSection.id.toString(),
-      label: `${index + 1}. ${mainSection.name}`,
-      children: (
-        <div className="pt-4 pb-6">
-          <MainSectionForm
-            key={mainSection.id}
-            syllabusId={syllabusId}
-            mainSection={mainSection}
-            isApproved={isReadOnly}
-          />
-        </div>
-      ),
-    })) || []),
-  ];
+  const mainSections = syllabusData.main_sections || [];
+  const currentSectionIndex = Math.max(
+    0,
+    mainSections.findIndex((s) => s.id.toString() === String(activeSectionId)),
+  );
+  const activeMainSection = mainSections[currentSectionIndex] || mainSections[0];
+
+  const renderStatusBadge = () => {
+    if (isApproved) {
+      return (
+        <Tooltip
+          title={
+            syllabusData.approved_by_name
+              ? `Được phê duyệt bởi ${syllabusData.approved_by_name}${syllabusData.approved_date ? ` lúc ${syllabusData.approved_date}` : ""}`
+              : "Đề cương đã được phê duyệt"
+          }
+        >
+          <span>
+            <StatusTag status="approved" label="Đã phê duyệt" />
+          </span>
+        </Tooltip>
+      );
+    }
+    if (isSubmitted) {
+      return <StatusTag status="pending" label="Chờ phê duyệt" />;
+    }
+    return <StatusTag status="draft" label="Bản nháp" />;
+  };
 
   return (
-    <div
-      className="p-3 sm:p-6"
-      style={{background: "#f8fafb", minHeight: "calc(100vh - 76px)"}}
-    >
+    <div className="w-full pb-10">
       {notifyContextHolder}
-      <div style={{maxWidth: 1200, margin: "0 auto"}}>
-        <div
-          style={{
-            position: "sticky",
-            top: 76,
-            zIndex: 40,
-            background: "#ffffff",
-            borderRadius: 12,
-            boxShadow:
-              "0 1px 3px rgba(0,0,0,0.02), 0 4px 12px rgba(0,0,0,0.03)",
-            border: "1px solid #f0f0f0",
-            padding: "16px 20px",
-            marginBottom: 20,
-            display: "flex",
-            flexDirection: "column",
-            gap: 12,
-          }}
+      <div className="ms-syllabus-layout">
+        <aside
+          aria-label="Mục lục đề cương"
+          className="ms-syllabus-sidebar"
         >
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-            }}
-          >
-            <div style={{flex: "1 1 320px", minWidth: 0}}>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "8px 12px",
-                }}
-              >
-                <Title
-                  level={4}
-                  style={{
-                    margin: 0,
-                    color: "#1f2937",
-                    fontWeight: 700,
-                    lineHeight: 1.4,
-                    wordBreak: "normal",
-                    overflowWrap: "break-word",
-                  }}
+          <div className="px-3.5 pb-2.5 text-[12px] font-bold text-[#9ca3af] uppercase tracking-wider">
+            Mục lục đề cương
+          </div>
+          <nav className="ms-syllabus-sidebar-nav">
+            {mainSections.map((section, idx) => {
+              const secId = section.id.toString();
+              const highlightedId =
+                selectedSectionId || activeMainSection?.id.toString();
+              const isActive = highlightedId === secId;
+              return (
+                <button
+                  key={secId}
+                  type="button"
+                  onClick={() => handleSelectSection(secId)}
+                  className={`text-left w-full border-0 cursor-pointer px-3.5 py-2.5 rounded-[8px] text-[14px] transition-colors ${
+                    isActive
+                      ? "bg-[#eff6ff] text-[#1890ff] font-semibold"
+                      : "bg-white text-[#1f2937] hover:bg-slate-50 font-normal"
+                  }`}
                 >
-                  {syllabusData.name || "Chỉnh sửa Đề cương chi tiết"}
-                </Title>
-                {isApproved ? (
+                  {idx + 1}. {section.name}
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        <div className="ms-syllabus-content flex-1 min-w-0 flex flex-col gap-[16px]">
+          <div className="bg-white border border-[#e2e8f0] rounded-[12px] px-6 py-4 sticky top-[88px] z-30">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex-1 min-w-[260px]">
+                <div className="flex items-center flex-wrap gap-3">
+                  <h1 className="text-[18px] font-bold text-[#1f2937] m-0 leading-snug">
+                    {syllabusData.name || "Chỉnh sửa Đề cương chi tiết"}
+                  </h1>
+                  {renderStatusBadge()}
+                </div>
+                <div className="text-[13px] text-[#6b7280] mt-1">
+                  Khoa: {syllabusData.faculty_name || "N/A"} · Giảng viên:{" "}
+                  {syllabusData.lecturer_name || "N/A"}
+                  {isApproved && syllabusData.approved_by_name && (
+                    <span>
+                      {" "}
+                      · Phê duyệt bởi:{" "}
+                      <strong className="text-[#16a34a]">
+                        {syllabusData.approved_by_name}
+                      </strong>
+                      {syllabusData.approved_date
+                        ? ` (${syllabusData.approved_date})`
+                        : ""}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center flex-wrap gap-2.5">
+                <Button
+                  icon={<FileWordOutlined />}
+                  loading={exporting}
+                  onClick={handleExportDocx}
+                  className="h-9 px-4 rounded-lg font-medium"
+                >
+                  Xuất file Word
+                </Button>
+
+                {!isReadOnly && activeMainSection && (
+                  <Button
+                    type="primary"
+                    ghost
+                    icon={<SaveOutlined />}
+                    loading={isSectionSaving}
+                    onClick={() => activeFormRef.current?.submit()}
+                    className="h-9 px-4 rounded-lg font-medium"
+                  >
+                    Lưu thay đổi
+                  </Button>
+                )}
+
+                {canSignAndSubmit && (
+                  <Tooltip title="Ký xác nhận và nộp đề cương lên Lãnh đạo Khoa phê duyệt">
+                    <Button
+                      type="primary"
+                      icon={<SafetyCertificateOutlined />}
+                      style={{
+                        background: "#16a34a",
+                        borderColor: "#16a34a",
+                      }}
+                      className="h-9 px-4 rounded-lg font-medium"
+                      loading={signing || checkingValidation}
+                      onClick={handleStartSignAndSubmit}
+                    >
+                      Gửi Lãnh đạo Khoa duyệt
+                    </Button>
+                  </Tooltip>
+                )}
+
+                {isFacultyLeader && !isApproved && (
                   <Tooltip
                     title={
-                      syllabusData.approved_by_name
-                        ? `Được phê duyệt bởi ${syllabusData.approved_by_name}${syllabusData.approved_date ? ` lúc ${syllabusData.approved_date}` : ""}`
-                        : "Đề cương đã được phê duyệt"
+                      isSelfAuthored && !isAdmin
+                        ? "Bạn là giảng viên biên soạn đề cương này, không thể tự phê duyệt theo quy định BR-04."
+                        : "Ký duyệt & Ban hành"
                     }
                   >
-                    <Tag color="success" icon={<CheckCircleOutlined />}>
-                      Đã phê duyệt
-                    </Tag>
+                    <span>
+                      <Button
+                        type="primary"
+                        icon={<CheckCircleOutlined />}
+                        disabled={isSelfAuthored && !isAdmin}
+                        className="h-9 px-4 rounded-lg font-medium"
+                        style={{
+                          background:
+                            !isSelfAuthored || isAdmin ? "#16a34a" : undefined,
+                          borderColor:
+                            !isSelfAuthored || isAdmin ? "#16a34a" : undefined,
+                        }}
+                        loading={approving}
+                        onClick={handleOpenApproveModal}
+                      >
+                        Phê duyệt đề cương
+                      </Button>
+                    </span>
                   </Tooltip>
-                ) : (
-                  <Tag
-                    color={isSubmitted ? "orange" : "warning"}
-                    icon={<ClockCircleOutlined />}
-                  >
-                    {isSubmitted ? "Chờ phê duyệt" : "Bản nháp"}
-                  </Tag>
                 )}
-              </div>
-              <div
-                style={{
-                  color: "#6b7280",
-                  fontSize: 13,
-                  marginTop: 4,
-                  lineHeight: 1.5,
-                  wordBreak: "normal",
-                  overflowWrap: "break-word",
-                }}
-              >
-                Khoa: {syllabusData.faculty_name || "N/A"} | Giảng viên:{" "}
-                {syllabusData.lecturer_name || "N/A"}
-                {isApproved && syllabusData.approved_by_name && (
-                  <span>
-                    {" "}
-                    | Phê duyệt bởi:{" "}
-                    <strong style={{color: "#16a34a"}}>
-                      {syllabusData.approved_by_name}
-                    </strong>
-                    {syllabusData.approved_date
-                      ? ` (${syllabusData.approved_date})`
-                      : ""}
-                  </span>
+
+                {isFacultyLeader && isApproved && (
+                  <Button
+                    danger
+                    loading={unapproving}
+                    className="h-9 px-4 rounded-lg font-medium"
+                    onClick={() => setUnapproveModalOpen(true)}
+                  >
+                    Yêu cầu chỉnh sửa
+                  </Button>
                 )}
               </div>
             </div>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: 10,
-              }}
-            >
-            {canSignAndSubmit && (
-              <Tooltip title="Ký xác nhận và nộp đề cương lên Lãnh đạo Khoa phê duyệt">
-                <Button
-                  type="primary"
-                  icon={<SafetyCertificateOutlined />}
-                  style={{
-                    background: "#0284c7",
-                    borderColor: "#0284c7",
-                  }}
-                  loading={signing || checkingValidation}
-                  onClick={handleStartSignAndSubmit}
-                >
-                  Ký & Nộp duyệt
-                </Button>
-              </Tooltip>
-            )}
-
-            {isFacultyLeader && !isApproved && (
-              <Tooltip
-                title={
-                  isSelfAuthored && !isAdmin
-                    ? "Bạn là giảng viên biên soạn đề cương này, không thể tự phê duyệt theo quy định BR-04."
-                    : "Ký duyệt & Ban hành"
-                }
-              >
-                <span>
-                  <Button
-                    type="primary"
-                    icon={<CheckCircleOutlined />}
-                    disabled={isSelfAuthored && !isAdmin}
-                    style={{
-                      background:
-                        !isSelfAuthored || isAdmin ? "#16a34a" : undefined,
-                      borderColor:
-                        !isSelfAuthored || isAdmin ? "#16a34a" : undefined,
-                    }}
-                    loading={approving}
-                    onClick={handleOpenApproveModal}
-                  >
-                    Phê duyệt đề cương
-                  </Button>
-                </span>
-              </Tooltip>
-            )}
-
-            {isFacultyLeader && isApproved && (
-              <Button
-                danger
-                loading={unapproving}
-                onClick={() => setUnapproveModalOpen(true)}
-              >
-                Yêu cầu chỉnh sửa
-              </Button>
-            )}
-
-            <Button
-              icon={<FileWordOutlined />}
-              loading={exporting}
-              onClick={handleExportDocx}
-            >
-              Xuất file Word
-            </Button>
           </div>
+
+          {isApproved && (
+            <SuccessAlert
+              message="Đề cương đã được phê duyệt chính thức"
+              description={`Đề cương này đã được phê duyệt bởi ${syllabusData.approved_by_name || "Lãnh đạo Khoa"}${syllabusData.approved_date ? ` lúc ${syllabusData.approved_date}` : ""}. Toàn bộ nội dung hiện đang được khóa ở chế độ chỉ đọc. Nếu cần chỉnh sửa lại, vui lòng liên hệ Lãnh đạo Khoa để hủy duyệt.`}
+            />
+          )}
+
+          {isSubmitted && !isApproved && (
+            <WarningAlert
+              message="Đề cương đang chờ Lãnh đạo Khoa phê duyệt"
+              description="Đề cương đã được Giảng viên biên soạn ký số và gửi lên Ban Chủ nhiệm Khoa. Trong thời gian chờ phê duyệt, nội dung đề cương được chuyển sang chế độ chỉ đọc để đảm bảo tính toàn vẹn."
+            />
+          )}
+
+          {activeMainSection && (
+            <Spin spinning={isSwitchingTab} tip="Đang chuyển mục...">
+              <MainSectionForm
+                ref={activeFormRef}
+                key={activeMainSection.id}
+                syllabusId={syllabusId}
+                mainSection={activeMainSection}
+                sectionIndex={currentSectionIndex}
+                isApproved={isReadOnly}
+                onSavingChange={setIsSectionSaving}
+              />
+            </Spin>
+          )}
         </div>
       </div>
-
-        {isApproved && (
-          <SuccessAlert
-            message="Đề cương đã được phê duyệt chính thức"
-            description={`Đề cương này đã được phê duyệt bởi ${syllabusData.approved_by_name || "Lãnh đạo Khoa"}${syllabusData.approved_date ? ` lúc ${syllabusData.approved_date}` : ""}. Toàn bộ nội dung hiện đang được khóa ở chế độ chỉ đọc. Nếu cần chỉnh sửa lại, vui lòng liên hệ Lãnh đạo Khoa để hủy duyệt.`}
-            className="mb-4"
-          />
-        )}
-
-        {isSubmitted && !isApproved && (
-          <WarningAlert
-            message="Đề cương đang chờ Lãnh đạo Khoa phê duyệt"
-            description="Đề cương đã được Giảng viên biên soạn ký số và gửi lên Ban Chủ nhiệm Khoa. Trong thời gian chờ phê duyệt, nội dung đề cương được chuyển sang chế độ chỉ đọc để đảm bảo tính toàn vẹn."
-            className="mb-4"
-          />
-        )}
-
-        <Card
-          bordered={false}
-          style={{
-            borderRadius: 12,
-            background: "transparent",
-            boxShadow: "none",
-          }}
-          bodyStyle={{padding: 0}}
-        >
-          <Tabs
-            type="card"
-            items={tabItems}
-            tabBarGutter={6}
-            style={{marginBottom: 0}}
-            className="custom-saas-tabs"
-          />
-        </Card>
 
         <Modal
           title={<span>🛡️ Xác nhận Phê duyệt đề cương đào tạo</span>}
@@ -800,7 +787,6 @@ const SyllabusEdit = () => {
           roleTitle="Ký xác nhận & Nộp duyệt đề cương"
           mode="sign"
         />
-      </div>
     </div>
   );
 };

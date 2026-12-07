@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Button, Space, message, Spin, Tag } from "antd";
+import { Button, Space, message, Spin } from "antd";
 import { isEqual } from "lodash";
 import {
   SaveOutlined,
   ReloadOutlined,
   UndoOutlined,
-  CloseOutlined,
-  BankOutlined,
-  EditOutlined,
 } from "@ant-design/icons";
 import HeaderFooterService from "../../services/headerFooterService";
 import HeaderFormTab from "./HeaderFormTab";
@@ -133,82 +130,78 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
   };
 
   return (
-    <div className="bg-white flex flex-col h-full overflow-hidden rounded-xl">
-      <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-3.5 border-b border-gray-200 bg-white select-none">
-        <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-base font-bold text-gray-800 m-0">
-              Quản lý Header & Footer Đề cương
-            </h3>
-            <Tag color="blue">Mẫu chuẩn HCMOU</Tag>
-          </div>
-          <p className="text-xs text-gray-500 m-0 mt-0.5">
-            Tùy biến tiêu đề đơn vị, logo, phụ lục và bảng chữ ký số hóa kèm Live Preview chuẩn trang in A4
-          </p>
-        </div>
+    <div className="bg-white flex flex-col h-full overflow-hidden rounded-[12px]">
+      <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-4 border-b border-[#e2e8f0] bg-white select-none">
+        <h3 className="text-[20px] font-bold text-[#1f2937] m-0">
+          Chỉnh sửa Header, Footer &amp; Bảng chữ ký
+        </h3>
 
-        <Space>
-          <Button icon={<UndoOutlined />} onClick={handleReset} size="small">
-            Khôi phục mặc định
+        <Space size="small">
+          <Button
+            icon={<UndoOutlined />}
+            onClick={handleReset}
+            className="h-9 rounded-[8px] font-medium"
+          >
+            Khôi phục
           </Button>
-          <Button icon={<ReloadOutlined />} onClick={loadData} loading={loading} size="small">
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={loadData}
+            loading={loading}
+            className="h-9 rounded-[8px] font-medium"
+          >
             Tải lại
           </Button>
+          {onClose && (
+            <Button
+              onClick={onClose}
+              className="h-9 px-4 rounded-[8px] font-medium"
+            >
+              Đóng
+            </Button>
+          )}
           <Button
             type="primary"
             icon={<SaveOutlined />}
             onClick={handleSave}
             loading={saving}
             disabled={!isDirty}
-            size="small"
+            className="h-9 px-4 rounded-[8px] font-medium"
           >
             Lưu cấu hình
           </Button>
-          {onClose && (
-            <Button
-              type="text"
-              icon={<CloseOutlined />}
-              onClick={onClose}
-              size="small"
-              className="text-gray-400 hover:text-gray-600"
-            />
-          )}
         </Space>
       </div>
 
       <Spin spinning={loading} wrapperClassName="flex-1 overflow-hidden">
-        <div className="flex flex-col lg:flex-row h-[78vh] max-h-[820px] overflow-hidden">
-          <div className="w-full lg:w-[480px] xl:w-[500px] flex-shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r border-gray-200 bg-white">
-            <div className="p-3.5 border-b border-gray-200 bg-white">
-              <div className="grid grid-cols-2 p-1 bg-[#f0f2f5] rounded-lg border border-[#d9d9d9] gap-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("header")}
-                  className={`py-2 px-3 text-sm rounded-[6px] transition-all flex items-center justify-center gap-2 w-full cursor-pointer select-none font-medium ${
-                    activeTab === "header"
-                      ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs"
-                      : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff]"
-                  }`}
-                >
-                  <BankOutlined className={activeTab === "header" ? "text-[#1677ff]" : "text-[#595959]"} />
-                  <span>Header & Tiêu đề</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("footer")}
-                  className={`py-2 px-3 text-sm rounded-[6px] transition-all flex items-center justify-center gap-2 w-full cursor-pointer select-none font-medium ${
-                    activeTab === "footer"
-                      ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs"
-                      : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff]"
-                  }`}
-                >
-                  <EditOutlined className={activeTab === "footer" ? "text-[#1677ff]" : "text-[#595959]"} />
-                  <span>Footer & Bảng chữ ký</span>
-                </button>
-              </div>
+        <div className="flex flex-col lg:flex-row gap-6 p-6 bg-[#f8fafc] h-[78vh] max-h-[820px] overflow-hidden">
+          <div className="w-full lg:w-[460px] shrink-0 flex flex-col bg-white border border-[#e2e8f0] rounded-[12px] overflow-hidden">
+            <div className="p-4 pb-3 border-b border-[#e2e8f0] flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab("header")}
+                className={`px-4 py-2 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
+                  activeTab === "header"
+                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+                }`}
+              >
+                Đầu trang (Header)
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("footer")}
+                className={`px-4 py-2 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
+                  activeTab === "footer"
+                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+                }`}
+              >
+                Chân trang &amp; Chữ ký (Footer)
+              </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="flex-1 overflow-y-auto custom-thin-scrollbar p-4 space-y-4">
               {activeTab === "header" ? (
                 <HeaderFormTab
                   header={header}
@@ -228,7 +221,7 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
             </div>
           </div>
 
-          <div className="flex-1 flex flex-col bg-slate-50/70 p-4 overflow-hidden">
+          <div className="flex-1 min-w-0 flex flex-col bg-white border border-[#e2e8f0] rounded-[12px] p-4 overflow-hidden">
             <HeaderFooterPreview
               header={header}
               footer={footer}

@@ -1,13 +1,14 @@
 import React, {useEffect, useState} from "react";
 import {
-  Table,
   Button,
   Modal,
   Form,
   Input,
   message,
-  Space,
-  Tag,
+  Pagination,
+  Spin,
+  Empty,
+  Tooltip,
 } from "antd";
 import {
   EditOutlined,
@@ -16,24 +17,23 @@ import {
   ArrowLeftOutlined,
   CopyOutlined,
   CheckCircleOutlined,
-  BuildOutlined,
-  ClockCircleOutlined,
   SearchOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
 import {authApis, endpoints, springApi} from "../../config/Apis";
 import {useNavigate} from "react-router-dom";
 import CleanInput from "../../components/common/CleanInput";
+import StatusTag from "../../components/common/StatusTag";
 import {cleanFormData} from "../../utils/stringUtils";
 import LazySelect from "../../components/common/LazySelect";
 
 /**
- * Màn hình quản lý danh sách biểu mẫu đề cương (tìm kiếm, tạo từ mẫu chuẩn, nhân bản, ban hành và xóa).
+ * Màn hình quản lý danh sách biểu mẫu đề cương theo thiết kế Figma (10 - Quản lý Biểu mẫu & Panel Nguồn tạo).
  */
 const TemplateManagement = () => {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState(null);
   const [searchText, setSearchText] = useState("");
   const [form] = Form.useForm();
   const [page, setPage] = useState(1);
@@ -49,8 +49,11 @@ const TemplateManagement = () => {
       }
       const res = await authApis().get(url);
       if (res.status === 200) {
-        setTemplates(res.data.results || res.data || []);
-        setTotal(res.data.count || (res.data.results ? res.data.results.length : 0));
+        const list = res.data.results || res.data || [];
+        setTemplates(list);
+        setTotal(
+          typeof res.data.count === "number" ? res.data.count : list.length,
+        );
         setPage(currentPage);
       }
     } catch (err) {
@@ -67,6 +70,21 @@ const TemplateManagement = () => {
     return () => clearTimeout(timer);
   }, [searchText]);
 
+  const resetFormToCreate = () => {
+    setEditingTemplate(null);
+    form.resetFields();
+    form.setFieldsValue({version: "v1.0"});
+  };
+
+  const handleStartEdit = (record) => {
+    setEditingTemplate(record);
+    form.setFieldsValue({
+      id: record.id,
+      name: record.name,
+      version: record.version,
+    });
+  };
+
   const handleSave = async (rawValues) => {
     const values = cleanFormData(rawValues);
     try {
@@ -77,41 +95,55 @@ const TemplateManagement = () => {
         );
         message.success("Cập nhật thành công!");
       } else {
-        const sourceId = values.source_template_id;
-        await authApis().post(`${endpoints["templates"]}${sourceId}/clone/`, {
-          new_name: values.name,
-          new_version: values.version,
-        });
-        message.success("Tạo Template mới thành công từ Mẫu chuẩn!");
+        const payload = {
+          name: values.name,
+          version: values.version,
+          source_template_id: values.source_template_id,
+        };
+        await authApis().post(endpoints["templates"], payload);
+        message.success("Tạo mới Template từ Mẫu chuẩn thành công!");
       }
-      setIsModalVisible(false);
-      setPage(1);
-      if (page === 1) loadTemplates();
+      resetFormToCreate();
+      loadTemplates(page, searchText);
     } catch (err) {
-      console.log(err);
-      message.error("Có lỗi xảy ra, có thể do trùng Tên & Version!");
+      const errorData = err.response?.data;
+      if (errorData) {
+        const firstError = Object.values(errorData).flat()[0];
+        message.error(
+          typeof firstError === "string"
+            ? firstError
+            : "Dữ liệu không hợp lệ!",
+        );
+      } else {
+        message.error("Có lỗi xảy ra!");
+      }
     }
   };
 
   const handleDelete = async (id) => {
-    try {
-      await authApis().delete(`${endpoints["templates"]}${id}/`);
-      message.success("Xóa thành công!");
-      setTemplates((prev) => prev.filter((item) => item.id !== id));
-      if (templates.length === 1 && page > 1) {
-        setPage(page - 1);
-      }
-    } catch (err) {
-      message.error("Lỗi xóa dữ liệu!");
-    }
+    Modal.confirm({
+      title: "Xác nhận xóa",
+      content: "Bạn có chắc chắn muốn xóa Template này không?",
+      okText: "Xóa",
+      okType: "danger",
+      cancelText: "Hủy",
+      onOk: async () => {
+        try {
+          await authApis().delete(`${endpoints["templates"]}${id}/`);
+          message.success("Xóa thành công!");
+          loadTemplates(page, searchText);
+        } catch (err) {
+          message.error("Lỗi khi xóa!");
+        }
+      },
+    });
   };
 
   const handleClone = async (id) => {
     try {
-      await authApis().post(`${endpoints["templates"]}${id}/clone/`);
-      message.success("Đã nhân bản Template thành công!");
-      setPage(1);
-      if (page === 1) loadTemplates();
+      await authApis().post(endpoints["clone-templates"](id));
+      message.success("Nhân bản Template thành công!");
+      loadTemplates(page, searchText);
     } catch (err) {
       message.error("Lỗi khi nhân bản!");
     }
@@ -119,29 +151,34 @@ const TemplateManagement = () => {
 
   const handlePublish = (id, record) => {
     Modal.confirm({
-      title: "Xác nhận Ban hành Mẫu Đề cương",
+      title: (
+        <span className="flex items-center gap-2 text-amber-600 font-bold">
+          <WarningOutlined /> Xác nhận Ban hành Mẫu Đề cương
+        </span>
+      ),
       content: (
-        <div className="py-2">
+        <div className="space-y-2 mt-2 text-sm text-gray-600">
           <p>
-            Bạn đang chuẩn bị ban hành Mẫu:{" "}
-            <strong>{record?.name} ({record?.version})</strong>.
+            Bạn chuẩn bị ban hành mẫu{" "}
+            <strong className="text-gray-900">
+              {record?.name || `#${id}`} ({record?.version || ""})
+            </strong>
+            .
           </p>
-          <p className="text-amber-600 font-medium text-xs mt-2 flex items-start gap-1">
-            <WarningOutlined className="text-amber-500 mt-0.5 shrink-0" />
-            <span>Lưu ý quan trọng: Khi ban hành, hệ thống sẽ kích hoạt nhân bản đề cương cho toàn bộ các môn học thuộc mẫu cha tương ứng sang mẫu mới này. Tiến trình này không thể hoàn tác.</span>
+          <p className="text-amber-700 bg-amber-50 p-2.5 rounded border border-amber-200">
+            Hành động này sẽ đồng bộ tự động cấu trúc mới nhất tới toàn bộ đề
+            cương đang áp dụng và không thể hoàn tác!
           </p>
-          <p className="mt-2 text-xs text-gray-500">Bạn có chắc chắn muốn tiếp tục ban hành?</p>
         </div>
       ),
-      okText: "Xác nhận Ban hành",
-      okType: "primary",
+      okText: "Ban hành ngay",
       cancelText: "Hủy",
+      okButtonProps: {className: "bg-green-600 hover:bg-green-700"},
       onOk: async () => {
         try {
-          const res = await springApi().post(endpoints["publish-template"](id));
-          if (res.status === 200) message.success("Đã ban hành Template thành công!");
-          setPage(1);
-          loadTemplates();
+          await springApi().post(endpoints["publish-template"](id));
+          message.success("Đã ban hành Template thành công!");
+          loadTemplates(page, searchText);
         } catch (err) {
           console.log(err);
           message.error("Lỗi khi ban hành!");
@@ -150,172 +187,193 @@ const TemplateManagement = () => {
     });
   };
 
-  const columns = [
-    {title: "ID", dataIndex: "id", key: "id", width: 60},
-    {title: "Tên Template", dataIndex: "name", key: "name", width: 240},
-    {
-      title: "Phiên bản",
-      dataIndex: "version",
-      key: "version",
-      width: 120,
-      render: (text) => <Tag color="blue">{text}</Tag>,
-    },
-    {
-      title: "Trạng thái",
-      dataIndex: "status",
-      key: "status",
-      width: 150,
-      render: (status, record) => {
-        const isPublished = Boolean(
-          status === "Published" || record?.is_active || record?.layout_published_at,
-        );
-        return isPublished ? (
-          <Tag color="success" icon={<CheckCircleOutlined />}>
-            Đã ban hành
-          </Tag>
-        ) : (
-          <Tag color="warning" icon={<ClockCircleOutlined />}>
-            Bản nháp
-          </Tag>
-        );
-      },
-    },
-    {
-      title: "Hành động",
-      key: "action",
-      width: 250,
-      fixed: "right",
-      render: (_, record) => {
-        const isPublished = Boolean(
-          record?.status === "Published" || record?.is_active || record?.layout_published_at,
-        );
-        return (
-          <Space>
-            <Button
-              type="primary"
-              size="small"
-              className="bg-indigo-600 hover:bg-indigo-700"
-              icon={<BuildOutlined />}
-              title="Studio Thiết kế & Định dạng Template"
-              onClick={() => nav(`/specialist/templates/${record.id}/builder`)}
-            >
-              Studio
-            </Button>
-            <Button
-              type="text"
-              className="text-blue-500"
-              icon={<EditOutlined />}
-              title="Sửa thông tin"
-              onClick={() => {
-                form.setFieldsValue(record);
-                setIsModalVisible(true);
-              }}
-            />
-            <Button
-              type="text"
-              icon={<CopyOutlined />}
-              title="Nhân bản"
-              onClick={() => handleClone(record.id)}
-            />
-            <Button
-              type="text"
-              className={isPublished ? "text-gray-300 cursor-not-allowed" : "text-green-600"}
-              icon={<CheckCircleOutlined />}
-              title={isPublished ? "Mẫu đề cương này đã được ban hành" : "Ban hành"}
-              disabled={isPublished}
-              onClick={() => {
-                if (isPublished) return;
-                handlePublish(record.id, record);
-              }}
-            />
-            <Button
-              type="text"
-              danger
-              icon={<DeleteOutlined />}
-              title="Xóa"
-              onClick={() => handleDelete(record.id)}
-            />
-          </Space>
-        );
-      },
-    },
-  ];
-
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm min-h-screen">
-      <div className="flex justify-between items-center mb-6">
-        <div className="flex items-center gap-3">
+    <div className="w-full flex flex-col lg:flex-row items-start gap-6">
+      <div className="flex-1 min-w-0 w-full bg-white border border-[#e2e8f0] rounded-[12px] p-6">
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+          <div className="flex items-center gap-3">
+            <Button
+              type="text"
+              icon={<ArrowLeftOutlined className="text-lg" />}
+              onClick={() => nav("/specialist")}
+              className="text-gray-500 hover:text-[#1890ff] hover:bg-[#eff6ff]"
+            />
+            <h2 className="text-[20px] font-bold text-[#1f2937] m-0">
+              Quản lý Biểu mẫu Đề cương
+            </h2>
+          </div>
+
           <Button
-            type="text"
-            icon={<ArrowLeftOutlined className="text-lg" />}
-            onClick={() => nav("/specialist")}
-            className="text-gray-500 hover:text-blue-600 hover:bg-blue-50"
-          />
-          <h2 className="text-xl font-bold text-gray-700 m-0">
-            Quản lý Form Mẫu (Template)
-          </h2>
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={resetFormToCreate}
+            className="h-9 px-4 rounded-lg font-medium"
+          >
+            Tạo Template mới
+          </Button>
         </div>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={() => {
-            form.resetFields();
-            form.setFieldsValue({version: "v1.0"});
-            setIsModalVisible(true);
-          }}
-        >
-          Thêm Template
-        </Button>
+
+        <div className="mb-4 max-w-md">
+          <CleanInput
+            placeholder="Tìm kiếm mẫu đề cương theo tên hoặc phiên bản..."
+            prefix={<SearchOutlined className="text-[#9ca3af]" />}
+            allowClear
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+          />
+        </div>
+
+        <Spin spinning={loading}>
+          {templates.length === 0 ? (
+            <div className="py-12">
+              <Empty description="Chưa có biểu mẫu đề cương nào" />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {templates.map((record) => {
+                const isPublished = Boolean(
+                  record?.status === "Published" ||
+                    record?.is_active ||
+                    record?.layout_published_at,
+                );
+                return (
+                  <div
+                    key={record.id}
+                    className="bg-[#f8fafc] hover:bg-white border border-[#e2e8f0] hover:border-[#93c5fd] rounded-[10px] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 transition-colors"
+                  >
+                    <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                      <span className="font-bold text-[#1f2937] text-[14px]">
+                        {record.name}
+                      </span>
+                      <span className="text-[13px] font-semibold text-[#1890ff]">
+                        {record.version}
+                      </span>
+                      {isPublished ? (
+                        <StatusTag status="published" />
+                      ) : (
+                        <StatusTag status="draft" />
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <Button
+                        size="small"
+                        onClick={() =>
+                          nav(`/specialist/templates/${record.id}/builder`)
+                        }
+                        className="h-8 px-3 rounded-[8px] font-medium bg-[#eff6ff] text-[#1890ff] border-[#93c5fd] hover:bg-[#1890ff] hover:text-white"
+                      >
+                        Thiết kế Studio
+                      </Button>
+
+                      <Button
+                        size="small"
+                        icon={<CopyOutlined />}
+                        title="Nhân bản"
+                        onClick={() => handleClone(record.id)}
+                        className="h-8 px-3 rounded-[8px] font-medium text-[#374151] border-[#e2e8f0]"
+                      >
+                        Nhân bản
+                      </Button>
+
+                      <Tooltip
+                        title={
+                          isPublished
+                            ? "Mẫu đề cương này đã được ban hành"
+                            : "Ban hành"
+                        }
+                      >
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<CheckCircleOutlined />}
+                          title={
+                            isPublished
+                              ? "Mẫu đề cương này đã được ban hành"
+                              : "Ban hành"
+                          }
+                          disabled={isPublished}
+                          className={
+                            isPublished
+                              ? "text-gray-300 cursor-not-allowed"
+                              : "text-[#16a34a] hover:bg-[#f0fdf4] font-medium"
+                          }
+                          onClick={() => {
+                            if (isPublished) return;
+                            handlePublish(record.id, record);
+                          }}
+                        >
+                          Ban hành
+                        </Button>
+                      </Tooltip>
+
+                      <Button
+                        size="small"
+                        type="text"
+                        icon={<EditOutlined />}
+                        title="Sửa thông tin"
+                        className="text-[#1890ff] hover:bg-[#eff6ff]"
+                        onClick={() => handleStartEdit(record)}
+                      />
+
+                      <Button
+                        size="small"
+                        type="text"
+                        danger
+                        icon={<DeleteOutlined />}
+                        title="Xóa"
+                        className="hover:bg-red-50"
+                        onClick={() => handleDelete(record.id)}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Spin>
+
+        {total > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-[#e2e8f0]">
+            <span className="text-[13px] text-[#6b7280]">
+              Tổng cộng {total} mẫu đề cương
+            </span>
+            <Pagination
+              current={page}
+              pageSize={10}
+              total={total}
+              showSizeChanger={false}
+              onChange={(p) => loadTemplates(p, searchText)}
+            />
+          </div>
+        )}
       </div>
 
-      <div className="mb-4 max-w-md">
-        <CleanInput
-          placeholder="Tìm kiếm mẫu đề cương theo tên hoặc phiên bản..."
-          prefix={<SearchOutlined className="text-gray-400" />}
-          allowClear
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-        />
-      </div>
+      <div className="w-full lg:w-[400px] shrink-0 bg-white border-2 border-[#1890ff] rounded-[12px] p-6">
+        <h3 className="text-[17px] font-bold text-[#1f2937] mt-0 mb-4">
+          {editingTemplate
+            ? "Cập nhật Biểu mẫu Đề cương"
+            : "Tạo Biểu mẫu mới từ Nguồn chuẩn"}
+        </h3>
 
-      <Table
-        dataSource={templates}
-        columns={columns}
-        rowKey="id"
-        loading={loading}
-        scroll={{x: 940}}
-        pagination={{
-          current: page,
-          pageSize: 10,
-          total: total,
-          showTotal: (t) => `Tổng cộng ${t} mẫu đề cương`,
-          showSizeChanger: false,
-          onChange: (p) => loadTemplates(p, searchText),
-        }}
-      />
-
-      <Modal
-        title={form.getFieldValue("id") ? "Sửa Template" : "Thêm Template mới"}
-        open={isModalVisible}
-        onCancel={() => setIsModalVisible(false)}
-        onOk={() => form.submit()}
-        width={500}
-        destroyOnClose
-      >
         <Form
           form={form}
           layout="vertical"
           onFinish={handleSave}
-          className="mt-4"
+          initialValues={{version: "v1.0"}}
         >
           <Form.Item name="id" hidden>
             <Input />
           </Form.Item>
 
-          {!form.getFieldValue("id") && (
+          {!editingTemplate && (
             <Form.Item
               name="source_template_id"
-              label="Nguồn tạo (Base Template)"
+              label={
+                <span className="text-[13px] font-semibold text-[#374151]">
+                  Nguồn tạo (Base Template)
+                </span>
+              }
               rules={[
                 {required: true, message: "Vui lòng chọn mẫu để nhân bản!"},
               ]}
@@ -334,27 +392,52 @@ const TemplateManagement = () => {
 
           <Form.Item
             name="name"
-            label="Tên Template"
+            label={
+              <span className="text-[13px] font-semibold text-[#374151]">
+                Tên Template
+              </span>
+            }
             rules={[{required: true, message: "Vui lòng nhập tên Template"}]}
           >
-            <CleanInput placeholder="VD: Mẫu Đề cương Khoa CNTT..." />
+            <CleanInput placeholder="VD: Mẫu Đề cương Khoa Ngoại ngữ" />
           </Form.Item>
 
           <Form.Item
             name="version"
-            label="Phiên bản (Version)"
+            label={
+              <span className="text-[13px] font-semibold text-[#374151]">
+                Phiên bản (Version)
+              </span>
+            }
             rules={[
               {required: true, message: "Vui lòng nhập version"},
               {
                 pattern: /^v\d+(\.\d+)?$/,
-                message: "Phiên bản phải có định dạng vX hoặc vX.Y (VD: v1.0, v2.1)",
+                message:
+                  "Phiên bản phải có định dạng vX hoặc vX.Y (VD: v1.0, v2.1)",
               },
             ]}
           >
             <CleanInput placeholder="VD: v1.0" />
           </Form.Item>
+
+          <div className="flex justify-end gap-2 mt-4">
+            <Button
+              onClick={resetFormToCreate}
+              className="h-9 px-4 rounded-lg font-medium"
+            >
+              Hủy
+            </Button>
+            <Button
+              type="primary"
+              htmlType="submit"
+              className="h-9 px-4 rounded-lg font-medium"
+            >
+              {editingTemplate ? "Lưu thay đổi" : "Tạo từ Mẫu chuẩn"}
+            </Button>
+          </div>
         </Form>
-      </Modal>
+      </div>
     </div>
   );
 };

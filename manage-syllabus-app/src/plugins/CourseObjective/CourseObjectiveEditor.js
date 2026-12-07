@@ -165,7 +165,7 @@ const CourseObjectiveItem = ({
               danger
               icon={<DeleteOutlined className="text-base" />}
               onClick={onRemove}
-              className="opacity-40 group-hover:opacity-100 hover:bg-red-50 transition-opacity"
+              className="hover:bg-red-50"
             />
           </Tooltip>
         </Col>
@@ -300,15 +300,16 @@ const CourseObjectiveEditor = ({item, basePath}) => {
         ))}
       </div>
 
-      <Button
-        type="dashed"
-        onClick={handleAddItem}
-        block
-        icon={<PlusOutlined />}
-        className="h-10 border-gray-300 text-gray-600 font-medium rounded-lg hover:border-blue-500 hover:text-blue-500 bg-white"
-      >
-        Thêm Mục tiêu môn học (CO)
-      </Button>
+      <div className="flex justify-end mt-3">
+        <Button
+          type="primary"
+          onClick={handleAddItem}
+          icon={<PlusOutlined />}
+          className="h-9 px-4 font-medium rounded-lg"
+        >
+          Thêm Mục tiêu môn học (CO)
+        </Button>
+      </div>
     </div>
   );
 };

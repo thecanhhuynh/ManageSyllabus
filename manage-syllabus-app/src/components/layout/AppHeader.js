@@ -24,6 +24,17 @@ const { Header } = Layout;
 const { Text } = Typography;
 
 /**
+ * Lấy tối đa 2 chữ cái viết tắt từ họ tên hoặc tên đăng nhập để hiển thị trên avatar.
+ */
+const getUserInitials = (user) => {
+  const displayName = (user?.name || user?.username || "").trim();
+  if (!displayName) return "";
+  const parts = displayName.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+};
+
+/**
  * Thanh điều hướng đầu trang hiển thị logo, liên kết điều hướng theo vai trò, chuông thông báo và menu tài khoản.
  */
 export const AppHeader = () => {
@@ -81,6 +92,8 @@ export const AppHeader = () => {
       specialist: "/specialist",
     }[user?.user_role] || "/";
 
+  const userInitials = getUserInitials(user);
+
   return (
     <Header
       className="flex items-center justify-between"
@@ -89,8 +102,8 @@ export const AppHeader = () => {
         padding: "0 32px",
         height: "76px",
         lineHeight: "normal",
-        boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
-        borderBottom: "1px solid #f0f0f0",
+        boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+        borderBottom: "1px solid #e2e8f0",
         position: "sticky",
         top: 0,
         zIndex: 1000,
@@ -99,44 +112,43 @@ export const AppHeader = () => {
       <div className="flex items-center">
         <Link
           to={homeRoute}
-          className="flex items-center gap-3 transition-opacity hover:opacity-80"
+          className="flex items-center gap-3 transition-opacity hover:opacity-85"
           style={{ textDecoration: "none" }}
         >
           <div
-            className="flex items-center justify-center shadow-sm"
+            className="flex items-center justify-center shrink-0"
             style={{
               width: 42,
               height: 42,
               backgroundColor: "#1890ff",
               borderRadius: 10,
-              color: "#fff",
-              fontWeight: 800,
+              color: "#ffffff",
+              fontWeight: 700,
               fontSize: 22,
             }}
           >
             H
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-0.5">
             <Text
               strong
               style={{
-                color: "#1890ff",
-                fontSize: 20,
-                letterSpacing: "0.5px",
+                color: "#1f2937",
+                fontSize: 16,
                 lineHeight: 1.2,
               }}
             >
-              HCMOU
+              ManageSyllabus
             </Text>
             <Text
               style={{
-                fontSize: 13,
-                color: "#8c8c8c",
-                fontWeight: 500,
+                fontSize: 11,
+                color: "#6b7280",
+                fontWeight: 400,
                 lineHeight: 1.2,
               }}
             >
-              Syllabus System
+              Hệ thống Quản lý Đề cương HCMOU
             </Text>
           </div>
         </Link>
@@ -144,7 +156,10 @@ export const AppHeader = () => {
         {user && (
           <div className="hidden md:flex items-center gap-2 ml-8">
             <Link to={homeRoute}>
-              <Button type="text" style={{ fontWeight: 500 }}>
+              <Button
+                type="text"
+                style={{ fontWeight: 500, color: "#475569", borderRadius: 8 }}
+              >
                 Trang chủ
               </Button>
             </Link>
@@ -157,7 +172,7 @@ export const AppHeader = () => {
                     fontWeight: 600,
                     color: "#16a34a",
                     backgroundColor: "#f0fdf4",
-                    borderRadius: 6,
+                    borderRadius: 8,
                   }}
                 >
                   Phê duyệt đề cương
@@ -170,13 +185,13 @@ export const AppHeader = () => {
 
       <div className="flex items-center">
         {user === null ? (
-          <Space size="large">
+          <Space size="middle">
             <Link to="/login">
               <Button
                 type="default"
-                size="large"
+                size="middle"
                 icon={<LoginOutlined />}
-                style={{ fontWeight: 500, borderRadius: 6 }}
+                style={{ fontWeight: 500, borderRadius: 8 }}
               >
                 Đăng nhập
               </Button>
@@ -185,47 +200,59 @@ export const AppHeader = () => {
             <Link to="/register">
               <Button
                 type="primary"
-                size="large"
+                size="middle"
                 icon={<UserAddOutlined />}
-                style={{
-                  fontWeight: 500,
-                  borderRadius: 6,
-                  boxShadow: "0 2px 0 rgba(24, 144, 255, 0.2)",
-                }}
+                style={{ fontWeight: 500, borderRadius: 8 }}
               >
                 Đăng ký
               </Button>
             </Link>
           </Space>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-4">
             <NotificationBell user={user} />
             <Dropdown
               menu={{ items: userMenuItems }}
               trigger={["click"]}
               placement="bottomRight"
             >
-              <div className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 px-3 py-2 rounded-lg transition-colors border border-transparent hover:border-gray-200">
-                <div className="hidden md:flex flex-col text-right">
-                  <Text
-                    strong
-                    style={{ fontSize: 15, lineHeight: "1.2", color: "#262626" }}
+              <div
+                className="flex items-center gap-2.5 cursor-pointer transition-colors bg-[#f1f5f9] hover:bg-slate-200/80 rounded-full"
+                style={{ padding: "6px 14px 6px 8px" }}
+              >
+                {user?.avatar ? (
+                  <Avatar
+                    src={user.avatar}
+                    size={30}
+                    style={{ flexShrink: 0 }}
+                  />
+                ) : (
+                  <div
+                    className="flex items-center justify-center rounded-full shrink-0"
+                    style={{
+                      width: 30,
+                      height: 30,
+                      backgroundColor: "#1890ff",
+                      color: "#ffffff",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      lineHeight: 1,
+                    }}
                   >
-                    {user?.name || user?.username || "Giảng viên"}
-                  </Text>
-                  <Text style={{ fontSize: 13, color: "#8c8c8c" }}>
-                    {user?.email || "Manage Syllabus"}
-                  </Text>
-                </div>
-                <Avatar
-                  src={user?.avatar}
-                  icon={<UserOutlined />}
-                  size={44}
+                    {userInitials || <UserOutlined />}
+                  </div>
+                )}
+                <Text
+                  className="hidden sm:inline"
                   style={{
-                    backgroundColor: "#1890ff",
-                    border: "2px solid #e6f7ff",
+                    fontSize: 13,
+                    fontWeight: 500,
+                    color: "#1f2937",
+                    lineHeight: 1.2,
                   }}
-                />
+                >
+                  {user?.name || user?.username || "Giảng viên"}
+                </Text>
               </div>
             </Dropdown>
           </div>

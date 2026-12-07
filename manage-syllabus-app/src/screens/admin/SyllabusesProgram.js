@@ -246,7 +246,14 @@ const SyllabusesProgram = () => {
   };
 
   const lecturerColumns = [
-    {title: "ID", dataIndex: "id", width: 60},
+    {
+      title: "STT",
+      key: "stt",
+      width: 70,
+      render: (_, __, index) => (
+        <span className="text-[#6b7280] font-medium">{index + 1}</span>
+      ),
+    },
     {
       title: "Giảng viên",
       render: (_, record) => (
@@ -332,7 +339,16 @@ const SyllabusesProgram = () => {
   };
 
   const columns = [
-    {title: "ID", dataIndex: "id", width: 60},
+    {
+      title: "STT",
+      key: "stt",
+      width: 70,
+      render: (_, __, index) => (
+        <span className="text-[#6b7280] font-medium">
+          {(page - 1) * 10 + index + 1}
+        </span>
+      ),
+    },
     {
       title: "Tên Đề Cương",
       width: 260,
@@ -445,7 +461,7 @@ const SyllabusesProgram = () => {
   ];
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm min-h-screen">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-3">
           <Button
@@ -513,7 +529,6 @@ const SyllabusesProgram = () => {
             loadSyllabuses(p, q);
           },
         }}
-        bordered
         scroll={{x: "max-content"}}
       />
       <Modal

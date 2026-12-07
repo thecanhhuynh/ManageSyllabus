@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Modal, message, Spin, Empty } from "antd";
 import {
   DndContext,
@@ -67,6 +67,7 @@ const buildTemplateSnapshot = (meta, sectionList) =>
 const TemplateBuilder = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -107,13 +108,24 @@ const TemplateBuilder = () => {
     if (!id) return;
     try {
       setLoading(true);
-      const [tplRes, styleData, blockList, colList, attrRes] = await Promise.all([
-        authApis().get(`${endpoints["templates"]}${id}/`),
-        TemplateStyleService.getStyleConfig(id),
-        BlockService.getBlocks(id),
-        CustomColumnService.getCustomColumns(id),
-        authApis().get(endpoints["attribute-groups"]),
-      ]);
+      const [tplSettled, styleSettled, blocksSettled, colsSettled, attrSettled] =
+        await Promise.allSettled([
+          authApis().get(`${endpoints["templates"]}${id}/`),
+          TemplateStyleService.getStyleConfig(id),
+          BlockService.getBlocks(id),
+          CustomColumnService.getCustomColumns(id),
+          authApis().get(endpoints["attribute-groups"]),
+        ]);
+
+      if (tplSettled.status !== "fulfilled") {
+        throw tplSettled.reason;
+      }
+
+      const tplRes = tplSettled.value;
+      const styleData = styleSettled.status === "fulfilled" ? styleSettled.value : null;
+      const blockList = blocksSettled.status === "fulfilled" ? blocksSettled.value : [];
+      const colList = colsSettled.status === "fulfilled" ? colsSettled.value : [];
+      const attrRes = attrSettled.status === "fulfilled" ? attrSettled.value : null;
 
       const loadedMeta = {
         name: tplRes.data?.name || "",
@@ -139,8 +151,9 @@ const TemplateBuilder = () => {
       setPublishedAt(styleData?.layout_published_at || tplRes.data?.layout_published_at || null);
       setBlocks(Array.isArray(blockList) ? blockList : []);
       setCustomColumns(Array.isArray(colList) ? colList : []);
-      setAttributeGroups(attrRes.data?.results || attrRes.data || []);
-    } catch {
+      setAttributeGroups(attrRes?.data?.results || attrRes?.data || []);
+    } catch (err) {
+      console.error("Lỗi khi tải TemplateBuilder:", err);
       message.error("Lỗi khi tải dữ liệu đề cương mẫu.");
     } finally {
       setLoading(false);
@@ -150,6 +163,14 @@ const TemplateBuilder = () => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (searchParams.get("openHeaderFooter") === "1") {
+      setHeaderFooterModalOpen(true);
+      searchParams.delete("openHeaderFooter");
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const blockMap = useMemo(() => {
     const map = {};
@@ -458,7 +479,7 @@ const TemplateBuilder = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6">
+    <div className="w-full pb-10">
       <TemplateStudioHeader
         templateName={templateMeta.name}
         version={templateMeta.version}
@@ -480,7 +501,7 @@ const TemplateBuilder = () => {
         onPublish={handlePublish}
       />
 
-      <div className="max-w-5xl mx-auto">
+      <div className="w-full">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
             {sections.length === 0 ? (
@@ -497,6 +518,7 @@ const TemplateBuilder = () => {
                     {}
                   }
                   blockMap={blockMap}
+                  activeSubId={blockDrawerOpen ? selectedBlock?.sub_section : null}
                   onUpdateSectionName={handleUpdateSectionName}
                   onRemoveSection={handleRemoveMainSection}
                   onOpenSectionStyleDrawer={handleOpenSectionStyleDrawer}
@@ -545,8 +567,8 @@ const TemplateBuilder = () => {
         footer={null}
         width={1320}
         style={{ top: 16 }}
-        bodyStyle={{ padding: 0, borderRadius: "12px", overflow: "hidden" }}
-        destroyOnClose
+        styles={{ body: { padding: 0, borderRadius: "12px", overflow: "hidden" } }}
+        destroyOnHidden
       >
         <HeaderFooterEditor
           templateId={id}

@@ -1,4 +1,6 @@
 export { default as CleanInput } from "./CleanInput";
 export { default as LoadingSpinner } from "./LoadingSpinner";
 export { default as LazySelect } from "./LazySelect";
+export { default as CloTagSelector } from "./CloTagSelector";
+export { default as StatusTag } from "./StatusTag";
 export { SuccessAlert, DangerAlert, WarningAlert } from "./alerts";

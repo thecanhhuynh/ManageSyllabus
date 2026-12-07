@@ -24,7 +24,7 @@ const SubjectBadge = ({item, onRemove}) => {
         {displayText}
       </span>
       <span
-        className="cursor-pointer p-0.5 rounded-full hover:bg-blue-200 flex items-center justify-center text-blue-400 hover:text-red-500 ml-1 transition-colors"
+        className="cursor-pointer p-0.5 rounded-full hover:bg-red-50 flex items-center justify-center text-red-500 hover:text-red-600 ml-1 transition-colors"
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();

@@ -1,6 +1,6 @@
 import React, {useCallback, useMemo, useRef} from "react";
 import {Form, Button, Input, Popconfirm, Tooltip} from "antd";
-import {PlusOutlined, DeleteOutlined, TableOutlined, InfoCircleOutlined} from "@ant-design/icons";
+import {PlusOutlined, DeleteOutlined, QuestionCircleOutlined} from "@ant-design/icons";
 import {AgGridReact} from "ag-grid-react";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
@@ -98,7 +98,7 @@ const CustomCell = (props) => {
  * Bảng nhập liệu động dùng AG Grid cho phép sửa ô, đổi chiều cao hàng,
  * thêm mới và xóa dòng dữ liệu theo schema.
  */
-const AgGridTableInput = ({value, onChange, firstColumnHeader, tableName}) => {
+const AgGridTableInput = ({value, onChange, firstColumnHeader}) => {
   const gridApiRef = useRef(null);
 
   const schema = useMemo(() => {
@@ -255,31 +255,27 @@ const AgGridTableInput = ({value, onChange, firstColumnHeader, tableName}) => {
     return defs;
   }, [schema.firstColumnHeader, schema.columns, firstColumnHeader, updateCell, updateRowHeight, removeRow]);
 
-  const columnCount = schema.columns.length + 1;
-  const rowCount = schema.rows.length;
-
   return (
-    <div className="w-full border border-gray-200 rounded-xl bg-white shadow-sm overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 border-b border-gray-200">
-        <div className="flex items-center gap-2">
-          <TableOutlined className="text-blue-600 text-sm" />
-          <span className="text-xs font-semibold text-gray-700">
-            {tableName || "Bảng dữ liệu"}
-          </span>
-          <span className="text-[11px] px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full font-medium">
-            {columnCount} cột • {rowCount} hàng
-          </span>
+    <div className="w-full">
+      <div className="relative">
+        <div className="flex justify-end mb-2">
+          <Tooltip
+            title="Kéo mép cột để chỉnh độ rộng • Kéo cạnh đáy ô để chỉnh chiều cao"
+            placement="left"
+          >
+            <button
+              type="button"
+              aria-label="Hướng dẫn thao tác bảng"
+              className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-[#cbd5e1] bg-white text-[#64748b] hover:text-[#1890ff] hover:border-[#1890ff] cursor-pointer transition-colors"
+            >
+              <QuestionCircleOutlined className="text-[13px]" />
+            </button>
+          </Tooltip>
         </div>
-        <div className="flex items-center gap-1 text-[11px] text-gray-500">
-          <InfoCircleOutlined className="text-gray-400" />
-          <span>Kéo mép cột để chỉnh độ rộng • Kéo cạnh đáy ô để chỉnh chiều cao</span>
-        </div>
-      </div>
 
-      <div className="p-3">
         <div
-          className="ag-theme-alpine w-full mb-3 rounded-lg overflow-hidden border border-gray-100"
-          style={{minHeight: schema.rows.length === 0 ? 190 : "auto"}}
+          className="ms-syllabus-table-grid ag-theme-alpine w-full mb-3 rounded-[8px] overflow-hidden border border-[#e2e8f0]"
+          style={{minHeight: schema.rows.length === 0 ? 180 : "auto"}}
         >
           <AgGridReact
             columnDefs={columnDefs}
@@ -296,12 +292,13 @@ const AgGridTableInput = ({value, onChange, firstColumnHeader, tableName}) => {
             onGridSizeChanged={onGridSizeChanged}
           />
         </div>
+
         <Button
           type="dashed"
           block
           onClick={addRow}
           icon={<PlusOutlined />}
-          className="text-blue-600 border-blue-300 hover:text-blue-700 hover:border-blue-500 font-medium h-9 rounded-lg"
+          className="text-[#1890ff] border-[#93c5fd] hover:text-blue-700 hover:border-[#1890ff] font-medium h-9 rounded-lg"
         >
           Thêm dòng dữ liệu
         </Button>
@@ -376,7 +373,6 @@ const TableEditor = ({item, basePath}) => {
           firstColumnHeader={firstColumnHeader}
           value={resolvedSchema}
           onChange={handleTableChange}
-          tableName={item.place_holder || item.name}
         />
       </Form.Item>
     </UpdateRequireWrapper>

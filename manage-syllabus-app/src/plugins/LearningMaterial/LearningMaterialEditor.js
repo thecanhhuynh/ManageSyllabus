@@ -63,7 +63,7 @@ const MaterialTagItem = ({
           {material.name}
         </span>
         <CloseOutlined
-          className="cursor-pointer text-blue-400 hover:text-red-500 ml-1 opacity-60 group-hover:opacity-100 transition-opacity"
+          className="cursor-pointer text-red-500 hover:text-red-600 ml-1 transition-colors"
           onClick={(e) => {
             e.stopPropagation();
             onRemove();

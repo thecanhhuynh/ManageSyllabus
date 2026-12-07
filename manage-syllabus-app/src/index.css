@@ -1,10 +1,50 @@
+:root {
+  --ms-bg-page: #f8fafc;
+  --ms-bg-surface: #ffffff;
+  --ms-bg-subtle: #f1f5f9;
+  --ms-brand-primary: #1890ff;
+  --ms-brand-primary-bg: #eff6ff;
+  --ms-border-default: #e2e8f0;
+  --ms-text-primary: #1f2937;
+  --ms-text-secondary: #6b7280;
+  --ms-text-muted: #9ca3af;
+  --ms-status-success: #16a34a;
+  --ms-status-success-bg: #f0fdf4;
+  --ms-status-warning: #d97706;
+  --ms-status-warning-bg: #fffbeb;
+  --ms-status-danger: #ef4444;
+  --ms-font-sans: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+html,
+body,
+#root,
+button,
+input,
+select,
+textarea,
+.ant-typography,
+.ant-table,
+.ant-btn,
+.ant-input,
+.ant-select,
+.ant-modal {
+  font-family: var(--ms-font-sans);
+}
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  color: var(--ms-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+a,
+a:hover,
+a:focus,
+.ant-btn-link,
+.ant-btn-link:hover {
+  text-decoration: none !important;
 }
 
 code {
@@ -79,6 +119,286 @@ code {
 /* Đảm bảo table border-collapse và spacing chuẩn Word */
 .docx-preview-container table {
   border-collapse: collapse !important;
+}
+
+/* ==========================================================================
+   Admin Layout, Table & Pagination Overrides (Figma ManageSyllabus UI)
+   ========================================================================== */
+.ms-admin-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .ms-admin-layout {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+}
+
+.ms-admin-sidebar {
+  width: 100%;
+  flex-shrink: 0;
+  background-color: var(--ms-bg-surface);
+  border: 1px solid var(--ms-border-default);
+  border-radius: 12px;
+  padding: 16px 12px;
+}
+
+@media (min-width: 1024px) {
+  .ms-admin-sidebar {
+    width: 264px;
+  }
+}
+
+.ms-admin-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ms-admin-layout .ant-table-wrapper .ant-table-container {
+  border: 1px solid var(--ms-border-default);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.ms-admin-layout .ant-table-wrapper .ant-table-thead > tr > th {
+  background-color: var(--ms-bg-subtle) !important;
+  color: var(--ms-text-secondary) !important;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 14px 18px !important;
+  border-bottom: 1px solid var(--ms-border-default) !important;
+}
+
+.ms-admin-layout .ant-table-wrapper .ant-table-thead > tr > th::before {
+  display: none !important;
+}
+
+.ms-admin-layout .ant-table-wrapper .ant-table-measure-row > td {
+  padding: 0 !important;
+  border: none !important;
+  height: 0 !important;
+  line-height: 0 !important;
+}
+
+.ms-admin-layout .ant-table-wrapper .ant-table-tbody > tr.ant-table-row > td {
+  padding: 15px 18px !important;
+  font-size: 14px;
+  border-bottom: 1px solid var(--ms-border-default) !important;
+}
+
+.ms-admin-layout .ant-table-wrapper .ant-table-tbody > tr.ant-table-row:last-child > td {
+  border-bottom: none !important;
+}
+
+.ms-admin-layout .ant-table-wrapper .ant-table-tbody > tr.ant-table-row:hover > td {
+  background-color: var(--ms-bg-page) !important;
+}
+
+.ms-admin-layout .ant-table-wrapper .ant-table-pagination.ant-pagination {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 20px 0 0 0 !important;
+}
+
+.ms-admin-layout .ant-table-wrapper .ant-pagination-total-text {
+  margin-right: auto !important;
+  color: var(--ms-text-secondary);
+  font-size: 13px;
+}
+
+/* ==========================================================================
+   Home (Lecturer Syllabus List) Card, Tabs & Table (Figma Screen 01)
+   ========================================================================== */
+.ms-home-filter-bar .ant-input-affix-wrapper {
+  height: 40px;
+  border-radius: 999px !important;
+  padding: 0 16px;
+  border-color: var(--ms-border-default);
+}
+
+.ms-home-filter-bar .ant-select-selector {
+  height: 40px !important;
+  border-radius: 8px !important;
+  border-color: var(--ms-border-default) !important;
+  align-items: center !important;
+}
+
+.ms-home-card .ant-tabs-nav {
+  margin: 0 !important;
+  padding: 12px 16px 0 16px;
+  background-color: var(--ms-bg-page);
+  border-bottom: 1px solid var(--ms-border-default);
+}
+
+.ms-home-card .ant-tabs-nav::before {
+  border-bottom: none !important;
+}
+
+.ms-home-card .ant-tabs-tab {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-bottom: none !important;
+  border-radius: 8px 8px 0 0 !important;
+  padding: 9px 16px !important;
+  color: var(--ms-text-secondary) !important;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ms-home-card .ant-tabs-tab-active {
+  background: var(--ms-bg-surface) !important;
+  border-color: var(--ms-border-default) !important;
+}
+
+.ms-home-card .ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--ms-brand-primary) !important;
+  font-weight: 600;
+}
+
+.ms-home-card .ant-table-wrapper .ant-table-thead > tr > th {
+  background-color: var(--ms-bg-subtle) !important;
+  color: var(--ms-text-secondary) !important;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 13px 18px !important;
+  border-bottom: 1px solid var(--ms-border-default) !important;
+  border-radius: 0 !important;
+}
+
+.ms-home-card .ant-table-wrapper .ant-table-thead > tr > th::before {
+  display: none !important;
+}
+
+.ms-home-card .ant-table-wrapper .ant-table-measure-row > td {
+  padding: 0 !important;
+  border: none !important;
+  height: 0 !important;
+  line-height: 0 !important;
+}
+
+.ms-home-card .ant-table-wrapper .ant-table-tbody > tr.ant-table-row > td {
+  padding: 15px 18px !important;
+  font-size: 14px;
+  border-bottom: 1px solid var(--ms-border-default) !important;
+}
+
+.ms-home-card .ant-table-wrapper .ant-table-tbody > tr.ant-table-row:hover > td {
+  background-color: var(--ms-bg-page) !important;
+}
+
+.ms-home-card .ant-table-wrapper .ant-table-pagination.ant-pagination {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 0 !important;
+  padding: 16px 20px !important;
+}
+
+.ms-home-card .ant-table-wrapper .ant-pagination-total-text {
+  margin-right: auto !important;
+  color: var(--ms-text-secondary);
+  font-size: 13px;
+}
+
+/* ==========================================================================
+   Syllabus Editor (Lecturer 2-Column Layout & Block Tables - Figma 07/22/23)
+   ========================================================================== */
+.ms-syllabus-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .ms-syllabus-layout {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+}
+
+.ms-syllabus-sidebar {
+  width: 100%;
+  flex-shrink: 0;
+  background-color: var(--ms-bg-surface);
+  border: 1px solid var(--ms-border-default);
+  border-radius: 12px;
+  padding: 16px 12px;
+}
+
+@media (min-width: 1024px) {
+  .ms-syllabus-sidebar {
+    width: 264px;
+    position: sticky;
+    top: 96px;
+    max-height: calc(100vh - 120px);
+    overflow-y: auto;
+  }
+}
+
+.ms-syllabus-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ms-syllabus-content .ant-table-wrapper .ant-table-container {
+  border: 1px solid var(--ms-border-default);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.ms-syllabus-content .ant-table-wrapper .ant-table-thead > tr > th {
+  background-color: var(--ms-bg-subtle) !important;
+  color: var(--ms-text-secondary) !important;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 12px 14px !important;
+  border-bottom: 1px solid var(--ms-border-default) !important;
+}
+
+.ms-syllabus-content .ant-table-wrapper .ant-table-thead > tr > th::before {
+  display: none !important;
+}
+
+.ms-syllabus-content .ant-table-wrapper .ant-table-measure-row > td {
+  padding: 0 !important;
+  border: none !important;
+  height: 0 !important;
+  line-height: 0 !important;
+}
+
+.ms-syllabus-table-grid.ag-theme-alpine {
+  --ag-font-family: var(--ms-font-sans);
+  --ag-font-size: 14px;
+  --ag-header-background-color: var(--ms-bg-subtle);
+  --ag-header-foreground-color: var(--ms-text-secondary);
+  --ag-foreground-color: var(--ms-text-primary);
+  --ag-border-color: var(--ms-border-default);
+  --ag-row-border-color: var(--ms-border-default);
+  --ag-row-hover-color: var(--ms-bg-page);
+  --ag-borders: none;
+  --ag-wrapper-border-radius: 8px;
+}
+
+.ms-syllabus-table-grid .ag-header-cell-label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ms-teaching-collapse .ant-collapse-item-active {
+  border-color: var(--ms-brand-primary) !important;
+  box-shadow: 0 0 0 1px rgba(24, 144, 255, 0.12);
+}
+
+.ms-teaching-collapse .ant-collapse-item-active > .ant-collapse-header {
+  background-color: var(--ms-brand-primary-bg) !important;
 }
 
 /* Modern Thin Scrollbar 5px (Tự động ẩn, bo góc tròn, xám tinh tế) */
@@ -156,4 +476,3 @@ code {
 }
 
 
-

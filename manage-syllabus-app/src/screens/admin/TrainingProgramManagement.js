@@ -134,7 +134,16 @@ const TrainingProgramManagement = () => {
   };
 
   const columns = [
-    {title: "ID", dataIndex: "id", key: "id", width: 70},
+    {
+      title: "STT",
+      key: "stt",
+      width: 80,
+      render: (_, __, index) => (
+        <span className="text-[#6b7280] font-medium">
+          {(page - 1) * 10 + index + 1}
+        </span>
+      ),
+    },
     {title: "Tên chương trình", dataIndex: "name", key: "name", width: 240},
     {title: "Năm học", dataIndex: "academic_year", key: "academic_year", width: 110},
     {
@@ -154,22 +163,26 @@ const TrainingProgramManagement = () => {
     {
       title: "Hành động",
       key: "action",
-      width: 130,
+      width: 240,
       fixed: "right",
       render: (_, record) => (
-        <Space>
+        <Space size="small">
           <Button
+            type="text"
+            size="small"
+            icon={<InfoOutlined />}
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-blue-50 font-medium"
             onClick={() =>
               nav(`/admin/training-programs/${record.id}/syllabuses`)
             }
-            type="text"
-            className="text-blue-500"
-            icon={<InfoOutlined />}
-          />
+          >
+            Chi tiết
+          </Button>
           <Button
             type="text"
-            className="text-blue-500"
+            size="small"
             icon={<EditOutlined />}
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-blue-50 font-medium"
             onClick={() => {
               form.setFieldsValue({
                 ...record,
@@ -177,20 +190,26 @@ const TrainingProgramManagement = () => {
               });
               setIsModalVisible(true);
             }}
-          />
+          >
+            Sửa
+          </Button>
           <Button
             type="text"
+            size="small"
             danger
             icon={<DeleteOutlined />}
+            className="hover:bg-red-50 font-medium"
             onClick={() => handleDelete(record.id)}
-          />
+          >
+            Xóa
+          </Button>
         </Space>
       ),
     },
   ];
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-3">
           <Button

@@ -239,17 +239,19 @@ const AttributeGroupManagement = () => {
 
   const columns = [
     {
-      title: "ID",
-      dataIndex: "id",
-      key: "id",
-      width: 70,
+      title: "STT",
+      key: "stt",
+      width: 80,
+      render: (_, __, index) => (
+        <span className="text-[#6b7280] font-medium">{index + 1}</span>
+      ),
     },
     {
       title: "Tên nhóm danh mục lựa chọn",
       dataIndex: "name",
       key: "name",
       width: 260,
-      render: (text) => <Text strong>{text}</Text>,
+      render: (text) => <Text>{text}</Text>,
     },
     {
       title: "Các giá trị tùy chọn (Options)",
@@ -303,11 +305,14 @@ const AttributeGroupManagement = () => {
           </Button>
           <Button
             type="text"
-            className="text-blue-500"
+            size="small"
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-blue-50 font-medium"
             icon={<EditOutlined />}
             title="Chỉnh sửa tên nhóm"
             onClick={() => handleOpenGroupModal(record)}
-          />
+          >
+            Sửa
+          </Button>
           <Popconfirm
             title="Xóa nhóm danh mục này?"
             description="Lưu ý: Các tiểu mục đề cương đang dùng nhóm này có thể bị ảnh hưởng."
@@ -318,10 +323,14 @@ const AttributeGroupManagement = () => {
           >
             <Button
               type="text"
+              size="small"
               danger
+              className="hover:bg-red-50 font-medium"
               icon={<DeleteOutlined />}
               title="Xóa nhóm"
-            />
+            >
+              Xóa
+            </Button>
           </Popconfirm>
         </Space>
       ),
@@ -329,7 +338,7 @@ const AttributeGroupManagement = () => {
   ];
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-3">
           <Button

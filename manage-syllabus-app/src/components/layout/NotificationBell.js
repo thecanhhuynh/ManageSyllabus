@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Badge, Button, Popover, Spin, Empty, notification } from "antd";
+import { Button, Popover, Spin, Empty, notification } from "antd";
 import { BellOutlined, CheckOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import cookies from "react-cookies";
@@ -303,17 +303,18 @@ export const NotificationBell = ({ user }) => {
       }}
       styles={{ container: { padding: 0 } }}
     >
-      <Button
-        type="text"
-        shape="circle"
+      <button
+        type="button"
         aria-label="Thông báo"
-        className="flex items-center justify-center mr-1"
-        icon={
-          <Badge count={unreadCount} size="small" overflowCount={99}>
-            <BellOutlined style={{ fontSize: 19, color: "#4b5563" }} />
-          </Badge>
-        }
-      />
+        className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#f1f5f9] hover:bg-slate-200/80 border-0 cursor-pointer transition-colors"
+      >
+        <BellOutlined style={{ fontSize: 18, color: "#334155" }} />
+        {unreadCount > 0 && (
+          <span className="inline-flex items-center justify-center min-w-[18px] h-[16px] px-1.5 rounded-full bg-[#ef4444] text-white text-[10px] font-bold leading-none">
+            {unreadCount > 99 ? "99+" : unreadCount}
+          </span>
+        )}
+      </button>
     </Popover>
   );
 };
