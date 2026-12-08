@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Drawer, Button, Tag, message } from "antd";
+import { Drawer, Button, message } from "antd";
 import { UndoOutlined, EyeOutlined, FormatPainterOutlined } from "@ant-design/icons";
 import StyleControls from "./StyleControls";
 
@@ -132,70 +132,60 @@ export const MainSectionFormatDrawer = ({
   return (
     <Drawer
       title={
-        <div className="flex items-center gap-2">
-          <span className="flex items-center gap-1.5 text-blue-700">
-            <FormatPainterOutlined /> Định dạng:
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[18px] font-bold text-[#1f2937]">
+            Định dạng Phần lớn
           </span>
-          <span className="font-semibold text-blue-800">{rawName}</span>
-          <Tag color="geekblue">Main Section</Tag>
+          <span className="text-[13px] font-semibold text-[#1890ff]">
+            {`Áp dụng riêng cho: ${headingText}`}
+          </span>
         </div>
       }
       placement="right"
-      width="min(90vw, 900px)"
-      style={{ maxWidth: 900 }}
-      styles={{ body: { padding: 16 } }}
+      width="min(90vw, 880px)"
+      style={{ maxWidth: 880 }}
+      styles={{ body: { padding: 20 } }}
       open={open}
       onClose={onClose}
-      extra={
-        <div className="flex items-center gap-2">
-          {onPreview && (
-            <Button
-              icon={<EyeOutlined />}
-              loading={previewLoading}
-              onClick={handlePreview}
-              size="small"
-            >
-              Xem trước
-            </Button>
-          )}
-          <Button
-            type="primary"
-            size="small"
-            loading={saving}
-            disabled={!isDirty}
-            onClick={handleSave}
-            className="lg:hidden"
-          >
-            Lưu
-          </Button>
-        </div>
-      }
       footer={
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Button
-            size="small"
             icon={<UndoOutlined />}
             onClick={handleReset}
             disabled={!style || Object.keys(style).length === 0}
+            className="h-9 rounded-[8px] font-medium"
           >
             Khôi phục mặc định
           </Button>
           <div className="flex items-center gap-2">
-            <Button onClick={onClose}>Hủy</Button>
+            {onPreview && (
+              <Button
+                icon={<EyeOutlined />}
+                loading={previewLoading}
+                onClick={handlePreview}
+                className="h-9 px-4 rounded-[8px] font-medium"
+              >
+                Xem trước DOCX
+              </Button>
+            )}
+            <Button onClick={onClose} className="h-9 px-4 rounded-[8px] font-medium">
+              Hủy
+            </Button>
             <Button
               type="primary"
               loading={saving}
               disabled={!isDirty}
               onClick={handleSave}
+              className="h-9 px-4 rounded-[8px] font-medium"
             >
-              Lưu
+              Lưu style mục lớn
             </Button>
           </div>
         </div>
       }
     >
-      <div className="lg:hidden mb-3">
-        <div className="grid grid-cols-3 p-1 bg-[#f0f2f5] rounded-lg border border-[#d9d9d9] gap-1 w-full">
+      <div className="lg:hidden mb-4">
+        <div className="grid grid-cols-3 gap-2 w-full">
           {MOBILE_VIEW_TABS.map((tab) => {
             const isSelected = mobileViewTab === tab.value;
             return (
@@ -203,13 +193,13 @@ export const MainSectionFormatDrawer = ({
                 key={tab.value}
                 type="button"
                 onClick={() => setMobileViewTab(tab.value)}
-                className={`py-1 text-xs rounded-[6px] transition-all text-center cursor-pointer select-none flex items-center justify-center gap-1.5 ${
+                className={`py-1.5 text-[13px] rounded-[8px] transition-colors text-center cursor-pointer select-none flex items-center justify-center gap-1.5 ${
                   isSelected
-                    ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs font-semibold"
-                    : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff] font-medium"
+                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
                 }`}
               >
-                {tab.icon && <span className="text-[11px]">{tab.icon}</span>}
+                {tab.icon && <span className="text-[12px]">{tab.icon}</span>}
                 <span>{tab.label}</span>
               </button>
             );
@@ -219,14 +209,14 @@ export const MainSectionFormatDrawer = ({
 
       <div className="flex flex-col lg:grid lg:grid-cols-2 gap-6 lg:h-full min-h-0">
         <div
-          className={`space-y-4 overflow-y-auto pr-1 ${
-            mobileViewTab === "preview" ? "hidden lg:block" : "block"
+          className={`flex flex-col gap-3 overflow-y-auto pr-1 ${
+            mobileViewTab === "preview" ? "hidden lg:flex" : "flex"
           }`}
         >
-          <div className="text-xs font-bold uppercase text-gray-500 mb-2">
-            Định dạng tiêu đề mục (Heading)
+          <div className="text-[13px] font-semibold text-[#1f2937]">
+            Font chữ, Cỡ chữ &amp; Căn lề giãn cách
           </div>
-          <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
+          <div className="bg-white p-4 rounded-[10px] border border-[#e2e8f0]">
             <StyleControls
               style={style}
               defaultStyle={defaultStyle}
@@ -237,18 +227,16 @@ export const MainSectionFormatDrawer = ({
         </div>
 
         <div
-          className={`border-t lg:border-t-0 lg:border-l border-gray-200 pt-4 lg:pt-0 lg:pl-6 flex flex-col min-w-0 ${
+          className={`border-t lg:border-t-0 lg:border-l border-[#e2e8f0] pt-4 lg:pt-0 lg:pl-6 flex flex-col min-w-0 ${
             mobileViewTab === "editor" ? "hidden lg:flex" : "flex"
           }`}
         >
-          <div className="text-xs font-bold uppercase text-gray-500 mb-3 flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-blue-900 font-semibold">
-              <EyeOutlined /> Bản xem trước (Live Preview)
-            </span>
-            <Tag color="blue" className="mr-0 text-[10px]">Realtime</Tag>
+          <div className="text-[13px] font-semibold text-[#1f2937] mb-3 flex items-center gap-1.5">
+            <EyeOutlined className="text-[#1890ff]" />
+            <span>Bản xem trước mục lớn</span>
           </div>
-          <div className="flex-1 overflow-y-auto bg-gray-50/70 p-4 rounded-lg border border-gray-200 min-h-[280px]">
-            <div className="bg-white p-5 border border-gray-200 rounded-md shadow-sm">
+          <div className="flex-1 overflow-y-auto bg-[#f8fafc] p-4 rounded-[10px] border border-[#e2e8f0] min-h-[280px]">
+            <div className="bg-white p-[16px] border border-[#e2e8f0] rounded-[8px]">
               {mockSubsectionsBefore.length > 0 && (
                 <div
                   className="opacity-40 select-none mb-3 pb-2 border-b border-dashed border-gray-300"

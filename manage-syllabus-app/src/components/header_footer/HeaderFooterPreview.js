@@ -351,6 +351,11 @@ const HeaderFooterPreview = ({
             </tr>
           </tbody>
         </table>
+
+        {/* Dynamic OOXML page numbering preview note */}
+        <div className="mt-4 pt-2 border-t border-slate-100 text-center font-sans text-[11px] text-[#6b7280]">
+          Trang 1 / 4 &nbsp;(Trường động OOXML PAGE / NUMPAGES)
+        </div>
       </div>
     );
   };
@@ -369,56 +374,30 @@ const HeaderFooterPreview = ({
           </Tag>
         </div>
 
-        {/* Synchronized View Mode Tabs matching exact segmented UI specs */}
-        <div className="inline-flex p-1 bg-[#f0f2f5] rounded-lg border border-[#d9d9d9] gap-1">
-          <button
-            type="button"
-            onClick={() => setViewMode("header")}
-            className={`px-3 py-1 text-xs rounded-[6px] font-medium transition-all flex items-center gap-1.5 cursor-pointer select-none ${
-              viewMode === "header"
-                ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs"
-                : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff]"
-            }`}
-          >
-            <BankOutlined
-              className={
-                viewMode === "header" ? "text-[#1677ff]" : "text-[#595959]"
-              }
-            />
-            <span>Header</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("footer")}
-            className={`px-3 py-1 text-xs rounded-[6px] font-medium transition-all flex items-center gap-1.5 cursor-pointer select-none ${
-              viewMode === "footer"
-                ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs"
-                : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff]"
-            }`}
-          >
-            <EditOutlined
-              className={
-                viewMode === "footer" ? "text-[#1677ff]" : "text-[#595959]"
-              }
-            />
-            <span>Footer</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("all")}
-            className={`px-3 py-1 text-xs rounded-[6px] font-medium transition-all flex items-center gap-1.5 cursor-pointer select-none ${
-              viewMode === "all"
-                ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs"
-                : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff]"
-            }`}
-          >
-            <FileTextOutlined
-              className={
-                viewMode === "all" ? "text-[#1677ff]" : "text-[#595959]"
-              }
-            />
-            <span>Toàn bộ trang</span>
-          </button>
+        {/* View Mode Switcher matching Header/Footer Editor pill buttons */}
+        <div className="flex items-center gap-2">
+          {[
+            { key: "header", label: "Header", icon: <BankOutlined /> },
+            { key: "footer", label: "Footer", icon: <EditOutlined /> },
+            { key: "all", label: "Toàn bộ trang", icon: <FileTextOutlined /> },
+          ].map((tab) => {
+            const isActive = viewMode === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setViewMode(tab.key)}
+                className={`px-3 py-1.5 text-[13px] rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer select-none ${
+                  isActive
+                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+                }`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

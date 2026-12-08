@@ -534,12 +534,12 @@ const SyllabusEdit = () => {
                       loading={signing || checkingValidation}
                       onClick={handleStartSignAndSubmit}
                     >
-                      Gửi Lãnh đạo Khoa duyệt
+                      Gửi duyệt
                     </Button>
                   </Tooltip>
                 )}
 
-                {isFacultyLeader && !isApproved && (
+                {isFacultyLeader && isSubmitted && !isApproved && (
                   <Tooltip
                     title={
                       isSelfAuthored && !isAdmin

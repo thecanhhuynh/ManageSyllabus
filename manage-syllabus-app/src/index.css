@@ -47,6 +47,18 @@ a:focus,
   text-decoration: none !important;
 }
 
+/* Đảm bảo toàn bộ vùng hover của menu/dropdown item đều có thể bấm được */
+.ant-dropdown-menu-item,
+.ant-menu-item {
+  cursor: pointer;
+}
+
+.ant-dropdown-menu-item .ant-dropdown-menu-title-content > a,
+.ant-menu-item .ant-menu-title-content > a {
+  display: block;
+  width: 100%;
+}
+
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;

@@ -1,66 +1,76 @@
-import React, {useContext, useEffect, useState, useCallback} from "react";
+import React, { useContext, useEffect, useState, useCallback, useMemo } from "react";
 import {
-  Card,
   Table,
-  Tag,
   Button,
-  Typography,
-  Space,
   Input,
-  Select,
   Tooltip,
   Modal,
   message,
-  Row,
-  Col,
-  Statistic,
+  Tag,
 } from "antd";
-import { WarningAlert } from "../../components/common";
 import {
-  CheckCircleOutlined,
-  ClockCircleOutlined,
   FileWordOutlined,
-  EyeOutlined,
   SearchOutlined,
   ReloadOutlined,
   SafetyCertificateOutlined,
-  RollbackOutlined,
   ClearOutlined,
-  ArrowLeftOutlined,
 } from "@ant-design/icons";
-import {useNavigate} from "react-router-dom";
-import {MyUserContext} from "../../config/contexts/MyContext";
-import {authApis, endpoints} from "../../config/Apis";
+import dayjs from "dayjs";
+import { useNavigate } from "react-router-dom";
+import { WarningAlert } from "../../components/common";
+import { MyUserContext } from "../../config/contexts/MyContext";
+import { authApis, endpoints } from "../../config/Apis";
 import SignatureService from "../../services/signatureService";
-import {resolveMediaUrl} from "../../utils/mediaUtils";
+import { resolveMediaUrl } from "../../utils/mediaUtils";
 import MySpinner from "../../components/common/LoadingSpinner";
 import LazySelect from "../../components/common/LazySelect";
 
-const {Title, Text} = Typography;
+const isSyllabusApproved = (item) =>
+  Boolean(item?.is_approved || item?.status === "Approved");
+
+const isSyllabusSubmitted = (item) =>
+  item?.status === "Submitted" && !isSyllabusApproved(item);
+
+const canUserApproveRecord = (record, user) => {
+  const isAdmin = Boolean(user?.is_superuser || user?.user_role === "admin");
+  if (isAdmin) return true;
+  const isSelfAuthored = Boolean(
+    (record.lecturer_id &&
+      (record.lecturer_id === user?.lecturer?.id || record.lecturer_id === user?.id)) ||
+      (record.lecturer?.id && record.lecturer.id === user?.lecturer?.id) ||
+      (record.lecturer?.user?.id && record.lecturer.user.id === user?.id),
+  );
+  return !isSelfAuthored;
+};
+
+const formatDisplayDate = (record) => {
+  const raw = record?.approved_date || record?.updated_at || record?.created_at;
+  if (!raw) return "—";
+  const parsed = dayjs(raw);
+  return parsed.isValid() ? parsed.format("DD/MM/YYYY") : String(raw);
+};
 
 /**
- * Trang quản lý và phê duyệt đề cương dành cho Lãnh đạo Khoa và Quản trị viên.
+ * Trang quản lý và phê duyệt đề cương dành cho Lãnh đạo Khoa và Quản trị viên theo thiết kế Figma (Screen 08).
  */
 const FacultyApprovals = () => {
   const [user] = useContext(MyUserContext);
   const nav = useNavigate();
   const homeRoute =
-    {
-      admin: "/admin",
-      specialist: "/specialist",
-    }[user?.user_role] || "/";
+    { admin: "/admin", specialist: "/specialist" }[user?.user_role] || "/";
 
   const [loading, setLoading] = useState(false);
   const [syllabuses, setSyllabuses] = useState([]);
-  const [filteredData, setFilteredData] = useState([]);
   const [searchText, setSearchText] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [programFilter, setProgramFilter] = useState("ALL");
   const [subjectFilter, setSubjectFilter] = useState("ALL");
   const [lecturerFilter, setLecturerFilter] = useState("ALL");
 
+  const [selectedRowKeys, setSelectedRowKeys] = useState([]);
   const [selectedSyllabus, setSelectedSyllabus] = useState(null);
   const [approveModalOpen, setApproveModalOpen] = useState(false);
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
   const [leaderSignature, setLeaderSignature] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [exportingId, setExportingId] = useState(null);
@@ -72,10 +82,9 @@ const FacultyApprovals = () => {
   });
 
   const isFacultyLeader = Boolean(
-    user?.lecturer?.is_leader ||
-    user?.is_superuser ||
-    user?.user_role === "admin",
+    user?.lecturer?.is_leader || user?.is_superuser || user?.user_role === "admin",
   );
+  const facultyName = user?.lecturer?.faculty?.name || "Khoa Công nghệ Thông tin";
 
   const isFilterActive =
     searchText.trim() !== "" ||
@@ -92,9 +101,6 @@ const FacultyApprovals = () => {
     setLecturerFilter("ALL");
   };
 
-  /**
-   * Tải toàn bộ danh sách đề cương thuộc phạm vi quản lý của Khoa.
-   */
   const loadSyllabuses = useCallback(async () => {
     try {
       setLoading(true);
@@ -115,53 +121,43 @@ const FacultyApprovals = () => {
     loadSyllabuses();
   }, [loadSyllabuses]);
 
-  useEffect(() => {
+  const filteredData = useMemo(() => {
     let result = [...syllabuses];
 
     if (statusFilter !== "ALL") {
       result = result.filter((item) => {
-        const isApproved = Boolean(
-          item.is_approved || item.status === "Approved",
-        );
-        if (statusFilter === "Approved") return isApproved;
-        if (statusFilter === "Submitted")
-          return item.status === "Submitted" && !isApproved;
-        if (statusFilter === "Draft")
-          return (!item.status || item.status === "Draft") && !isApproved;
+        if (statusFilter === "Approved") return isSyllabusApproved(item);
+        if (statusFilter === "Submitted") return isSyllabusSubmitted(item);
+        if (statusFilter === "Draft") {
+          return (!item.status || item.status === "Draft") && !isSyllabusApproved(item);
+        }
         return true;
       });
     }
 
     if (programFilter !== "ALL") {
-      result = result.filter((item) => {
-        const tps = item.training_programs || [];
-        return tps.some((tp) => String(tp.id) === String(programFilter));
-      });
+      result = result.filter((item) =>
+        (item.training_programs || []).some((tp) => String(tp.id) === String(programFilter)),
+      );
     }
 
     if (subjectFilter !== "ALL") {
-      result = result.filter((item) => {
-        const sId = item.subject?.id || item.subject_id;
-        return String(sId) === String(subjectFilter);
-      });
+      result = result.filter(
+        (item) => String(item.subject?.id || item.subject_id) === String(subjectFilter),
+      );
     }
 
     if (lecturerFilter !== "ALL") {
-      result = result.filter((item) => {
-        const lId = item.lecturer?.id || item.lecturer_id;
-        return String(lId) === String(lecturerFilter);
-      });
+      result = result.filter(
+        (item) => String(item.lecturer?.id || item.lecturer_id) === String(lecturerFilter),
+      );
     }
 
     if (searchText.trim()) {
       const q = searchText.toLowerCase().trim();
       result = result.filter((item) => {
         const name = (item.name || "").toLowerCase();
-        const subName = (
-          item.subject?.name ||
-          item.subject_name ||
-          ""
-        ).toLowerCase();
+        const subName = (item.subject?.name || item.subject_name || "").toLowerCase();
         const subCode = (item.subject?.code || "").toLowerCase();
         const lecName =
           `${item.lecturer?.last_name || ""} ${item.lecturer?.first_name || ""}`.toLowerCase();
@@ -179,19 +175,26 @@ const FacultyApprovals = () => {
       });
     }
 
-    setFilteredData(result);
-  }, [
-    syllabuses,
-    statusFilter,
-    programFilter,
-    subjectFilter,
-    lecturerFilter,
-    searchText,
-  ]);
+    return result;
+  }, [syllabuses, statusFilter, programFilter, subjectFilter, lecturerFilter, searchText]);
 
-  const handleOpenApproveModal = async (record) => {
-    setSelectedSyllabus(record);
-    setApproveModalOpen(true);
+  const eligiblePendingRecords = useMemo(
+    () =>
+      syllabuses.filter(
+        (item) => isSyllabusSubmitted(item) && canUserApproveRecord(item, user),
+      ),
+    [syllabuses, user],
+  );
+
+  const batchTargets = useMemo(() => {
+    if (selectedRowKeys.length > 0) {
+      const keySet = new Set(selectedRowKeys);
+      return eligiblePendingRecords.filter((item) => keySet.has(item.id));
+    }
+    return eligiblePendingRecords;
+  }, [eligiblePendingRecords, selectedRowKeys]);
+
+  const loadLeaderSignature = async () => {
     try {
       const data = await SignatureService.getUserSignature();
       setLeaderSignature(data?.signature_url || null);
@@ -200,9 +203,21 @@ const FacultyApprovals = () => {
     }
   };
 
-  /**
-   * Xác nhận phê duyệt và ban hành đề cương đang được chọn trong modal.
-   */
+  const handleOpenApproveModal = async (record) => {
+    setSelectedSyllabus(record);
+    setApproveModalOpen(true);
+    await loadLeaderSignature();
+  };
+
+  const handleOpenBatchApprove = async () => {
+    if (batchTargets.length === 0) {
+      message.info("Hiện không có đề cương chờ phê duyệt nào phù hợp để ký duyệt hàng loạt.");
+      return;
+    }
+    setBatchModalOpen(true);
+    await loadLeaderSignature();
+  };
+
   const handleConfirmApprove = async () => {
     if (!selectedSyllabus?.id) return;
     try {
@@ -216,62 +231,68 @@ const FacultyApprovals = () => {
       await loadSyllabuses();
     } catch (err) {
       console.error(err);
-      message.error(
-        err?.response?.data?.error || "Lỗi khi phê duyệt đề cương!",
-      );
+      message.error(err?.response?.data?.error || "Lỗi khi phê duyệt đề cương!");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleConfirmBatchApprove = async () => {
+    if (batchTargets.length === 0) return;
+    setActionLoading(true);
+    let successCount = 0;
+    let failCount = 0;
+    try {
+      for (const item of batchTargets) {
+        try {
+          await SignatureService.approveSyllabus(item.id);
+          successCount += 1;
+        } catch {
+          failCount += 1;
+        }
+      }
+      if (successCount > 0) {
+        message.success(`Đã ký duyệt thành công ${successCount} đề cương.`);
+      }
+      if (failCount > 0) {
+        message.warning(`${failCount} đề cương không thể ký duyệt, vui lòng kiểm tra lại.`);
+      }
+      setBatchModalOpen(false);
+      setSelectedRowKeys([]);
+      await loadSyllabuses();
     } finally {
       setActionLoading(false);
     }
   };
 
   const handleOpenUnapprove = (record) => {
-    setUnapproveModal({
-      open: true,
-      record,
-      reason: "",
-      loading: false,
-    });
+    setUnapproveModal({ open: true, record, reason: "", loading: false });
   };
 
-  /**
-   * Hủy phê duyệt đề cương kèm ghi chú yêu cầu chỉnh sửa và chuyển về trạng thái Bản nháp.
-   */
   const handleConfirmUnapprove = async () => {
-    const {record, reason} = unapproveModal;
+    const { record, reason } = unapproveModal;
     if (!record?.id) return;
     if (!reason.trim()) {
       message.warning("Vui lòng nhập lý do hoặc ghi chú yêu cầu chỉnh sửa!");
       return;
     }
     try {
-      setUnapproveModal((prev) => ({...prev, loading: true}));
+      setUnapproveModal((prev) => ({ ...prev, loading: true }));
       await SignatureService.unapproveSyllabus(record.id, reason.trim());
       message.success(
         `Đã chuyển đề cương #${record.id} về Bản nháp để giảng viên chỉnh sửa.`,
       );
-      setUnapproveModal({
-        open: false,
-        record: null,
-        reason: "",
-        loading: false,
-      });
+      setUnapproveModal({ open: false, record: null, reason: "", loading: false });
       await loadSyllabuses();
     } catch (err) {
       console.error(err);
-      message.error(err?.response?.data?.error || "Lỗi khi hủy phê duyệt!");
-      setUnapproveModal((prev) => ({...prev, loading: false}));
+      message.error(err?.response?.data?.error || "Lỗi khi gửi yêu cầu chỉnh sửa!");
+      setUnapproveModal((prev) => ({ ...prev, loading: false }));
     }
   };
 
-  /**
-   * Tải xuống tệp Word (.docx) chính thức của một đề cương đã được phê duyệt.
-   * @param {object} record - Bản ghi đề cương cần xuất file.
-   */
   const handleExportDocx = async (record) => {
-    const isApproved = Boolean(
-      record.is_approved || record.status === "Approved",
-    );
-    if (!isApproved) {
+    if (!isSyllabusApproved(record)) {
       message.warning(
         "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất file chính thức.",
       );
@@ -279,12 +300,9 @@ const FacultyApprovals = () => {
     }
     try {
       setExportingId(record.id);
-      message.loading({
-        content: "Đang tạo file Word...",
-        key: `export_${record.id}`,
-      });
+      message.loading({ content: "Đang tạo file Word...", key: `export_${record.id}` });
       const url = endpoints["export-docx"](record.id);
-      const res = await authApis().get(url, {responseType: "blob"});
+      const res = await authApis().get(url, { responseType: "blob" });
       const blob = new Blob([res.data || res], {
         type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       });
@@ -296,65 +314,55 @@ const FacultyApprovals = () => {
       link.click();
       link.parentNode.removeChild(link);
       window.URL.revokeObjectURL(downloadUrl);
-      message.success({
-        content: "Đã tải file Word thành công!",
-        key: `export_${record.id}`,
-      });
+      message.success({ content: "Đã tải file Word thành công!", key: `export_${record.id}` });
     } catch (err) {
       console.error(err);
-      message.error({
-        content: "Lỗi khi xuất file docx!",
-        key: `export_${record.id}`,
-      });
+      message.error({ content: "Lỗi khi xuất file docx!", key: `export_${record.id}` });
     } finally {
       setExportingId(null);
     }
   };
 
-  const isSyllabusApproved = (item) =>
-    Boolean(item?.is_approved || item?.status === "Approved");
-
   const countTotal = syllabuses.length;
-  const countApproved = syllabuses.filter((s) => isSyllabusApproved(s)).length;
-  const countSubmitted = syllabuses.filter(
-    (s) => s.status === "Submitted" && !isSyllabusApproved(s),
-  ).length;
+  const countApproved = syllabuses.filter(isSyllabusApproved).length;
+  const countSubmitted = syllabuses.filter(isSyllabusSubmitted).length;
   const countDraft = countTotal - countApproved - countSubmitted;
+
+  const statusTabs = [
+    { key: "ALL", label: `Tất cả (${countTotal})` },
+    { key: "Submitted", label: `Chờ phê duyệt (${countSubmitted})` },
+    { key: "Approved", label: `Đã phê duyệt (${countApproved})` },
+    { key: "Draft", label: `Bản nháp (${countDraft})` },
+  ];
 
   const columns = [
     {
-      title: "Mã môn",
+      title: "Mã HP",
       dataIndex: ["subject", "code"],
       key: "code",
-      width: 110,
+      width: 115,
       render: (code) => (
-        <Tag color="blue" style={{fontWeight: 600}}>
+        <span className="text-[13px] font-semibold text-[#1890ff]">
           {code || "N/A"}
-        </Tag>
+        </span>
       ),
     },
     {
-      title: "Tên Đề cương / Học phần",
+      title: "Đề cương trình duyệt",
       key: "name",
       render: (_, record) => (
-        <div>
-          <div style={{fontWeight: 600, color: "#1f2937", fontSize: 14}}>
+        <div className="min-w-0">
+          <div className="text-[14px] font-bold text-[#1f2937] leading-snug">
             {record.name || record.subject?.name || "Đề cương chi tiết"}
           </div>
-          <div style={{fontSize: 12, color: "#6b7280"}}>
-            Học phần: {record.subject?.name || "N/A"}
-          </div>
           {record.training_programs && record.training_programs.length > 0 && (
-            <div
-              style={{marginTop: 4, display: "flex", flexWrap: "wrap", gap: 4}}
-            >
+            <div className="mt-1 flex flex-wrap gap-1">
               {record.training_programs.map((tp) => (
                 <Tag
                   key={tp.id}
-                  color="purple"
-                  style={{fontSize: 11, margin: 0}}
+                  className="m-0 text-[11px] rounded-[6px] bg-[#f8fafc] border-[#e2e8f0] text-[#4b5563]"
                 >
-                  {tp.name}-{tp.academic_year}
+                  {tp.name} ({tp.academic_year})
                 </Tag>
               ))}
             </div>
@@ -363,9 +371,9 @@ const FacultyApprovals = () => {
       ),
     },
     {
-      title: "Giảng viên biên soạn",
+      title: "Giảng viên",
       key: "lecturer",
-      width: 220,
+      width: 210,
       render: (_, record) => {
         const lec = record.lecturer;
         const name =
@@ -374,168 +382,135 @@ const FacultyApprovals = () => {
           "N/A";
         return (
           <div>
-            <div style={{fontWeight: 500, color: "#374151"}}>{name}</div>
-            <div style={{marginTop: 3}}>
-              {lec?.has_signature ? (
-                <Tag color="cyan" style={{fontSize: 11}}>
-                  Đã có chữ ký
-                </Tag>
-              ) : (
-                <Tag color="default" style={{fontSize: 11}}>
-                  Chưa có chữ ký
-                </Tag>
-              )}
+            <div className="text-[13px] font-medium text-[#374151]">{name}</div>
+            <div className="text-[11px] text-[#6b7280] mt-0.5">
+              {lec?.has_signature ? "Đã có chữ ký số" : "Chưa có chữ ký"}
             </div>
           </div>
         );
       },
     },
     {
+      title: "Ngày gửi",
+      key: "date",
+      width: 120,
+      render: (_, record) => (
+        <span className="text-[13px] text-[#4b5563]">{formatDisplayDate(record)}</span>
+      ),
+    },
+    {
       title: "Trạng thái",
       key: "status",
-      width: 150,
+      width: 155,
       render: (_, record) => {
-        const isApproved = Boolean(
-          record.is_approved || record.status === "Approved",
-        );
-        if (isApproved) {
+        if (isSyllabusApproved(record)) {
           return (
             <Tooltip
               title={`Đã duyệt bởi: ${record.approved_by_name || "Lãnh đạo Khoa"}`}
             >
-              <Tag color="success" icon={<CheckCircleOutlined />}>
+              <span className="inline-flex items-center px-3 py-0.5 rounded-full text-[12px] font-semibold bg-[#f0fdf4] text-[#16a34a] border border-[#22c55e]">
                 Đã phê duyệt
-              </Tag>
+              </span>
             </Tooltip>
           );
         }
         if (record.status === "Submitted") {
           return (
-            <Tag color="processing" icon={<ClockCircleOutlined />}>
+            <span className="inline-flex items-center px-3 py-0.5 rounded-full text-[12px] font-semibold bg-[#fffbeb] text-[#d97706] border border-[#f59e0b]">
               Chờ phê duyệt
-            </Tag>
-          );
-        }
-        return (
-          <Tag color="default" icon={<ClockCircleOutlined />}>
-            Bản nháp
-          </Tag>
-        );
-      },
-    },
-    {
-      title: "Người phê duyệt",
-      key: "approver",
-      width: 180,
-      render: (_, record) => {
-        const isApproved = Boolean(
-          record.is_approved || record.status === "Approved",
-        );
-        if (!isApproved) {
-          return (
-            <span style={{color: "#9ca3af", fontStyle: "italic"}}>
-              Chưa duyệt
             </span>
           );
         }
         return (
-          <div>
-            <div style={{fontWeight: 600, color: "#16a34a"}}>
-              {record.approved_by_name || "Lãnh đạo Khoa"}
-            </div>
-            <div style={{fontSize: 11, color: "#6b7280"}}>
-              {record.approved_date || "Đã phê duyệt"}
-            </div>
-          </div>
+          <span className="inline-flex items-center px-3 py-0.5 rounded-full text-[12px] font-medium bg-[#f8fafc] text-[#6b7280] border border-[#cbd5e1]">
+            Bản nháp
+          </span>
         );
       },
     },
     {
-      title: "Thao tác",
+      title: "Quyết định",
       key: "actions",
-      width: 280,
+      width: 300,
       fixed: "right",
       render: (_, record) => {
-        const isApproved = Boolean(
-          record.is_approved || record.status === "Approved",
-        );
-        const isSelfAuthored = Boolean(
-          (record.lecturer_id &&
-            (record.lecturer_id === user?.lecturer?.id ||
-              record.lecturer_id === user?.id)) ||
-          (record.lecturer?.id && record.lecturer.id === user?.lecturer?.id) ||
-          (record.lecturer?.user?.id && record.lecturer.user.id === user?.id),
-        );
-        const isAdmin = user?.is_superuser || user?.user_role === "admin";
-        const canApprove = !isSelfAuthored || isAdmin;
+        const approved = isSyllabusApproved(record);
+        const submitted = isSyllabusSubmitted(record);
+        const canApprove = canUserApproveRecord(record, user);
 
         return (
-          <Space size="small">
-            <Tooltip title="Xem nội dung chi tiết">
-              <Button
-                size="small"
-                icon={<EyeOutlined />}
-                onClick={() => nav(`/syllabuses/${record.id}`)}
-              >
-                Chi tiết
-              </Button>
-            </Tooltip>
+          <div className="flex items-center gap-2 whitespace-nowrap">
+            <Button
+              size="small"
+              onClick={() => nav(`/syllabuses/${record.id}`)}
+              className="h-8 px-3 rounded-[8px] font-semibold text-[#1f2937] border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+            >
+              Xem trước
+            </Button>
 
-            {!isApproved ? (
-              <Tooltip
-                title={
-                  !canApprove
-                    ? "Bạn là giảng viên biên soạn đề cương này, không thể tự phê duyệt theo quy định BR-04."
-                    : "Ký duyệt đề cương"
-                }
-              >
-                <span>
-                  <Button
-                    size="small"
-                    type="primary"
-                    disabled={!canApprove}
-                    icon={<SafetyCertificateOutlined />}
-                    style={{
-                      backgroundColor: canApprove ? "#16a34a" : undefined,
-                      borderColor: canApprove ? "#16a34a" : undefined,
-                    }}
-                    onClick={() => handleOpenApproveModal(record)}
-                  >
-                    Phê duyệt
-                  </Button>
-                </span>
-              </Tooltip>
-            ) : (
-              <Tooltip title="Yêu cầu giảng viên chỉnh sửa lại">
+            {submitted && (
+              <>
+                <Tooltip
+                  title={
+                    !canApprove
+                      ? "Bạn là giảng viên biên soạn đề cương này, không thể tự phê duyệt theo quy định BR-04."
+                      : "Ký duyệt đề cương"
+                  }
+                >
+                  <span>
+                    <Button
+                      size="small"
+                      type="primary"
+                      disabled={!canApprove}
+                      style={{
+                        backgroundColor: canApprove ? "#16a34a" : undefined,
+                        borderColor: canApprove ? "#16a34a" : undefined,
+                      }}
+                      onClick={() => handleOpenApproveModal(record)}
+                      className="h-8 px-3 rounded-[8px] font-semibold"
+                    >
+                      Phê duyệt
+                    </Button>
+                  </span>
+                </Tooltip>
+
                 <Button
                   size="small"
                   danger
-                  icon={<RollbackOutlined />}
                   onClick={() => handleOpenUnapprove(record)}
+                  className="h-8 px-3 rounded-[8px] font-semibold"
                 >
-                  Yêu cầu sửa
+                  Từ chối
                 </Button>
-              </Tooltip>
+              </>
             )}
 
-            <Tooltip
-              title={
-                isApproved
-                  ? "Xuất file Word chính thức"
-                  : "Cần phê duyệt trước khi xuất file"
-              }
-            >
-              <Button
-                size="small"
-                icon={<FileWordOutlined />}
-                disabled={!isApproved}
-                loading={exportingId === record.id}
-                onClick={() => handleExportDocx(record)}
-              >
-                Xuất file
-              </Button>
-            </Tooltip>
-          </Space>
+            {approved && (
+              <>
+                <Tooltip title="Xuất file Word chính thức">
+                  <Button
+                    size="small"
+                    icon={<FileWordOutlined />}
+                    loading={exportingId === record.id}
+                    onClick={() => handleExportDocx(record)}
+                    className="h-8 px-3 rounded-[8px] font-medium"
+                  >
+                    DOCX
+                  </Button>
+                </Tooltip>
+                <Tooltip title="Hủy phê duyệt và yêu cầu giảng viên chỉnh sửa">
+                  <Button
+                    size="small"
+                    danger
+                    onClick={() => handleOpenUnapprove(record)}
+                    className="h-8 px-3 rounded-[8px] font-medium"
+                  >
+                    Yêu cầu sửa
+                  </Button>
+                </Tooltip>
+              </>
+            )}
+          </div>
         );
       },
     },
@@ -543,347 +518,357 @@ const FacultyApprovals = () => {
 
   if (!isFacultyLeader) {
     return (
-      <Card
-        style={{
-          borderRadius: 12,
-          marginTop: 24,
-          textAlign: "center",
-          padding: 32,
-        }}
-      >
-        <Title level={4} type="danger">
+      <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-8 text-center max-w-[560px] mx-auto mt-6">
+        <h2 className="text-[18px] font-bold text-[#dc2626] m-0 mb-2">
           Bạn không có quyền truy cập trang này
-        </Title>
-        <Text type="secondary">
-          Chỉ Lãnh đạo Khoa (Trưởng khoa, Phó trưởng khoa) mới có quyền phê
-          duyệt đề cương.
-        </Text>
-        <div style={{marginTop: 16}}>
-          <Button type="primary" onClick={() => nav(homeRoute)}>
-            Quay về Trang chủ
-          </Button>
-        </div>
-      </Card>
+        </h2>
+        <p className="text-[14px] text-[#6b7280] mb-4">
+          Chỉ Lãnh đạo Khoa (Trưởng khoa, Phó trưởng khoa) mới có quyền phê duyệt đề cương.
+        </p>
+        <Button type="primary" onClick={() => nav(homeRoute)} className="h-9 px-4 rounded-[8px]">
+          Quay về Trang chủ
+        </Button>
+      </div>
     );
   }
 
   return (
-    <div style={{paddingBottom: 40}}>
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
-        <div className="flex items-center gap-3">
-          <Button
-            type="text"
-            icon={<ArrowLeftOutlined className="text-lg" />}
-            onClick={() => nav(homeRoute)}
-            className="text-gray-500 hover:text-blue-600 hover:bg-blue-50"
-          />
-          <div>
-            <Title
-              level={3}
-              style={{margin: 0, fontWeight: 700, color: "#1f2937"}}
-            >
-              Phê duyệt Đề cương Khoa
-            </Title>
-            <Text style={{color: "#6b7280", fontSize: 14}}>
-              Đơn vị:{" "}
-              {user?.lecturer?.faculty?.name || "Khoa Công nghệ thông tin"} |
-              Người phụ trách: {user?.last_name} {user?.first_name}
-            </Text>
-          </div>
+    <div className="w-full pb-10">
+      {/* Header matching Figma Screen 08 */}
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-[24px] font-bold text-[#1f2937] m-0 leading-tight">
+            {`Phê duyệt Đề cương ${facultyName}`}
+          </h1>
+          <p className="text-[14px] text-[#6b7280] mt-1 mb-0">
+            Xem xét nội dung, ký điện tử phê duyệt hoặc gửi yêu cầu chỉnh sửa tới Giảng viên
+          </p>
         </div>
-        <Button
-          icon={<ReloadOutlined />}
-          onClick={loadSyllabuses}
-          loading={loading}
-          className="h-9 px-4 rounded-lg"
-        >
-          Làm mới
-        </Button>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={loadSyllabuses}
+            loading={loading}
+            className="h-10 px-4 rounded-[8px] font-medium"
+          >
+            Làm mới
+          </Button>
+          <Button
+            type="primary"
+            icon={<SafetyCertificateOutlined />}
+            onClick={handleOpenBatchApprove}
+            disabled={batchTargets.length === 0}
+            style={{
+              backgroundColor: batchTargets.length > 0 ? "#16a34a" : undefined,
+              borderColor: batchTargets.length > 0 ? "#16a34a" : undefined,
+            }}
+            className="h-10 px-5 rounded-[8px] font-semibold"
+          >
+            {`Ký duyệt (${batchTargets.length})`}
+          </Button>
+        </div>
       </div>
 
-      <Row gutter={[16, 16]} className="mb-6">
-        <Col xs={12} sm={6}>
-          <Card
-            bordered={false}
-            style={{
-              borderRadius: 10,
-              background: "#ffffff",
-              boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
-            }}
-          >
-            <Statistic
-              title="Tổng số đề cương"
-              value={countTotal}
-              valueStyle={{color: "#1890ff", fontWeight: 700}}
-            />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card
-            bordered={false}
-            style={{
-              borderRadius: 10,
-              background: "#ffffff",
-              boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
-            }}
-          >
-            <Statistic
-              title="Chờ phê duyệt"
-              value={countSubmitted}
-              valueStyle={{color: "#fa8c16", fontWeight: 700}}
-            />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card
-            bordered={false}
-            style={{
-              borderRadius: 10,
-              background: "#ffffff",
-              boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
-            }}
-          >
-            <Statistic
-              title="Đã phê duyệt"
-              value={countApproved}
-              valueStyle={{color: "#16a34a", fontWeight: 700}}
-            />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card
-            bordered={false}
-            style={{
-              borderRadius: 10,
-              background: "#ffffff",
-              boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
-            }}
-          >
-            <Statistic
-              title="Bản nháp"
-              value={countDraft}
-              valueStyle={{color: "#8c8c8c", fontWeight: 700}}
-            />
-          </Card>
-        </Col>
-      </Row>
-
-      <Card
-        bordered={false}
-        style={{
-          borderRadius: 12,
-          boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-          border: "1px solid #f0f0f0",
-        }}
-      >
-        <div className="mb-4">
-          <Row gutter={[12, 12]} align="middle">
-            <Col xs={24} lg={8}>
-              <Input
-                placeholder="Tìm mã môn, tên môn, đề cương, giảng viên..."
-                prefix={<SearchOutlined style={{color: "#bfbfbf"}} />}
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                allowClear
-              />
-            </Col>
-            <Col xs={12} sm={6} lg={4}>
-              <LazySelect
-                endpoint={endpoints["training-programs"]}
-                value={programFilter === "ALL" ? undefined : programFilter}
-                onChange={(val) => setProgramFilter(val || "ALL")}
-                placeholder="Chương trình đào tạo"
-                labelField={(p) => `${p.name} (${p.academic_year})`}
-                style={{width: "100%"}}
-                allowClear
-              />
-            </Col>
-            <Col xs={12} sm={6} lg={4}>
-              <LazySelect
-                endpoint={endpoints["subjects"]}
-                value={subjectFilter === "ALL" ? undefined : subjectFilter}
-                onChange={(val) => setSubjectFilter(val || "ALL")}
-                placeholder="Môn học / Học phần"
-                labelField={(s) => s.code ? `${s.code} - ${s.name}` : s.name}
-                style={{width: "100%"}}
-                allowClear
-              />
-            </Col>
-            <Col xs={12} sm={6} lg={4}>
-              <LazySelect
-                endpoint={endpoints["lecturers"]}
-                value={lecturerFilter === "ALL" ? undefined : lecturerFilter}
-                onChange={(val) => setLecturerFilter(val || "ALL")}
-                placeholder="Giảng viên biên soạn"
-                labelField={(l) =>
-                  `${l.last_name || ""} ${l.first_name || ""}`.trim() || l.name
-                }
-                style={{width: "100%"}}
-                allowClear
-              />
-            </Col>
-            <Col xs={12} sm={6} lg={4}>
-              <Select
-                value={statusFilter}
-                onChange={setStatusFilter}
-                style={{width: "100%"}}
-                placeholder="Trạng thái"
-                options={[
-                  {value: "ALL", label: "Tất cả trạng thái"},
-                  {value: "Submitted", label: "Chờ phê duyệt"},
-                  {value: "Approved", label: "Đã phê duyệt"},
-                  {value: "Draft", label: "Bản nháp"},
-                ]}
-              />
-            </Col>
-          </Row>
+      {/* Filter & Status Bar */}
+      <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-4 mb-4 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {statusTabs.map((tab) => {
+              const isSelected = statusFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.key)}
+                  className={`px-3.5 py-1.5 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
+                    isSelected
+                      ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                      : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
 
           {isFilterActive && (
-            <div className="mt-3 flex items-center justify-between text-xs text-gray-500 bg-gray-50 p-2 rounded border border-gray-100">
-              <div>
-                Đang áp dụng bộ lọc: Tìm thấy{" "}
-                <strong>{filteredData.length}</strong> / {syllabuses.length} đề
-                cương
-              </div>
-              <Button
-                type="link"
-                size="small"
-                icon={<ClearOutlined />}
-                onClick={handleResetFilters}
-                style={{padding: 0, fontSize: 12}}
-              >
-                Đặt lại bộ lọc
-              </Button>
-            </div>
+            <Button
+              type="link"
+              size="small"
+              icon={<ClearOutlined />}
+              onClick={handleResetFilters}
+              className="p-0 h-auto text-[12px]"
+            >
+              Đặt lại bộ lọc ({filteredData.length}/{syllabuses.length})
+            </Button>
           )}
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Input
+            placeholder="Tìm mã HP, tên đề cương, giảng viên..."
+            prefix={<SearchOutlined className="text-[#9ca3af]" />}
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            allowClear
+            className="h-9 rounded-[8px]"
+          />
+          <LazySelect
+            endpoint={endpoints["training-programs"]}
+            value={programFilter === "ALL" ? undefined : programFilter}
+            onChange={(val) => setProgramFilter(val || "ALL")}
+            placeholder="Chương trình đào tạo"
+            labelField={(p) => `${p.name} (${p.academic_year})`}
+            className="w-full"
+            allowClear
+          />
+          <LazySelect
+            endpoint={endpoints["subjects"]}
+            value={subjectFilter === "ALL" ? undefined : subjectFilter}
+            onChange={(val) => setSubjectFilter(val || "ALL")}
+            placeholder="Môn học / Học phần"
+            labelField={(s) => (s.code ? `${s.code} - ${s.name}` : s.name)}
+            className="w-full"
+            allowClear
+          />
+          <LazySelect
+            endpoint={endpoints["lecturers"]}
+            value={lecturerFilter === "ALL" ? undefined : lecturerFilter}
+            onChange={(val) => setLecturerFilter(val || "ALL")}
+            placeholder="Giảng viên biên soạn"
+            labelField={(l) =>
+              `${l.last_name || ""} ${l.first_name || ""}`.trim() || l.name
+            }
+            className="w-full"
+            allowClear
+          />
+        </div>
+      </div>
+
+      {/* Main Approval Table */}
+      <div className="bg-white border border-[#e2e8f0] rounded-[12px] overflow-hidden">
         {loading ? (
-          <MySpinner />
+          <div className="p-10">
+            <MySpinner />
+          </div>
         ) : (
           <Table
             columns={columns}
             dataSource={filteredData}
             rowKey="id"
+            rowSelection={{
+              selectedRowKeys,
+              onChange: setSelectedRowKeys,
+              getCheckboxProps: (record) => ({
+                disabled: !(isSyllabusSubmitted(record) && canUserApproveRecord(record, user)),
+              }),
+            }}
             pagination={{
               pageSize: 10,
               showTotal: (total) => `Tổng cộng ${total} đề cương`,
+              className: "px-4",
             }}
-            scroll={{x: 1000}}
+            scroll={{ x: 960 }}
           />
         )}
-      </Card>
+      </div>
 
+      {/* Single Approve Modal */}
       <Modal
         title={
-          <div className="flex items-center gap-2">
-            <SafetyCertificateOutlined
-              style={{color: "#16a34a", fontSize: 20}}
-            />
-            <span>Xác nhận Phê duyệt Đề cương</span>
-          </div>
+          <span className="text-[18px] font-bold text-[#1f2937]">
+            Xác nhận Phê duyệt Đề cương
+          </span>
         }
         open={approveModalOpen}
         onCancel={() => {
           setApproveModalOpen(false);
           setSelectedSyllabus(null);
         }}
-        footer={[
-          <Button key="cancel" onClick={() => setApproveModalOpen(false)}>
-            Hủy
-          </Button>,
-          <Button
-            key="approve"
-            type="primary"
-            loading={actionLoading}
-            disabled={!leaderSignature}
-            style={{
-              backgroundColor: leaderSignature ? "#16a34a" : undefined,
-              borderColor: leaderSignature ? "#16a34a" : undefined,
-            }}
-            onClick={handleConfirmApprove}
-          >
-            Ký duyệt & Ban hành
-          </Button>,
-        ]}
+        footer={
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              onClick={() => setApproveModalOpen(false)}
+              className="h-9 px-4 rounded-[8px] font-medium"
+            >
+              Hủy
+            </Button>
+            <Button
+              type="primary"
+              loading={actionLoading}
+              disabled={!leaderSignature}
+              style={{
+                backgroundColor: leaderSignature ? "#16a34a" : undefined,
+                borderColor: leaderSignature ? "#16a34a" : undefined,
+              }}
+              onClick={handleConfirmApprove}
+              className="h-9 px-4 rounded-[8px] font-semibold"
+            >
+              Ký duyệt &amp; Ban hành
+            </Button>
+          </div>
+        }
       >
         {selectedSyllabus && (
-          <div className="py-2">
-            <p>
-              Bạn đang chuẩn bị phê duyệt đề cương:{" "}
-              <strong>
+          <div className="py-2 flex flex-col gap-3">
+            <div className="text-[13px] text-[#374151]">
+              Đề cương:{" "}
+              <strong className="text-[#1f2937]">
                 {selectedSyllabus.name || selectedSyllabus.subject?.name}
               </strong>
-            </p>
-            <p>
+            </div>
+            <div className="text-[13px] text-[#374151]">
               Giảng viên biên soạn:{" "}
-              <strong>
-                {selectedSyllabus.lecturer?.last_name}{" "}
-                {selectedSyllabus.lecturer?.first_name}
+              <strong className="text-[#1f2937]">
+                {selectedSyllabus.lecturer?.last_name} {selectedSyllabus.lecturer?.first_name}
               </strong>
-            </p>
+            </div>
 
-            <div className="mt-4 p-3 border rounded bg-gray-50 text-center">
-              <div className="text-xs font-semibold text-gray-500 uppercase mb-2">
+            <div className="p-4 border border-dashed border-[#cbd5e1] rounded-[10px] bg-[#f8fafc] text-center">
+              <div className="text-[12px] font-semibold text-[#6b7280] uppercase mb-2">
                 Chữ ký số Lãnh đạo Khoa
               </div>
               {leaderSignature ? (
-                <div className="flex justify-center">
-                  <img
-                    src={resolveMediaUrl(leaderSignature)}
-                    alt="Chữ ký Lãnh đạo"
-                    style={{maxHeight: 70, objectFit: "contain"}}
-                  />
-                </div>
+                <img
+                  src={resolveMediaUrl(leaderSignature)}
+                  alt="Chữ ký Lãnh đạo"
+                  className="max-h-[70px] mx-auto object-contain"
+                />
               ) : (
-                <Text type="danger" style={{fontSize: 12}}>
-                  Bạn chưa thiết lập chữ ký cá nhân trong Hồ sơ. Hãy vào trang
-                  Hồ sơ để vẽ hoặc tải lên chữ ký.
-                </Text>
+                <div className="text-[12px] text-[#dc2626]">
+                  Bạn chưa thiết lập chữ ký cá nhân trong Hồ sơ. Hãy vào trang Hồ sơ để vẽ hoặc tải lên chữ ký.
+                </div>
               )}
             </div>
 
             <WarningAlert
               message="Lưu ý"
               description="Sau khi phê duyệt, đề cương sẽ được đóng dấu xác nhận và cho phép xuất file DOCX chính thức kèm chữ ký số của Lãnh đạo Khoa."
-              className="mt-4"
             />
           </div>
         )}
       </Modal>
 
+      {/* Batch Approve Modal */}
       <Modal
-        title={<span>⚠️ Yêu cầu chỉnh sửa đề cương</span>}
+        title={
+          <span className="text-[18px] font-bold text-[#1f2937]">
+            {`Ký duyệt hàng loạt (${batchTargets.length} đề cương)`}
+          </span>
+        }
+        open={batchModalOpen}
+        onCancel={() => setBatchModalOpen(false)}
+        footer={
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              onClick={() => setBatchModalOpen(false)}
+              className="h-9 px-4 rounded-[8px] font-medium"
+            >
+              Hủy
+            </Button>
+            <Button
+              type="primary"
+              loading={actionLoading}
+              disabled={!leaderSignature || batchTargets.length === 0}
+              style={{
+                backgroundColor: leaderSignature ? "#16a34a" : undefined,
+                borderColor: leaderSignature ? "#16a34a" : undefined,
+              }}
+              onClick={handleConfirmBatchApprove}
+              className="h-9 px-4 rounded-[8px] font-semibold"
+            >
+              {`Xác nhận ký duyệt (${batchTargets.length})`}
+            </Button>
+          </div>
+        }
+      >
+        <div className="py-2 flex flex-col gap-3">
+          <div className="text-[13px] text-[#4b5563]">
+            Danh sách đề cương sẽ được phê duyệt và chèn chữ ký điện tử của bạn:
+          </div>
+          <div className="max-h-[180px] overflow-y-auto border border-[#e2e8f0] rounded-[8px] divide-y divide-[#e2e8f0]">
+            {batchTargets.map((item) => (
+              <div key={item.id} className="px-3 py-2 text-[13px] flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#1890ff] shrink-0">
+                  {item.subject?.code || `#${item.id}`}
+                </span>
+                <span className="text-[#1f2937] font-medium truncate flex-1">
+                  {item.name || item.subject?.name}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="p-4 border border-dashed border-[#cbd5e1] rounded-[10px] bg-[#f8fafc] text-center">
+            <div className="text-[12px] font-semibold text-[#6b7280] uppercase mb-2">
+              Chữ ký số Lãnh đạo Khoa
+            </div>
+            {leaderSignature ? (
+              <img
+                src={resolveMediaUrl(leaderSignature)}
+                alt="Chữ ký Lãnh đạo"
+                className="max-h-[70px] mx-auto object-contain"
+              />
+            ) : (
+              <div className="text-[12px] text-[#dc2626]">
+                Bạn chưa thiết lập chữ ký cá nhân trong Hồ sơ. Hãy vào trang Hồ sơ để vẽ hoặc tải lên chữ ký.
+              </div>
+            )}
+          </div>
+        </div>
+      </Modal>
+
+      {/* Reject / Revision Request Modal */}
+      <Modal
+        title={
+          <span className="text-[18px] font-bold text-[#1f2937]">
+            Yêu cầu chỉnh sửa đề cương
+          </span>
+        }
         open={unapproveModal.open}
         onCancel={() =>
-          setUnapproveModal({
-            open: false,
-            record: null,
-            reason: "",
-            loading: false,
-          })
+          setUnapproveModal({ open: false, record: null, reason: "", loading: false })
         }
-        onOk={handleConfirmUnapprove}
-        confirmLoading={unapproveModal.loading}
-        okText="Gửi yêu cầu sửa"
-        okButtonProps={{danger: true}}
-        cancelText="Hủy"
+        footer={
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              onClick={() =>
+                setUnapproveModal({ open: false, record: null, reason: "", loading: false })
+              }
+              className="h-9 px-4 rounded-[8px] font-medium"
+            >
+              Hủy
+            </Button>
+            <Button
+              type="primary"
+              danger
+              loading={unapproveModal.loading}
+              onClick={handleConfirmUnapprove}
+              className="h-9 px-4 rounded-[8px] font-semibold"
+            >
+              Gửi yêu cầu sửa
+            </Button>
+          </div>
+        }
       >
-        <div style={{lineHeight: 1.6}}>
-          <p>
+        <div className="py-2 flex flex-col gap-3">
+          <div className="text-[13px] text-[#374151]">
             Bạn đang yêu cầu giảng viên chỉnh sửa lại đề cương:{" "}
-            <strong>{unapproveModal.record?.name}</strong>.
-          </p>
-          <p style={{color: "#4b5563", fontSize: 13, marginBottom: 8}}>
+            <strong className="text-[#1f2937]">{unapproveModal.record?.name}</strong>.
+          </div>
+          <div className="text-[13px] text-[#6b7280]">
             Vui lòng nhập lý do hoặc các điểm cần sửa đổi để giảng viên nắm rõ:
-          </p>
+          </div>
           <Input.TextArea
             rows={4}
             placeholder="Ví dụ: Cần cập nhật lại chuẩn đầu ra CLO 2.1 và bổ sung giáo trình mới..."
             value={unapproveModal.reason}
             onChange={(e) =>
-              setUnapproveModal((prev) => ({...prev, reason: e.target.value}))
+              setUnapproveModal((prev) => ({ ...prev, reason: e.target.value }))
             }
+            className="rounded-[8px]"
           />
         </div>
       </Modal>

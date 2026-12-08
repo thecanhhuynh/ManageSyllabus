@@ -1,9 +1,12 @@
 import React, { useState, useMemo } from "react";
-import { Drawer, Collapse, message } from "antd";
+import { Drawer, Collapse, Button, Tooltip, message } from "antd";
 import {
   PushpinOutlined,
   FileTextOutlined,
   FormatPainterOutlined,
+  CloseOutlined,
+  UndoOutlined,
+  RedoOutlined,
 } from "@ant-design/icons";
 import CustomColumnService from "../../services/customColumnService";
 import {
@@ -41,6 +44,7 @@ const MOBILE_VIEW_TABS = [
 export const BlockFormatDrawer = ({
   open,
   visible,
+  inline = false,
   onClose,
   block,
   templateId,
@@ -485,6 +489,152 @@ export const BlockFormatDrawer = ({
     },
   ];
 
+  const editorSections = (
+    <>
+      <DisplayTypeSection
+        displayType={displayType}
+        setDisplayType={setDisplayType}
+        textFormat={textFormat}
+        setTextFormat={setTextFormat}
+        tableCode={tableCode}
+        isDisplayTypeSupported={isDisplayTypeSupported}
+      />
+
+      {isTableBlock && supportsCustomColumn && (
+        <CustomColumnSection
+          tableCode={tableCode}
+          baseColCount={baseCols.length}
+          supportsCustomColumn={supportsCustomColumn}
+          isNested={isNested}
+          draftCustomColumns={draftCustomColumns}
+          onOpenAdd={handleOpenAddColumn}
+          onApplyPreset={handleApplyPreset}
+          onEditColumn={handleOpenEditColumn}
+          onDeleteColumn={handleRemoveCustomColumn}
+        />
+      )}
+
+      {isTableBlock && isScheduleBlock && (
+        <ScheduleActivitySection
+          tableCode={tableCode}
+          activityTypes={draftActivityTypes}
+          onChangeActivityTypes={handleChangeActivityTypes}
+        />
+      )}
+
+      {isTableBlock && (
+        <PageOrientationSection
+          value={pageOrientation}
+          onChange={setPageOrientation}
+          colCount={effectiveTableCols.length}
+          isScheduleBlock={isScheduleBlock}
+        />
+      )}
+
+      <Collapse defaultActiveKey={inline ? [] : ["title", "content"]} items={collapseItems} />
+    </>
+  );
+
+  const previewPaneElement = (
+    <BlockLivePreviewPane
+      block={block}
+      resolvedTemplateId={resolvedTemplateId}
+      titleStyle={titleStyle}
+      contentStyle={contentStyle}
+      draftCustomColumns={draftCustomColumns}
+      columnWidthFormula={columnWidthFormula}
+      onColumnWidthChange={isTableBlock && supportsCustomColumn ? setColumnWidthFormula : null}
+      onResetColumnWidth={
+        isTableBlock && supportsCustomColumn
+          ? () => setColumnWidthFormula(effectiveDefaultFormula)
+          : null
+      }
+      isTableBlock={isTableBlock}
+      displayType={displayType}
+      textFormat={textFormat}
+      cellAlignments={cellAlignments}
+      setCellAlignments={setCellAlignments}
+      columnsMetadata={columnsMetadata}
+      handleUpdateColumnLabel={handleUpdateColumnLabel}
+      handleResetColumnLabel={handleResetColumnLabel}
+      tableLabelOverrides={tableLabelOverrides}
+      draftActivityTypes={draftActivityTypes}
+      isScheduleBlock={isScheduleBlock}
+      mobileViewTab={inline ? "preview" : mobileViewTab}
+      inline={inline}
+    />
+  );
+
+  if (inline) {
+    if (!isDrawerOpen) return null;
+    const blockTitle = block?.name || block?.title || block?.code || "Block";
+    return (
+      <div className="bg-white border-2 border-[#1890ff] rounded-[12px] overflow-hidden flex flex-col h-[calc(100vh-108px)]">
+        <div className="px-[20px] py-4 border-b border-[#e2e8f0] bg-white flex items-start justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <h3 className="text-[16px] font-bold text-[#1f2937] m-0 truncate">
+              Định dạng Block: {blockTitle}
+            </h3>
+            <p className="text-[12px] text-[#6b7280] mt-0.5 mb-0">
+              Kéo viền cột trên bảng xem trước để đổi độ rộng trực tiếp
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Tooltip title="Hoàn tác">
+              <Button
+                size="small"
+                type="text"
+                icon={<UndoOutlined />}
+                disabled={!canUndo}
+                onClick={handleUndo}
+              />
+            </Tooltip>
+            <Tooltip title="Làm lại">
+              <Button
+                size="small"
+                type="text"
+                icon={<RedoOutlined />}
+                disabled={!canRedo}
+                onClick={handleRedo}
+              />
+            </Tooltip>
+            <Button
+              type="primary"
+              size="small"
+              disabled={!isDirty}
+              onClick={handleSave}
+              className="h-8 px-3.5 rounded-[8px] font-medium"
+            >
+              Lưu Block
+            </Button>
+            <Button
+              size="small"
+              type="text"
+              icon={<CloseOutlined />}
+              onClick={onClose}
+              title="Đóng bảng định dạng"
+              className="text-[#9ca3af] hover:text-[#374151]"
+            />
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto custom-thin-scrollbar p-4 flex flex-col gap-4 bg-white">
+          <div className="w-full">{previewPaneElement}</div>
+          <div className="flex flex-col gap-3">{editorSections}</div>
+        </div>
+
+        <CustomColumnModal
+          open={isColModalOpen}
+          editingColumn={editingColumn}
+          levelOptions={levelOptions}
+          onCancel={() => setIsColModalOpen(false)}
+          onSubmit={handleColumnFormSubmit}
+        />
+      </div>
+    );
+  }
+
   return (
     <Drawer
       title={<BlockDrawerTitle block={block} />}
@@ -552,75 +702,10 @@ export const BlockFormatDrawer = ({
             mobileViewTab === "preview" ? "hidden lg:block" : "block"
           }`}
         >
-          <Collapse defaultActiveKey={["title", "content"]} items={collapseItems} />
-
-          {isTableBlock && isScheduleBlock && (
-            <ScheduleActivitySection
-              tableCode={tableCode}
-              activityTypes={draftActivityTypes}
-              onChangeActivityTypes={handleChangeActivityTypes}
-            />
-          )}
-
-          {isTableBlock && supportsCustomColumn && (
-            <CustomColumnSection
-              tableCode={tableCode}
-              baseColCount={baseCols.length}
-              supportsCustomColumn={supportsCustomColumn}
-              isNested={isNested}
-              draftCustomColumns={draftCustomColumns}
-              onOpenAdd={handleOpenAddColumn}
-              onApplyPreset={handleApplyPreset}
-              onEditColumn={handleOpenEditColumn}
-              onDeleteColumn={handleRemoveCustomColumn}
-            />
-          )}
-
-          <DisplayTypeSection
-            displayType={displayType}
-            setDisplayType={setDisplayType}
-            textFormat={textFormat}
-            setTextFormat={setTextFormat}
-            tableCode={tableCode}
-            isDisplayTypeSupported={isDisplayTypeSupported}
-          />
-
-          {isTableBlock && (
-            <PageOrientationSection
-              value={pageOrientation}
-              onChange={setPageOrientation}
-              colCount={effectiveTableCols.length}
-              isScheduleBlock={isScheduleBlock}
-            />
-          )}
+          {editorSections}
         </div>
 
-        <BlockLivePreviewPane
-          block={block}
-          resolvedTemplateId={resolvedTemplateId}
-          titleStyle={titleStyle}
-          contentStyle={contentStyle}
-          draftCustomColumns={draftCustomColumns}
-          columnWidthFormula={columnWidthFormula}
-          onColumnWidthChange={isTableBlock && supportsCustomColumn ? setColumnWidthFormula : null}
-          onResetColumnWidth={
-            isTableBlock && supportsCustomColumn
-              ? () => setColumnWidthFormula(effectiveDefaultFormula)
-              : null
-          }
-          isTableBlock={isTableBlock}
-          displayType={displayType}
-          textFormat={textFormat}
-          cellAlignments={cellAlignments}
-          setCellAlignments={setCellAlignments}
-          columnsMetadata={columnsMetadata}
-          handleUpdateColumnLabel={handleUpdateColumnLabel}
-          handleResetColumnLabel={handleResetColumnLabel}
-          tableLabelOverrides={tableLabelOverrides}
-          draftActivityTypes={draftActivityTypes}
-          isScheduleBlock={isScheduleBlock}
-          mobileViewTab={mobileViewTab}
-        />
+        {previewPaneElement}
       </div>
 
       <CustomColumnModal

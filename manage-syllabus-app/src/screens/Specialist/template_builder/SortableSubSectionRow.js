@@ -138,7 +138,7 @@ const SortableSubSectionRow = ({
         </div>
 
         <span
-          className={`text-[13px] font-semibold shrink-0 ${
+          className={`text-[13px] font-semibold w-6 text-right shrink-0 tabular-nums ${
             isActive ? "text-[#1890ff]" : "text-[#1f2937]"
           }`}
         >
@@ -152,24 +152,26 @@ const SortableSubSectionRow = ({
           onKeyDown={handleKeyDown}
           variant="borderless"
           style={titlePreviewStyle}
-          className={`font-medium flex-1 max-w-md bg-transparent hover:bg-white/80 focus:bg-white rounded px-1.5 py-0.5 text-[14px] ${
+          className={`font-medium flex-1 min-w-0 bg-transparent hover:bg-white/80 focus:bg-white rounded px-1.5 py-0.5 text-[14px] ${
             isActive ? "text-[#1890ff]" : "text-[#1f2937]"
           }`}
           placeholder="Nhập tên tiêu đề hiển thị..."
         />
+      </div>
 
-        <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#e2e8f0] text-[#6b7280] text-[11px] font-medium shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
+        <span className="inline-flex items-center justify-center w-[84px] h-[24px] rounded-full bg-white border border-[#e2e8f0] text-[#6b7280] text-[11px] font-medium shrink-0">
           {typeLabel}
         </span>
 
-        {isFormatted && (
-          <span className="px-2 py-0.5 rounded-full bg-[#eff6ff] text-[#1890ff] text-[11px] font-medium shrink-0">
-            Đã định dạng
-          </span>
-        )}
-      </div>
+        <div className="w-[92px] flex items-center justify-center shrink-0">
+          {isFormatted && (
+            <span className="inline-flex items-center justify-center w-full h-[24px] rounded-full bg-[#eff6ff] border border-[#bfdbfe] text-[#1890ff] text-[11px] font-medium">
+              Đã định dạng
+            </span>
+          )}
+        </div>
 
-      <div className="flex items-center gap-1.5 shrink-0">
         <Tooltip
           title={
             isPersistedBlock
@@ -180,31 +182,33 @@ const SortableSubSectionRow = ({
           <Button
             size="small"
             type="text"
-            className="text-[#1890ff] hover:text-blue-700 hover:bg-[#eff6ff] font-semibold"
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-[#eff6ff] font-semibold min-w-[96px]"
             onClick={() => onOpenStyleDrawer(block, sub)}
           >
             {isActive ? "Đang chỉnh sửa →" : "Định dạng"}
           </Button>
         </Tooltip>
 
-        {canDeleteBlock && (
-          <Popconfirm
-            title="Ẩn/Xóa mục này?"
-            description="Khối này sẽ bị xóa khỏi danh sách mục của đề cương."
-            okText="Xóa"
-            cancelText="Hủy"
-            onConfirm={() => onRemove(sectionId, sub.id)}
-          >
-            <Button
-              size="small"
-              danger
-              type="text"
-              icon={<DeleteOutlined />}
-              title="Xóa mục"
-              className="hover:bg-red-50"
-            />
-          </Popconfirm>
-        )}
+        <div className="w-7 flex items-center justify-center shrink-0">
+          {canDeleteBlock && (
+            <Popconfirm
+              title="Ẩn/Xóa mục này?"
+              description="Khối này sẽ bị xóa khỏi danh sách mục của đề cương."
+              okText="Xóa"
+              cancelText="Hủy"
+              onConfirm={() => onRemove(sectionId, sub.id)}
+            >
+              <Button
+                size="small"
+                danger
+                type="text"
+                icon={<DeleteOutlined />}
+                title="Xóa mục"
+                className="hover:bg-red-50"
+              />
+            </Popconfirm>
+          )}
+        </div>
       </div>
     </div>
   );

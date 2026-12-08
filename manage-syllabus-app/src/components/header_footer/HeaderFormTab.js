@@ -1,13 +1,9 @@
 import React from "react";
-import { Input, Button, Upload, InputNumber, Popconfirm, Card } from "antd";
+import { Input, Button, Upload, InputNumber, Popconfirm, Tooltip } from "antd";
 import {
   UploadOutlined,
   DeleteOutlined,
-  PictureOutlined,
-  PushpinOutlined,
-  BankOutlined,
-  FormOutlined,
-  InfoCircleOutlined,
+  QuestionCircleOutlined,
 } from "@ant-design/icons";
 import { getMediaUrl } from "./headerFooterDefaults";
 import TypographyPopover from "./shared/TypographyPopover";
@@ -20,7 +16,7 @@ const LOGO_ALIGN_OPTIONS = [
 ];
 
 /**
- * Tab cấu hình phần đầu trang (Header): phụ lục, logo trường và các dòng tiêu đề song ngữ.
+ * Tab cấu hình phần đầu trang (Header): dòng tiêu ngữ, tiêu đề chính, khung phụ lục và logo đơn vị theo thiết kế Figma.
  */
 const HeaderFormTab = ({
   header,
@@ -71,127 +67,67 @@ const HeaderFormTab = ({
     updateLineList(field, (lines) => lines.filter((_, i) => i !== idx));
   };
 
+  const logoAlignHint =
+    header.logo_alignment === "CENTER"
+      ? "Logo sẽ đặt ở giữa, phía trên dòng tiêu ngữ."
+      : header.logo_alignment === "RIGHT"
+      ? "Logo sẽ đặt bên phải dòng tiêu ngữ."
+      : "Logo sẽ đặt bên trái dòng tiêu ngữ.";
+
   return (
-    <div className="space-y-4">
-      {/* SECTION 1: LOGO */}
-      <Card
-        title={
-          <span className="text-xs font-semibold text-gray-700 flex items-center">
-            <PictureOutlined className="mr-1.5 text-blue-600" />
-            1. Logo đơn vị
-          </span>
+    <div className="flex flex-col gap-4">
+      <TextLineListCard
+        title="Dòng tiêu ngữ (Cơ quan & Tên trường)"
+        lines={header.main_lines || []}
+        placeholderPrefix="Dòng tiêu ngữ"
+        defaultStyle={{ font_name: "Times New Roman", font_size_pt: 12, alignment: "CENTER" }}
+        onAddLine={() =>
+          handleAddLine("main_lines", {
+            font_name: "Times New Roman",
+            font_size_pt: 12,
+            alignment: "CENTER",
+          })
         }
-        size="small"
-        className="shadow-xs border-gray-200"
-      >
-        <div className="space-y-3">
-          <div className="flex items-center gap-3">
-            {header.logo_url ? (
-              <div className="flex items-center gap-3 p-2 bg-gray-50 border border-gray-200 rounded">
-                <img
-                  src={getMediaUrl(header.logo_url)}
-                  alt="Template Logo"
-                  style={{ maxHeight: 52, maxWidth: 110, objectFit: "contain" }}
-                />
-                <Popconfirm
-                  title="Xóa logo này?"
-                  onConfirm={onDeleteLogo}
-                  okText="Xóa"
-                  cancelText="Hủy"
-                >
-                  <Button danger size="small" icon={<DeleteOutlined />}>
-                    Xóa
-                  </Button>
-                </Popconfirm>
-              </div>
-            ) : (
-              <Upload
-                beforeUpload={onUploadLogo}
-                showUploadList={false}
-                accept="image/*"
-              >
-                <Button size="small" icon={<UploadOutlined />} loading={uploadingLogo}>
-                  Tải lên ảnh Logo (PNG/JPG max 5MB)
-                </Button>
-              </Upload>
-            )}
-          </div>
+        onUpdateText={(idx, text) => handleUpdateText("main_lines", idx, text)}
+        onUpdateStyle={(idx, k, v) => handleUpdateStyle("main_lines", idx, k, v)}
+        onRemoveLine={(idx) => handleRemoveLine("main_lines", idx)}
+      />
 
-          <div className="grid grid-cols-2 gap-3 pt-1">
-            <div>
-              <label className="text-[11px] font-medium text-gray-600 block mb-1">
-                Độ rộng logo (pt):
-              </label>
-              <InputNumber
-                size="small"
-                className="w-full"
-                min={20}
-                max={300}
-                value={header.logo_width_pt || 80}
-                onChange={(val) =>
-                  setHeader((prev) => ({ ...prev, logo_width_pt: val || 80 }))
-                }
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-medium text-gray-600 block mb-1">
-                Căn lề logo:
-              </label>
-              {/* Solid 3-column button group matching exact segmented UI specs */}
-              <div className="grid grid-cols-3 p-1 bg-[#f0f2f5] rounded-lg border border-[#d9d9d9] gap-1 w-full">
-                {LOGO_ALIGN_OPTIONS.map((opt) => {
-                  const isSelected = (header.logo_alignment || "LEFT") === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setHeader((prev) => ({ ...prev, logo_alignment: opt.value }))}
-                      className={`py-1 text-xs rounded-[6px] font-medium transition-all text-center cursor-pointer select-none ${
-                        isSelected
-                          ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs"
-                          : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff]"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-1 text-[10.5px] text-gray-500 italic">
-            <InfoCircleOutlined className="text-blue-500" />
-            <span>
-              {header.logo_alignment === "CENTER"
-                ? "Logo sẽ đặt ở giữa, phía trên dòng cơ quan."
-                : header.logo_alignment === "RIGHT"
-                ? "Logo sẽ đặt bên phải dòng cơ quan."
-                : "Logo sẽ đặt bên trái dòng cơ quan."}
-            </span>
-          </div>
-        </div>
-      </Card>
-
-      {/* SECTION 2: APPENDIX */}
-      <Card
-        title={
-          <span className="text-xs font-semibold text-gray-700 flex items-center">
-            <PushpinOutlined className="mr-1.5 text-blue-600" />
-            2. Phụ lục góc trên phải
-          </span>
+      <TextLineListCard
+        title="Tiêu đề chính"
+        lines={header.title_lines || []}
+        placeholderPrefix="Tiêu đề"
+        defaultStyle={{
+          font_name: "Times New Roman",
+          font_size_pt: 13,
+          bold: true,
+          alignment: "CENTER",
+        }}
+        onAddLine={() =>
+          handleAddLine("title_lines", {
+            font_name: "Times New Roman",
+            font_size_pt: 13,
+            bold: true,
+            alignment: "CENTER",
+          })
         }
-        size="small"
-        className="shadow-xs border-gray-200"
-      >
+        onUpdateText={(idx, text) => handleUpdateText("title_lines", idx, text)}
+        onUpdateStyle={(idx, k, v) => handleUpdateStyle("title_lines", idx, k, v)}
+        onRemoveLine={(idx) => handleRemoveLine("title_lines", idx)}
+      />
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-semibold text-[#1f2937]">
+          Khung Phụ lục
+        </span>
         <div className="flex gap-2 items-center">
           <Input
-            size="small"
             value={header.appendix_text || ""}
             onChange={(e) =>
               setHeader((prev) => ({ ...prev, appendix_text: e.target.value }))
             }
-            placeholder="VD: Phụ lục 7-Appendix 7 (Để trống nếu không hiển thị)"
-            className="flex-1 text-xs"
+            placeholder="VD: Phụ lục 1 - Mẫu chuẩn 2026 (Để trống nếu ẩn)"
+            className="flex-1 h-9 rounded-[8px] text-[13px] border-[#e2e8f0]"
           />
           <TypographyPopover
             title="Định dạng phụ lục"
@@ -200,37 +136,109 @@ const HeaderFormTab = ({
             onUpdate={updateAppendixStyle}
           />
         </div>
-      </Card>
+      </div>
 
-      {/* SECTION 3: MAIN LINES */}
-      <TextLineListCard
-        title="3. Dòng cơ quan & Tên trường"
-        icon={<BankOutlined className="mr-1.5 text-blue-600" />}
-        lines={header.main_lines || []}
-        placeholderPrefix="Dòng cơ quan"
-        defaultStyle={{ font_name: "Times New Roman", font_size_pt: 12, alignment: "CENTER" }}
-        onAddLine={() =>
-          handleAddLine("main_lines", { font_name: "Times New Roman", font_size_pt: 12, alignment: "CENTER" })
-        }
-        onUpdateText={(idx, text) => handleUpdateText("main_lines", idx, text)}
-        onUpdateStyle={(idx, k, v) => handleUpdateStyle("main_lines", idx, k, v)}
-        onRemoveLine={(idx) => handleRemoveLine("main_lines", idx)}
-      />
+      <div className="pt-4 border-t border-[#e2e8f0] flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <span className="text-[13px] font-semibold text-[#1f2937]">
+            Logo đơn vị
+          </span>
+          <Tooltip title={logoAlignHint} placement="left">
+            <button
+              type="button"
+              aria-label="Hướng dẫn vị trí logo"
+              className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-[#cbd5e1] bg-white text-[#64748b] hover:text-[#1890ff] hover:border-[#1890ff] cursor-pointer transition-colors"
+            >
+              <QuestionCircleOutlined className="text-[12px]" />
+            </button>
+          </Tooltip>
+        </div>
 
-      {/* SECTION 4: TITLE LINES */}
-      <TextLineListCard
-        title="4. Tiêu đề đề cương (Giữa trang)"
-        icon={<FormOutlined className="mr-1.5 text-blue-600" />}
-        lines={header.title_lines || []}
-        placeholderPrefix="Dòng tiêu đề"
-        defaultStyle={{ font_name: "Times New Roman", font_size_pt: 13, bold: true, alignment: "CENTER" }}
-        onAddLine={() =>
-          handleAddLine("title_lines", { font_name: "Times New Roman", font_size_pt: 13, bold: true, alignment: "CENTER" })
-        }
-        onUpdateText={(idx, text) => handleUpdateText("title_lines", idx, text)}
-        onUpdateStyle={(idx, k, v) => handleUpdateStyle("title_lines", idx, k, v)}
-        onRemoveLine={(idx) => handleRemoveLine("title_lines", idx)}
-      />
+        <div className="flex items-center gap-3">
+          {header.logo_url ? (
+            <div className="flex items-center gap-3 px-3 py-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px]">
+              <img
+                src={getMediaUrl(header.logo_url)}
+                alt="Template Logo"
+                style={{ maxHeight: 48, maxWidth: 110, objectFit: "contain" }}
+              />
+              <Popconfirm
+                title="Xóa logo này?"
+                onConfirm={onDeleteLogo}
+                okText="Xóa"
+                cancelText="Hủy"
+              >
+                <Button
+                  danger
+                  type="text"
+                  size="small"
+                  icon={<DeleteOutlined />}
+                  className="hover:bg-red-50 font-medium"
+                >
+                  Xóa
+                </Button>
+              </Popconfirm>
+            </div>
+          ) : (
+            <Upload
+              beforeUpload={onUploadLogo}
+              showUploadList={false}
+              accept="image/*"
+            >
+              <Button
+                icon={<UploadOutlined />}
+                loading={uploadingLogo}
+                className="h-9 rounded-[8px] font-medium"
+              >
+                Tải lên ảnh Logo (PNG/JPG ≤ 5MB)
+              </Button>
+            </Upload>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="text-[12px] font-medium text-[#6b7280] block mb-1">
+              Độ rộng logo (pt)
+            </label>
+            <InputNumber
+              className="w-full rounded-[8px]"
+              min={20}
+              max={300}
+              value={header.logo_width_pt || 80}
+              onChange={(val) =>
+                setHeader((prev) => ({ ...prev, logo_width_pt: val || 80 }))
+              }
+            />
+          </div>
+          <div>
+            <label className="text-[12px] font-medium text-[#6b7280] block mb-1">
+              Căn lề logo
+            </label>
+            <div className="grid grid-cols-3 gap-2 w-full">
+              {LOGO_ALIGN_OPTIONS.map((opt) => {
+                const isSelected = (header.logo_alignment || "LEFT") === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() =>
+                      setHeader((prev) => ({ ...prev, logo_alignment: opt.value }))
+                    }
+                    className={`py-1.5 text-[13px] rounded-[8px] transition-colors text-center cursor-pointer select-none ${
+                      isSelected
+                        ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                        : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

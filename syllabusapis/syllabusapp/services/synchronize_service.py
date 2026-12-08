@@ -171,7 +171,10 @@ class TemplateSyncService:
             cls._sync_single_syllabus(syllabus, tpl_mains, tpl_subs)
 
         print("--- Sync completed ---")
-        redis_client.publish('syllabus_sync_channel', json.dumps({
-            'action': 'sync_completed',
-            'template_id': template_instance.id
-        }))
+        try:
+            redis_client.publish('syllabus_sync_channel', json.dumps({
+                'action': 'sync_completed',
+                'template_id': template_instance.id
+            }))
+        except Exception as err:
+            print(f"Redis publish warning (template {template_instance.id}): {err}")

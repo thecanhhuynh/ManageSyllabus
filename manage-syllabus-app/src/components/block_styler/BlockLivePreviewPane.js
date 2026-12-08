@@ -1,6 +1,6 @@
 import React from "react";
-import { Tag, Button, Tooltip } from "antd";
-import { EyeOutlined, InfoCircleOutlined, ReloadOutlined } from "@ant-design/icons";
+import { Button, Tooltip } from "antd";
+import { EyeOutlined, QuestionCircleOutlined, ReloadOutlined } from "@ant-design/icons";
 import { BlockInlinePreview } from "../block_preview";
 
 /**
@@ -27,36 +27,48 @@ export const BlockLivePreviewPane = ({
   draftActivityTypes,
   isScheduleBlock,
   mobileViewTab,
+  inline = false,
 }) => (
   <div
-    className={`lg:col-span-7 border-t lg:border-t-0 lg:border-l border-gray-200 pt-4 lg:pt-0 lg:pl-6 flex flex-col min-w-0 ${
-      mobileViewTab === "editor" ? "hidden lg:flex" : "flex"
+    className={`${
+      inline
+        ? "flex flex-col min-w-0 w-full"
+        : `lg:col-span-7 border-t lg:border-t-0 lg:border-l border-gray-200 pt-4 lg:pt-0 lg:pl-6 flex flex-col min-w-0 ${
+            mobileViewTab === "editor" ? "hidden lg:flex" : "flex"
+          }`
     }`}
   >
-    <div className="text-xs font-bold uppercase text-gray-500 mb-3 flex items-center justify-between">
-      <span className="flex items-center gap-1.5 text-blue-900 font-semibold">
+    <div className="text-xs font-bold uppercase text-gray-500 mb-3 flex items-center justify-between gap-2">
+      <span className="flex items-center gap-1.5 text-[#1890ff] font-semibold">
         <EyeOutlined /> Bản xem trước (Live Preview)
       </span>
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
         {isTableBlock && displayType === "TABLE" && onResetColumnWidth && (
           <Tooltip title="Đặt lại độ rộng cột mặc định">
             <Button
               size="small"
               icon={<ReloadOutlined />}
               onClick={onResetColumnWidth}
-              className="text-[11px] h-[22px] px-2 flex items-center"
+              className="text-[12px] h-7 px-2.5 flex items-center rounded-[6px]"
             >
               Đặt lại độ rộng
             </Button>
           </Tooltip>
         )}
         {isTableBlock && displayType === "TABLE" && (
-          <Tag color="cyan" className="mr-0 text-[10px] flex items-center gap-1">
-            <InfoCircleOutlined className="text-cyan-700" />
-            <span>Click ô để sửa tên/căn lề • Kéo viền cột để đổi độ rộng</span>
-          </Tag>
+          <Tooltip
+            title="Click ô để sửa tên/căn lề • Kéo viền cột để đổi độ rộng"
+            placement="left"
+          >
+            <button
+              type="button"
+              aria-label="Hướng dẫn tương tác bảng xem trước"
+              className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-[#cbd5e1] bg-white text-[#64748b] hover:text-[#1890ff] hover:border-[#1890ff] cursor-pointer transition-colors"
+            >
+              <QuestionCircleOutlined className="text-[13px]" />
+            </button>
+          </Tooltip>
         )}
-        <Tag color="blue" className="mr-0 text-[10px]">Realtime 300ms</Tag>
       </div>
     </div>
     <div className="flex-1 overflow-y-auto overflow-x-auto bg-gray-50/70 p-3 rounded-lg border border-gray-200 min-h-[300px]">

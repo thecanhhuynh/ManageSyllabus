@@ -1,22 +1,10 @@
 import React, { useState, useRef } from "react";
-import { Input, Button, Card } from "antd";
-import {
-  PlusOutlined,
-  CalendarOutlined,
-  EditOutlined,
-  SafetyCertificateOutlined,
-} from "@ant-design/icons";
+import { Input, Button, Tooltip } from "antd";
+import { PlusOutlined, QuestionCircleOutlined } from "@ant-design/icons";
 import TypographyPopover from "./shared/TypographyPopover";
 import SignatureColumnCard from "./shared/SignatureColumnCard";
 import { validateDateLine } from "./headerFooterValidator";
 import { DangerAlert } from "../common";
-
-const getRoleShortLabel = (roleKey) => {
-  if (roleKey === "faculty_dean") return "Lãnh đạo Khoa";
-  if (roleKey === "lecturer") return "Giảng viên";
-  if (roleKey === "head_of_dept") return "Trưởng bộ môn";
-  return "Tùy biến";
-};
 
 const hasToken = (text, tokenKey) => {
   if (!text) return false;
@@ -307,114 +295,77 @@ const FooterFormTab = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {/* SECTION 1: DATE LINE */}
-      <Card
-        title={
-          <span className="text-xs font-semibold text-gray-700 flex items-center">
-            <CalendarOutlined className="mr-1.5 text-blue-600" />
-            1. Dòng ngày tháng ban hành
-          </span>
-        }
-        size="small"
-        className="shadow-xs border-gray-200"
-      >
-        <div className="space-y-2">
-          {/* Tag Tray: Always display the 3 tokens on the left */}
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] text-gray-500 font-medium shrink-0">Tags:</span>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {renderTag("DD", hasDD)}
-              {renderTag("MM", hasMM)}
-              {renderTag("YYYY", hasYYYY)}
-            </div>
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <label className="text-[13px] font-semibold text-[#1f2937]">
+              Dòng địa danh &amp; ngày ban hành
+            </label>
+            <Tooltip title="Nhấp hoặc kéo thả các mốc [DD], [MM], [YYYY] vào ô nhập để tự động điền ngày duyệt khi xuất DOCX.">
+              <QuestionCircleOutlined className="text-[#9ca3af] hover:text-[#1890ff] text-[13px] cursor-help" />
+            </Tooltip>
           </div>
+          <div className="flex items-center gap-1.5">
+            {renderTag("DD", hasDD)}
+            {renderTag("MM", hasMM)}
+            {renderTag("YYYY", hasYYYY)}
+          </div>
+        </div>
 
-          {/* Input field with Caret tracking & drop zone */}
-          <div className="flex gap-2 items-center">
-            <Input
-              ref={inputRef}
+        <div className="flex gap-2 items-center">
+          <Input
+            ref={inputRef}
+            value={dateLine.text || ""}
+            status={!validation.isValid ? "error" : ""}
+            onChange={(e) => updateDateLineText(e.target.value)}
+            onSelect={handleUpdateCaret}
+            onClick={handleUpdateCaret}
+            onKeyUp={handleUpdateCaret}
+            onDragOver={handleDragOver}
+            onDrop={handleDrop}
+            placeholder="VD: TP. Hồ Chí Minh, ngày {DD} tháng {MM} năm {YYYY}"
+            className="flex-1 h-9 rounded-[8px] text-[13px]"
+          />
+          <TypographyPopover
+            title="Định dạng dòng ngày tháng"
+            style={dateLine.style || {}}
+            defaultStyle={{ italic: true, font_size_pt: 12, alignment: "RIGHT" }}
+            onUpdate={updateDateLineStyle}
+          />
+        </div>
+        {!validation.isValid && (
+          <DangerAlert compact message={validation.error} />
+        )}
+      </div>
+
+      {/* SECTION 2: SIGNATURE COLUMNS */}
+      <div className="flex flex-col gap-2.5 pt-3 border-t border-[#e2e8f0]">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[13px] font-semibold text-[#1f2937]">
+            {`Cấu hình ${columns.length} cột chữ ký:`}
+          </span>
+          {columns.length < 4 && (
+            <Button
               size="small"
-              value={dateLine.text || ""}
-              status={!validation.isValid ? "error" : ""}
-              onChange={(e) => updateDateLineText(e.target.value)}
-              onSelect={handleUpdateCaret}
-              onClick={handleUpdateCaret}
-              onKeyUp={handleUpdateCaret}
-              onDragOver={handleDragOver}
-              onDrop={handleDrop}
-              placeholder="VD: Thành phố Hồ Chí Minh, ngày {DD} tháng {MM} năm {YYYY}"
-              className="flex-1 italic text-xs"
-            />
-            <TypographyPopover
-              title="Định dạng dòng ngày tháng"
-              style={dateLine.style || {}}
-              defaultStyle={{ italic: true, font_size_pt: 12, alignment: "RIGHT" }}
-              onUpdate={updateDateLineStyle}
-            />
-          </div>
-          {!validation.isValid && (
-            <DangerAlert compact message={validation.error} className="mt-1" />
+              icon={<PlusOutlined />}
+              onClick={addSigColumn}
+              className="rounded-[6px] text-[12px] font-medium text-[#1890ff] border-[#91caff] hover:border-[#1890ff]"
+            >
+              Thêm cột
+            </Button>
           )}
         </div>
-      </Card>
 
-      {/* SECTION 2: SIGNATURE TABLE */}
-      <Card
-        title={
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-semibold text-gray-700 flex items-center">
-              <EditOutlined className="mr-1.5 text-blue-600" />
-              2. Bảng chữ ký số ({columns.length} cột)
-            </span>
-            {columns.length < 4 && (
-              <Button
-                size="small"
-                type="dashed"
-                icon={<PlusOutlined />}
-                onClick={addSigColumn}
-                className="text-xs"
-              >
-                Thêm cột
-              </Button>
-            )}
-          </div>
-        }
-        size="small"
-        className="shadow-xs border-gray-200"
-      >
-        <div className="space-y-3">
-          {/* Column Switcher Tabs matching exact segmented UI specs */}
-          <div className="flex items-center gap-1 overflow-x-auto p-1 bg-[#f0f2f5] rounded-lg border border-[#d9d9d9]">
-            {columns.map((col, cIdx) => {
-              const isSelected = safeColIdx === cIdx;
-              const roleLabel = getRoleShortLabel(col.role_key);
-              return (
-                <button
-                  key={cIdx}
-                  type="button"
-                  onClick={() => setColIdx(cIdx)}
-                  className={`px-3 py-1.5 text-xs rounded-[6px] font-medium transition-all flex items-center gap-1.5 cursor-pointer select-none flex-1 justify-center ${
-                    isSelected
-                      ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs"
-                      : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff]"
-                  }`}
-                >
-                  <SafetyCertificateOutlined className={isSelected ? "text-[#1677ff]" : "text-[#595959]"} />
-                  <span>{`Cột ${cIdx + 1}:`}</span>
-                  <span className="text-[11px] opacity-85 truncate max-w-[110px]">
-                    {col.name ? col.name.slice(0, 15) : roleLabel}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Active Column Details */}
-          {columns[safeColIdx] && (
+        <div className="flex flex-col gap-2.5">
+          {columns.map((col, cIdx) => (
             <SignatureColumnCard
-              col={columns[safeColIdx]}
-              cIdx={safeColIdx}
+              key={cIdx}
+              col={col}
+              cIdx={cIdx}
+              isActive={safeColIdx === cIdx}
+              onSelect={() => setColIdx(cIdx)}
               canDelete={columns.length > 1}
               onUpdateRole={updateColRole}
               onUpdateTitle={updateColTitle}
@@ -424,9 +375,9 @@ const FooterFormTab = ({
               onUpdateNameStyle={updateColNameStyle}
               onDeleteColumn={removeSigColumn}
             />
-          )}
+          ))}
         </div>
-      </Card>
+      </div>
     </div>
   );
 };

@@ -149,8 +149,13 @@ const TemplateBuilder = () => {
       const layout = styleData?.block_layout || tplRes.data?.block_layout || {};
       setCanRollback(Boolean(layout.bulk_spacing_backup));
       setPublishedAt(styleData?.layout_published_at || tplRes.data?.layout_published_at || null);
-      setBlocks(Array.isArray(blockList) ? blockList : []);
-      setCustomColumns(Array.isArray(colList) ? colList : []);
+      const normalizedBlocks = Array.isArray(blockList)
+        ? blockList
+        : blockList?.results || [];
+      setBlocks(normalizedBlocks);
+      setCustomColumns(
+        Array.isArray(colList) ? colList : colList?.results || [],
+      );
       setAttributeGroups(attrRes?.data?.results || attrRes?.data || []);
     } catch (err) {
       console.error("Lỗi khi tải TemplateBuilder:", err);
@@ -233,9 +238,11 @@ const TemplateBuilder = () => {
         setBlocks(refreshedBlocks);
       }
       return true;
-    } catch {
+    } catch (err) {
+      console.error("Save template sections error:", err?.response?.data || err);
       setSyncStatus("error");
-      message.error("Lỗi khi lưu cấu trúc đề cương mẫu!");
+      const detail = err?.response?.data?.detail || err?.response?.data?.error;
+      message.error(detail || "Lỗi khi lưu cấu trúc đề cương mẫu!");
       return false;
     }
   };
@@ -274,14 +281,70 @@ const TemplateBuilder = () => {
     return (customColumns || []).filter((c) => c.table_code === tCode);
   }, [customColumns, selectedBlock]);
 
-  const handleOpenSubStyleDrawer = (block, sub) => {
-    const isPersistedBlock = (blocks || []).some((b) => b.id === block?.id);
-    if (!isPersistedBlock) {
-      message.warning("Vui lòng bấm \"Lưu thay đổi\" để lưu tiểu mục mới trước khi định dạng.");
+  const handleOpenSubStyleDrawer = async (block, sub) => {
+    const existingBlock = (blocks || []).find(
+      (b) =>
+        b.id === block?.id ||
+        (sub?.id && Number(b.sub_section) === Number(sub.id)) ||
+        (sub?.code && (b.code === sub.code || b.config?.code === sub.code)),
+    );
+
+    if (existingBlock) {
+      setSelectedBlock(existingBlock);
+      setBlockDrawerOpen(true);
       return;
     }
-    setSelectedBlock(block);
-    setBlockDrawerOpen(true);
+
+    const isTempSub = typeof sub?.id !== "number";
+    if (isTempSub) {
+      message.warning(
+        "Vui lòng bấm \"Lưu thay đổi\" để lưu tiểu mục mới trước khi định dạng.",
+      );
+      return;
+    }
+
+    try {
+      setActionLoading(true);
+      const refreshed = await BlockService.getBlocks(id);
+      const freshList = Array.isArray(refreshed)
+        ? refreshed
+        : refreshed?.results || [];
+      const foundAfterRefresh = freshList.find(
+        (b) =>
+          Number(b.sub_section) === Number(sub.id) ||
+          (sub?.code && (b.code === sub.code || b.config?.code === sub.code)),
+      );
+
+      if (foundAfterRefresh) {
+        setBlocks(freshList);
+        setSelectedBlock(foundAfterRefresh);
+        setBlockDrawerOpen(true);
+        return;
+      }
+
+      const created = await BlockService.createBlock(id, {
+        sub_section: sub.id,
+        block_type: (sub.type || "text").toLowerCase(),
+        code: sub.code || "",
+        name: sub.name || "",
+        config: {
+          code: sub.code || "",
+          table_code: sub.type === "reference" ? sub.code || "" : undefined,
+        },
+      });
+      if (!created) {
+        message.error("Không thể khởi tạo cấu hình định dạng cho tiểu mục này.");
+        return;
+      }
+      setBlocks([...freshList, created]);
+      setSelectedBlock(created);
+      setBlockDrawerOpen(true);
+    } catch (err) {
+      console.error("Open sub style drawer error:", err);
+      message.error("Không thể mở định dạng cho tiểu mục này.");
+    } finally {
+      setActionLoading(false);
+    }
   };
 
   const handleSaveBlockDrawer = async (updatedBlock) => {
@@ -501,53 +564,60 @@ const TemplateBuilder = () => {
         onPublish={handlePublish}
       />
 
-      <div className="w-full">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-            {sections.length === 0 ? (
-              <Empty description="Chưa có phần lớn nào. Hãy thêm phần lớn đầu tiên!" />
-            ) : (
-              sections.map((section, index) => (
-                <SortableMainSectionCard
-                  key={section.id}
-                  index={index}
-                  section={section}
-                  sectionStyle={
-                    blockLayout?.main_sections_style?.[String(section.id)] ||
-                    blockLayout?.main_sections_style?.[String(section.code)] ||
-                    {}
-                  }
-                  blockMap={blockMap}
-                  activeSubId={blockDrawerOpen ? selectedBlock?.sub_section : null}
-                  onUpdateSectionName={handleUpdateSectionName}
-                  onRemoveSection={handleRemoveMainSection}
-                  onOpenSectionStyleDrawer={handleOpenSectionStyleDrawer}
-                  onOpenAddSubModal={(secId) => {
-                    setActiveSectionIdForSub(secId);
-                    setAddSubModalOpen(true);
-                  }}
-                  onUpdateSubName={handleUpdateSubName}
-                  onOpenSubStyleDrawer={handleOpenSubStyleDrawer}
-                  onRemoveSub={handleRemoveSubSection}
-                />
-              ))
-            )}
-          </SortableContext>
-        </DndContext>
-      </div>
+      <div className="flex flex-col xl:flex-row gap-6 w-full">
+        <div className="flex-1 min-w-0 w-full">
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+              {sections.length === 0 ? (
+                <Empty description="Chưa có phần lớn nào. Hãy thêm phần lớn đầu tiên!" />
+              ) : (
+                sections.map((section, index) => (
+                  <SortableMainSectionCard
+                    key={section.id}
+                    index={index}
+                    section={section}
+                    sectionStyle={
+                      blockLayout?.main_sections_style?.[String(section.id)] ||
+                      blockLayout?.main_sections_style?.[String(section.code)] ||
+                      {}
+                    }
+                    blockMap={blockMap}
+                    activeSubId={blockDrawerOpen ? selectedBlock?.sub_section : null}
+                    onUpdateSectionName={handleUpdateSectionName}
+                    onRemoveSection={handleRemoveMainSection}
+                    onOpenSectionStyleDrawer={handleOpenSectionStyleDrawer}
+                    onOpenAddSubModal={(secId) => {
+                      setActiveSectionIdForSub(secId);
+                      setAddSubModalOpen(true);
+                    }}
+                    onUpdateSubName={handleUpdateSubName}
+                    onOpenSubStyleDrawer={handleOpenSubStyleDrawer}
+                    onRemoveSub={handleRemoveSubSection}
+                  />
+                ))
+              )}
+            </SortableContext>
+          </DndContext>
+        </div>
 
-      <BlockFormatDrawer
-        open={blockDrawerOpen}
-        onClose={() => setBlockDrawerOpen(false)}
-        block={selectedBlock}
-        templateId={id}
-        blockLayout={blockLayout}
-        customColumns={selectedBlockCustomColumns}
-        onCreateCustomColumn={handleCreateCustomColumn}
-        onDeleteCustomColumn={handleDeleteCustomColumn}
-        onSave={handleSaveBlockDrawer}
-        onPreview={handlePreviewFromDrawer}
-      />
+        {blockDrawerOpen && selectedBlock && (
+          <div className="w-full xl:w-[680px] 2xl:w-[740px] shrink-0 xl:sticky xl:top-[88px] self-start">
+            <BlockFormatDrawer
+              inline
+              open={blockDrawerOpen}
+              onClose={() => setBlockDrawerOpen(false)}
+              block={selectedBlock}
+              templateId={id}
+              blockLayout={blockLayout}
+              customColumns={selectedBlockCustomColumns}
+              onCreateCustomColumn={handleCreateCustomColumn}
+              onDeleteCustomColumn={handleDeleteCustomColumn}
+              onSave={handleSaveBlockDrawer}
+              onPreview={handlePreviewFromDrawer}
+            />
+          </div>
+        )}
+      </div>
 
       <MainSectionFormatDrawer
         open={mainSectionDrawerOpen}
@@ -589,6 +659,8 @@ const TemplateBuilder = () => {
       <DocxPreviewModal
         open={docxPreviewModalOpen}
         onClose={() => setDocxPreviewModalOpen(false)}
+        templateName={templateMeta?.name}
+        templateVersion={templateMeta?.version}
         previewUrl={previewUrl}
         hasRendered={hasDocxRendered}
         actionLoading={actionLoading}

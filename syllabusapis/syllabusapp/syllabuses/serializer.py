@@ -177,8 +177,9 @@ class UserDetailSerializer(UserSerializer):
 
     class Meta(UserSerializer.Meta):
         fields = [f for f in UserSerializer.Meta.fields if f != 'password'] + [
-            'lecturer', 'room', 'faculty', 'faculty_role'
+            'lecturer', 'room', 'faculty', 'faculty_role', 'date_joined', 'last_login'
         ]
+        read_only_fields = ['date_joined', 'last_login']
 
     def validate(self, attrs):
         """Kiểm tra quyền đổi vai trò và ràng buộc khoa cho lãnh đạo."""
@@ -992,7 +993,7 @@ class TemplateSubSectionSerializer(serializers.ModelSerializer):
         return ret
 
 class TemplateMainSectionSerializer(serializers.ModelSerializer):
-    id = serializers.IntegerField(required=False)
+    id = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     sub_sections = TemplateSubSectionSerializer(many=True)
 
     class Meta:

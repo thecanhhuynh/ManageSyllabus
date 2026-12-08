@@ -1,9 +1,7 @@
 import React, { useContext } from "react";
 import {
   Layout,
-  Button,
   Avatar,
-  Space,
   Dropdown,
   Typography,
   message,
@@ -16,7 +14,7 @@ import {
   SettingOutlined,
   CheckSquareOutlined,
 } from "@ant-design/icons";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { MyUserContext } from "../../config/contexts/MyContext";
 import NotificationBell from "./NotificationBell";
 
@@ -40,6 +38,10 @@ const getUserInitials = (user) => {
 export const AppHeader = () => {
   const [user, dispatch] = useContext(MyUserContext);
   const nav = useNavigate();
+  const { pathname } = useLocation();
+  const isLoginPage = pathname === "/login";
+  const isRegisterPage = pathname === "/register";
+  const isApprovalsPage = pathname === "/approvals";
 
   /**
    * Đăng xuất tài khoản hiện tại và điều hướng người dùng về trang đăng nhập.
@@ -64,14 +66,16 @@ export const AppHeader = () => {
     {
       key: "profile",
       icon: <SettingOutlined />,
-      label: <Link to="/profile">Hồ sơ cá nhân</Link>,
+      label: "Hồ sơ cá nhân",
+      onClick: () => nav("/profile"),
     },
     ...(isFacultyLeader
       ? [
           {
             key: "approvals",
             icon: <CheckSquareOutlined />,
-            label: <Link to="/approvals">Phê duyệt đề cương Khoa</Link>,
+            label: "Phê duyệt đề cương Khoa",
+            onClick: () => nav("/approvals"),
           },
         ]
       : []),
@@ -82,7 +86,8 @@ export const AppHeader = () => {
       key: "logout",
       icon: <LogoutOutlined />,
       danger: true,
-      label: <span onClick={() => logout()}>Đăng xuất</span>,
+      label: "Đăng xuất",
+      onClick: () => logout(),
     },
   ];
 
@@ -155,29 +160,30 @@ export const AppHeader = () => {
 
         {user && (
           <div className="hidden md:flex items-center gap-2 ml-8">
-            <Link to={homeRoute}>
-              <Button
-                type="text"
-                style={{ fontWeight: 500, color: "#475569", borderRadius: 8 }}
-              >
-                Trang chủ
-              </Button>
-            </Link>
+            <button
+              type="button"
+              onClick={() => nav(homeRoute)}
+              className={`inline-flex items-center h-9 px-3.5 rounded-[8px] text-[13px] transition-colors cursor-pointer select-none ${
+                pathname === homeRoute
+                  ? "bg-[#eff6ff] text-[#1890ff] font-semibold border border-[#91caff]"
+                  : "bg-transparent text-[#4b5563] font-medium border border-transparent hover:bg-[#f8fafc] hover:text-[#1890ff]"
+              }`}
+            >
+              Trang chủ
+            </button>
             {isFacultyLeader && (
-              <Link to="/approvals">
-                <Button
-                  type="text"
-                  icon={<CheckSquareOutlined />}
-                  style={{
-                    fontWeight: 600,
-                    color: "#16a34a",
-                    backgroundColor: "#f0fdf4",
-                    borderRadius: 8,
-                  }}
-                >
-                  Phê duyệt đề cương
-                </Button>
-              </Link>
+              <button
+                type="button"
+                onClick={() => nav("/approvals")}
+                className={`inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[8px] text-[13px] font-semibold transition-colors cursor-pointer select-none ${
+                  isApprovalsPage
+                    ? "bg-[#16a34a] text-white border border-[#16a34a]"
+                    : "bg-[#f0fdf4] text-[#16a34a] border border-[#bbf7d0] hover:bg-[#dcfce7] hover:border-[#16a34a]"
+                }`}
+              >
+                <CheckSquareOutlined className="text-[14px]" />
+                <span>Phê duyệt đề cương</span>
+              </button>
             )}
           </div>
         )}
@@ -185,29 +191,33 @@ export const AppHeader = () => {
 
       <div className="flex items-center">
         {user === null ? (
-          <Space size="middle">
-            <Link to="/login">
-              <Button
-                type="default"
-                size="middle"
-                icon={<LoginOutlined />}
-                style={{ fontWeight: 500, borderRadius: 8 }}
-              >
-                Đăng nhập
-              </Button>
-            </Link>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => nav("/login")}
+              className={`inline-flex items-center gap-2 h-9 px-4 rounded-[8px] text-[13px] transition-colors cursor-pointer select-none ${
+                isLoginPage
+                  ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                  : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+              }`}
+            >
+              <LoginOutlined className="text-[14px]" />
+              <span>Đăng nhập</span>
+            </button>
 
-            <Link to="/register">
-              <Button
-                type="primary"
-                size="middle"
-                icon={<UserAddOutlined />}
-                style={{ fontWeight: 500, borderRadius: 8 }}
-              >
-                Đăng ký
-              </Button>
-            </Link>
-          </Space>
+            <button
+              type="button"
+              onClick={() => nav("/register")}
+              className={`inline-flex items-center gap-2 h-9 px-4 rounded-[8px] text-[13px] transition-colors cursor-pointer select-none ${
+                isRegisterPage || !isLoginPage
+                  ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff] hover:bg-[#096dd9]"
+                  : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+              }`}
+            >
+              <UserAddOutlined className="text-[14px]" />
+              <span>Đăng ký</span>
+            </button>
+          </div>
         ) : (
           <div className="flex items-center gap-4">
             <NotificationBell user={user} />

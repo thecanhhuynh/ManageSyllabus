@@ -1699,10 +1699,11 @@ class RegisterView(APIView):
 @method_decorator(csrf_exempt, name='dispatch')
 class CustomOauth2TokenView(TokenView):
     def post(self, request, *args, **kwargs):
-        """Kiểm tra thông tin đăng nhập trước khi cấp phát OAuth2 token."""
-        grand_type = request.POST.get('grand_type')
+        """Kiểm tra thông tin đăng nhập, cấp phát OAuth2 token và cập nhật thời gian đăng nhập cuối."""
+        grant_type = request.POST.get('grant_type') or request.POST.get('grand_type')
+        clean_username = ""
 
-        if grand_type == "password":
+        if grant_type == "password":
             username = request.POST.get('username', '')
             password = request.POST.get('password', '')
 
@@ -1725,9 +1726,11 @@ class CustomOauth2TokenView(TokenView):
                     "error_description": "Mật khẩu không được để trống."
                 }, status=400)
 
-
             request.POST._mutable = True
             request.POST['username'] = clean_username
             request.POST._mutable = False
 
-        return super().post(request, *args, **kwargs)
+        response = super().post(request, *args, **kwargs)
+        if response.status_code == 200 and grant_type == "password" and clean_username:
+            User.objects.filter(username=clean_username).update(last_login=timezone.now())
+        return response
