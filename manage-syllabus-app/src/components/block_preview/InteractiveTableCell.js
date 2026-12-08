@@ -1,5 +1,5 @@
 import React from "react";
-import {Popover, Tag} from "antd";
+import {Popover, Tag, Tooltip} from "antd";
 import {EditOutlined} from "@ant-design/icons";
 import ParagraphRenderer from "./ParagraphRenderer";
 import {CellAlignPopoverContent} from "./CellAlignmentPopover";
@@ -428,7 +428,6 @@ export const InteractiveTableCell = ({
     <td
       rowSpan={cell.rowspan || 1}
       colSpan={cell.colspan || 1}
-      title={cell.text || ""}
       onClick={
         interactiveCellAlign ? (e) => onCellClick(e, cellKey) : undefined
       }
@@ -459,15 +458,16 @@ export const InteractiveTableCell = ({
         onClosePopover={onClosePopover}
       />
       {canResizeRight && (
-        <div
-          data-testid={`col-resizer-${ri}-${effectiveCi}`}
-          title="Kéo viền để tăng/giảm độ rộng cột"
-          onClick={(e) => e.stopPropagation()}
-          onMouseDown={(e) => onColumnResizeStart(e, effectiveCi)}
-          className={`absolute top-0 -right-1 w-2 h-full cursor-col-resize z-20 ${
-            isResizingThisCol ? "bg-blue-500/60" : "hover:bg-blue-400/50"
-          }`}
-        />
+        <Tooltip title="Kéo viền để tăng/giảm độ rộng cột">
+          <div
+            data-testid={`col-resizer-${ri}-${effectiveCi}`}
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => onColumnResizeStart(e, effectiveCi)}
+            className={`absolute top-0 -right-1 w-2 h-full cursor-col-resize z-20 ${
+              isResizingThisCol ? "bg-blue-500/60" : "hover:bg-blue-400/50"
+            }`}
+          />
+        </Tooltip>
       )}
     </td>
   );

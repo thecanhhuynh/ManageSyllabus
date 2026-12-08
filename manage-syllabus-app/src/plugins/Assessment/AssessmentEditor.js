@@ -1,5 +1,5 @@
 import React, {useMemo, memo} from "react";
-import {Input, Button, InputNumber} from "antd";
+import {Input, Button, InputNumber, Tooltip} from "antd";
 import {PlusOutlined, DeleteOutlined} from "@ant-design/icons";
 import {CloTagSelector} from "../../components/common";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
@@ -21,12 +21,11 @@ const buildCloOptions = (rawCloData) => {
         label: (
           <div className="flex flex-col border-b border-gray-50 pb-1">
             <span className="font-bold text-[#1890ff] text-xs">{cloCode}</span>
-            <span
-              className="text-gray-500 text-xs truncate max-w-[250px]"
-              title={clo.content}
-            >
-              {clo.content || "Chưa có nội dung"}
-            </span>
+            <Tooltip title={clo.content}>
+              <span className="text-gray-500 text-xs truncate max-w-[250px]">
+                {clo.content || "Chưa có nội dung"}
+              </span>
+            </Tooltip>
           </div>
         ),
         value: clo.id || `${coIdx}-${cloIdx}`,

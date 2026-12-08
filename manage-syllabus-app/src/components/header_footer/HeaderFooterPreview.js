@@ -5,7 +5,6 @@ import {
   FileTextOutlined,
   BankOutlined,
   EditOutlined,
-  CheckCircleOutlined,
 } from "@ant-design/icons";
 import {getMediaUrl} from "./headerFooterDefaults";
 
@@ -49,9 +48,15 @@ const formatPreviewDate = (rawText) => {
 
   let result = rawText;
   const macroMap = {
-    "{DD}": dd, "{MM}": mm, "{YYYY}": yyyy,
-    "{dd}": dd, "{mm}": mm, "{yyyy}": yyyy,
-    "{day}": dd, "{month}": mm, "{year}": yyyy,
+    "{DD}": dd,
+    "{MM}": mm,
+    "{YYYY}": yyyy,
+    "{dd}": dd,
+    "{mm}": mm,
+    "{yyyy}": yyyy,
+    "{day}": dd,
+    "{month}": mm,
+    "{year}": yyyy,
   };
 
   let hasMacro = false;
@@ -75,71 +80,6 @@ const formatPreviewDate = (rawText) => {
 
   return {text: result, hasMacro};
 };
-
-const getColRoleTag = (roleKey) => {
-  if (roleKey === "faculty_dean") {
-    return (
-      <Tag color="blue" className="text-[10px] mb-1.5 whitespace-nowrap">
-        Lãnh đạo Khoa
-      </Tag>
-    );
-  }
-  if (roleKey === "lecturer") {
-    return (
-      <Tag color="green" className="text-[10px] mb-1.5 whitespace-nowrap">
-        Giảng viên
-      </Tag>
-    );
-  }
-  if (roleKey === "head_of_dept") {
-    return (
-      <Tag color="orange" className="text-[10px] mb-1.5 whitespace-nowrap">
-        Trưởng bộ môn
-      </Tag>
-    );
-  }
-  return (
-    <Tag color="default" className="text-[10px] mb-1.5 whitespace-nowrap">
-      Tùy biến
-    </Tag>
-  );
-};
-
-const DigitalSignatureBox = ({name}) => (
-  <div
-    style={{
-      height: "64px",
-      display: "flex",
-      flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "center",
-      border: "1px dashed #3b82f6",
-      backgroundColor: "#eff6ff",
-      borderRadius: "4px",
-      margin: "6px auto",
-      padding: "4px 8px",
-      maxWidth: "155px",
-    }}
-  >
-    <div className="flex items-center gap-1 text-[10.5px] text-blue-700 font-bold">
-      <CheckCircleOutlined className="text-blue-600" />
-      <span>ĐÃ KÝ ĐIỆN TỬ</span>
-    </div>
-    <span
-      style={{
-        fontSize: "9.5px",
-        color: "#1e3a8a",
-        fontWeight: "600",
-        marginTop: "2px",
-      }}
-    >
-      {name || "Chữ ký số"}
-    </span>
-    <span style={{fontSize: "8px", color: "#64748b", fontStyle: "italic"}}>
-      Hệ thống QLĐC HCMOU
-    </span>
-  </div>
-);
 
 const HeaderFooterPreview = ({
   header,
@@ -277,11 +217,6 @@ const HeaderFooterPreview = ({
           <p style={buildInlineStyle(dateLine.style, "RIGHT", 12)}>
             {formattedDate.text || "\u00A0"}
           </p>
-          {formattedDate.hasMacro && (
-            <span className="text-[10.5px] text-emerald-600 font-medium italic block mt-0.5">
-              (Mô phỏng ngày duyệt tự động: Hôm nay)
-            </span>
-          )}
         </div>
 
         {/* Signature Table */}
@@ -314,8 +249,6 @@ const HeaderFooterPreview = ({
                       borderRadius: isFocused ? "4px" : "0px",
                     }}
                   >
-                    {getColRoleTag(col.role_key)}
-
                     {(col.title_lines || []).map((tl, tIdx) => (
                       <p
                         key={tIdx}
@@ -339,8 +272,25 @@ const HeaderFooterPreview = ({
                       </p>
                     )}
 
-                    {/* Always Digital Signature Box (100% digitalized) */}
-                    <DigitalSignatureBox name={col.name} />
+                    <div
+                      style={{
+                        height: "56px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontFamily: "Times New Roman, serif",
+                          fontSize: "10pt",
+                          fontStyle: "italic",
+                          color: "#94a3b8",
+                        }}
+                      >
+                        [ Chữ ký ]
+                      </span>
+                    </div>
 
                     <p style={buildInlineStyle(col.name_style, "CENTER", 12)}>
                       {col.name || "\u00A0"}
@@ -351,11 +301,6 @@ const HeaderFooterPreview = ({
             </tr>
           </tbody>
         </table>
-
-        {/* Dynamic OOXML page numbering preview note */}
-        <div className="mt-4 pt-2 border-t border-slate-100 text-center font-sans text-[11px] text-[#6b7280]">
-          Trang 1 / 4 &nbsp;(Trường động OOXML PAGE / NUMPAGES)
-        </div>
       </div>
     );
   };
@@ -370,16 +315,20 @@ const HeaderFooterPreview = ({
             Bản xem trước văn bản
           </span>
           <Tag color="blue">
-            {viewMode === "all" ? "Mẫu A4 toàn trang" : viewMode === "header" ? "Khung Header" : "Khung Footer"}
+            {viewMode === "all"
+              ? "Mẫu A4 toàn trang"
+              : viewMode === "header"
+                ? "Khung Header"
+                : "Khung Footer"}
           </Tag>
         </div>
 
         {/* View Mode Switcher matching Header/Footer Editor pill buttons */}
         <div className="flex items-center gap-2">
           {[
-            { key: "header", label: "Header", icon: <BankOutlined /> },
-            { key: "footer", label: "Footer", icon: <EditOutlined /> },
-            { key: "all", label: "Toàn bộ trang", icon: <FileTextOutlined /> },
+            {key: "header", label: "Header", icon: <BankOutlined />},
+            {key: "footer", label: "Footer", icon: <EditOutlined />},
+            {key: "all", label: "Toàn bộ trang", icon: <FileTextOutlined />},
           ].map((tab) => {
             const isActive = viewMode === tab.key;
             return (

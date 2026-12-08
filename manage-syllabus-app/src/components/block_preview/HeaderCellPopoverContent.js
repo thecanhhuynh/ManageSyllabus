@@ -64,9 +64,11 @@ export const HeaderCellPopoverContent = ({
           className="text-xs font-medium"
         />
         {!colMeta.isCustom && (
-          <span className="text-[10px] text-gray-400 mt-1 block truncate" title={colMeta.defaultLabel}>
-            Gốc: <i>{colMeta.defaultLabel}</i>
-          </span>
+          <Tooltip title={colMeta.defaultLabel}>
+            <span className="text-[10px] text-gray-400 mt-1 block truncate">
+              Gốc: <i>{colMeta.defaultLabel}</i>
+            </span>
+          </Tooltip>
         )}
       </div>
 

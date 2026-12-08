@@ -265,14 +265,14 @@ class FooterSignatureRenderer:
         )
         cell._tc.get_or_add_tcPr().append(parse_xml(dashed_border))
 
-        (t1, s1), (t2, s2) = self.extract_titles_with_styles(col_data, def_t1, def_t2, override_text=has_syllabus)
+        (t1, s1), (t2, s2) = self.extract_titles_with_styles(col_data, def_t1, def_t2)
         subtitle = col_data.get("subtitle") or def_sub
         sub_style = col_data.get("subtitle_style") or {}
         name = def_name if has_syllabus else (col_data.get("name") or def_name)
         name_style = col_data.get("name_style") or {}
 
         p1 = cell.paragraphs[0]
-        p1.add_run(f"{t1}\n{t2}" if not s2 else t1)
+        p1.add_run(f"{t1}\n{t2}" if (t2 and not s2) else t1)
         apply_line_style(p1, s1, {"alignment": "CENTER", "bold": True, "font_size_pt": 12})
 
         if s2 and t2:
@@ -300,20 +300,20 @@ class FooterSignatureRenderer:
 
     @staticmethod
     def extract_titles_with_styles(
-        col_data: dict, def1: str, def2: str, override_text: bool = False
+        col_data: dict, def1: str, def2: str
     ) -> tuple[tuple[str, dict], tuple[str, dict]]:
-        """Tách hai dòng chức danh kèm style từ cấu hình cột chữ ký."""
+        """Tách hai dòng chức danh kèm style, luôn ưu tiên text chuyên viên đã cấu hình."""
         title_lines = col_data.get("title_lines", [])
         t1, s1 = def1, {}
         t2, s2 = def2, {}
         if len(title_lines) > 0:
             item = title_lines[0]
-            cfg_text = item.get("text", def1) if isinstance(item, dict) else str(item)
-            t1 = def1 if (override_text and def1) else cfg_text
+            cfg_text = (item.get("text") or "") if isinstance(item, dict) else str(item)
+            t1 = cfg_text if cfg_text.strip() else def1
             s1 = item.get("style", {}) if isinstance(item, dict) else {}
         if len(title_lines) > 1:
             item = title_lines[1]
-            cfg_text = item.get("text", def2) if isinstance(item, dict) else str(item)
-            t2 = def2 if (override_text and def2) else cfg_text
+            cfg_text = (item.get("text") or "") if isinstance(item, dict) else str(item)
+            t2 = cfg_text
             s2 = item.get("style", {}) if isinstance(item, dict) else {}
         return (t1, s1), (t2, s2)

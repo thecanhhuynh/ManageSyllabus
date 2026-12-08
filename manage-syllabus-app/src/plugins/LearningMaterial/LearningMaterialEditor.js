@@ -1,5 +1,5 @@
 import React, {useState, useRef, useEffect, memo} from "react";
-import {AutoComplete, Button, message} from "antd";
+import {AutoComplete, Button, Tooltip, message} from "antd";
 import {PlusOutlined, BookOutlined, CloseOutlined} from "@ant-design/icons";
 import {authApis, endpoints} from "../../config/Apis";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
@@ -55,13 +55,14 @@ const MaterialTagItem = ({
     return (
       <div className="group flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-700 px-3 py-1 rounded-full text-[13px] font-medium transition-all hover:bg-blue-100 h-8">
         <BookOutlined className="text-blue-500" />
-        <span
-          className="max-w-[250px] truncate cursor-pointer hover:underline"
-          title={material.name}
-          onClick={() => setIsEditing(true)}
-        >
-          {material.name}
-        </span>
+        <Tooltip title={material.name}>
+          <span
+            className="max-w-[250px] truncate cursor-pointer hover:underline"
+            onClick={() => setIsEditing(true)}
+          >
+            {material.name}
+          </span>
+        </Tooltip>
         <CloseOutlined
           className="cursor-pointer text-red-500 hover:text-red-600 ml-1 transition-colors"
           onClick={(e) => {

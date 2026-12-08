@@ -608,14 +608,15 @@ export const BlockFormatDrawer = ({
             >
               Lưu Block
             </Button>
-            <Button
-              size="small"
-              type="text"
-              icon={<CloseOutlined />}
-              onClick={onClose}
-              title="Đóng bảng định dạng"
-              className="text-[#9ca3af] hover:text-[#374151]"
-            />
+            <Tooltip title="Đóng bảng định dạng">
+              <Button
+                size="small"
+                type="text"
+                icon={<CloseOutlined />}
+                onClick={onClose}
+                className="text-[#9ca3af] hover:text-[#374151]"
+              />
+            </Tooltip>
           </div>
         </div>
 

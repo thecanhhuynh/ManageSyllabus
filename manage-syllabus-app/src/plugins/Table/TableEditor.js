@@ -83,13 +83,14 @@ const CustomCell = (props) => {
         className="w-full rounded-none focus:bg-white transition-colors"
         placeholder={isRowTitle ? "Tên hàng..." : "Nhập nội dung..."}
       />
-      <div
-        className="absolute bottom-0 left-0 w-full h-2 cursor-row-resize flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 hover:bg-blue-100"
-        onMouseDown={handleMouseDown}
-        title="Kéo cạnh này để đổi chiều cao hàng"
-      >
-        <div className="w-8 h-1 bg-blue-400 rounded-full pointer-events-none" />
-      </div>
+      <Tooltip title="Kéo cạnh này để đổi chiều cao hàng">
+        <div
+          className="absolute bottom-0 left-0 w-full h-2 cursor-row-resize flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 hover:bg-blue-100"
+          onMouseDown={handleMouseDown}
+        >
+          <div className="w-8 h-1 bg-blue-400 rounded-full pointer-events-none" />
+        </div>
+      </Tooltip>
     </div>
   );
 };

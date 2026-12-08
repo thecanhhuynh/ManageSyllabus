@@ -113,13 +113,14 @@ const TemplateStudioHeader = ({
     <div className="bg-white p-[20px] rounded-[12px] mb-6 border border-[#e2e8f0] flex flex-col gap-3">
       <div className="flex flex-wrap lg:flex-nowrap justify-between items-center gap-3">
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          <Button
-            type="text"
-            icon={<ArrowLeftOutlined />}
-            onClick={onBack}
-            title="Quay lại danh sách"
-            className="shrink-0 text-[#6b7280] hover:text-[#1890ff] hover:bg-[#eff6ff]"
-          />
+          <Tooltip title="Quay lại danh sách">
+            <Button
+              type="text"
+              icon={<ArrowLeftOutlined />}
+              onClick={onBack}
+              className="shrink-0 text-[#6b7280] hover:text-[#1890ff] hover:bg-[#eff6ff]"
+            />
+          </Tooltip>
           <div className="flex items-center gap-2.5 flex-wrap min-w-0">
             <Input
               value={localName}

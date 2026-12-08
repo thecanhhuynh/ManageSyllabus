@@ -83,14 +83,15 @@ const SortableActivityRow = ({
       className="p-2 bg-indigo-50/50 border border-indigo-200 rounded-md flex items-center justify-between gap-2 hover:bg-indigo-50 transition-colors"
     >
       <div className="flex-1 min-w-0 flex items-center gap-1.5">
-        <div
-          {...attributes}
-          {...listeners}
-          className="cursor-grab p-1 text-indigo-400 hover:text-indigo-600 transition-colors shrink-0"
-          title="Kéo thả đổi thứ tự cột"
-        >
-          <DragOutlined />
-        </div>
+        <Tooltip title="Kéo thả đổi thứ tự cột">
+          <div
+            {...attributes}
+            {...listeners}
+            className="cursor-grab p-1 text-indigo-400 hover:text-indigo-600 transition-colors shrink-0"
+          >
+            <DragOutlined />
+          </div>
+        </Tooltip>
 
         {editing ? (
           <div className="flex items-center gap-1 flex-1 min-w-0">
@@ -128,13 +129,14 @@ const SortableActivityRow = ({
           </div>
         ) : (
           <div className="flex-1 min-w-0 flex items-center gap-1.5 flex-wrap">
-            <span
-              className="text-[11px] font-bold text-indigo-900 truncate cursor-pointer"
-              title="Nhấn đúp để sửa tên cột"
-              onDoubleClick={startEdit}
-            >
-              {index + 1}. {item.name}
-            </span>
+            <Tooltip title="Nhấn đúp để sửa tên cột">
+              <span
+                className="text-[11px] font-bold text-indigo-900 truncate cursor-pointer"
+                onDoubleClick={startEdit}
+              >
+                {index + 1}. {item.name}
+              </span>
+            </Tooltip>
             <Tag color="geekblue" className="mr-0 text-[10px]">
               2 cột (HĐ + Giờ)
             </Tag>

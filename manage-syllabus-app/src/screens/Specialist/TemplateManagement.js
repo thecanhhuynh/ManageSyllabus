@@ -266,15 +266,16 @@ const TemplateManagement = () => {
                         Thiết kế Studio
                       </Button>
 
-                      <Button
-                        size="small"
-                        icon={<CopyOutlined />}
-                        title="Nhân bản"
-                        onClick={() => handleClone(record.id)}
-                        className="h-8 px-3 rounded-[8px] font-medium text-[#374151] border-[#e2e8f0]"
-                      >
-                        Nhân bản
-                      </Button>
+                      <Tooltip title="Nhân bản">
+                        <Button
+                          size="small"
+                          icon={<CopyOutlined />}
+                          onClick={() => handleClone(record.id)}
+                          className="h-8 px-3 rounded-[8px] font-medium text-[#374151] border-[#e2e8f0]"
+                        >
+                          Nhân bản
+                        </Button>
+                      </Tooltip>
 
                       <Tooltip
                         title={
@@ -287,11 +288,6 @@ const TemplateManagement = () => {
                           size="small"
                           type="text"
                           icon={<CheckCircleOutlined />}
-                          title={
-                            isPublished
-                              ? "Mẫu đề cương này đã được ban hành"
-                              : "Ban hành"
-                          }
                           disabled={isPublished}
                           className={
                             isPublished
@@ -307,24 +303,26 @@ const TemplateManagement = () => {
                         </Button>
                       </Tooltip>
 
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<EditOutlined />}
-                        title="Sửa thông tin"
-                        className="text-[#1890ff] hover:bg-[#eff6ff]"
-                        onClick={() => handleStartEdit(record)}
-                      />
+                      <Tooltip title="Sửa thông tin">
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<EditOutlined />}
+                          className="text-[#1890ff] hover:bg-[#eff6ff]"
+                          onClick={() => handleStartEdit(record)}
+                        />
+                      </Tooltip>
 
-                      <Button
-                        size="small"
-                        type="text"
-                        danger
-                        icon={<DeleteOutlined />}
-                        title="Xóa"
-                        className="hover:bg-red-50"
-                        onClick={() => handleDelete(record.id)}
-                      />
+                      <Tooltip title="Xóa">
+                        <Button
+                          size="small"
+                          type="text"
+                          danger
+                          icon={<DeleteOutlined />}
+                          className="hover:bg-red-50"
+                          onClick={() => handleDelete(record.id)}
+                        />
+                      </Tooltip>
                     </div>
                   </div>
                 );

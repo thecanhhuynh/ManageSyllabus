@@ -1,5 +1,5 @@
 import React from "react";
-import { Popover, Button } from "antd";
+import { Popover, Button, Tooltip } from "antd";
 import { BgColorsOutlined } from "@ant-design/icons";
 import { StyleControls } from "../../block_styler";
 
@@ -27,7 +27,9 @@ export const TypographyPopover = ({
       </div>
     }
   >
-    <Button size={size} icon={<BgColorsOutlined />} title={buttonTitle} />
+    <Tooltip title={buttonTitle}>
+      <Button size={size} icon={<BgColorsOutlined />} />
+    </Tooltip>
   </Popover>
 );
 

@@ -85,14 +85,15 @@ const SortableMainSectionCard = ({
       <div className="bg-white border border-[#e2e8f0] hover:border-[#93c5fd] rounded-[12px] p-[20px] transition-colors">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
           <div className="flex items-center gap-2 flex-1 min-w-0">
-            <div
-              {...attributes}
-              {...listeners}
-              className="cursor-grab p-1 text-[#9ca3af] hover:text-[#1890ff] transition-colors shrink-0"
-              title="Kéo thả đổi vị trí Phần lớn"
-            >
-              <DragOutlined className="text-base" />
-            </div>
+            <Tooltip title="Kéo thả đổi vị trí Phần lớn">
+              <div
+                {...attributes}
+                {...listeners}
+                className="cursor-grab p-1 text-[#9ca3af] hover:text-[#1890ff] transition-colors shrink-0"
+              >
+                <DragOutlined className="text-base" />
+              </div>
+            </Tooltip>
 
             <span className="font-bold text-[#1f2937] text-[15px] shrink-0 select-none">
               {roman}.
@@ -152,14 +153,15 @@ const SortableMainSectionCard = ({
                 cancelText="Hủy"
                 onConfirm={() => onRemoveSection(section.id)}
               >
-                <Button
-                  danger
-                  type="text"
-                  size="small"
-                  icon={<DeleteOutlined />}
-                  title="Xóa phần lớn"
-                  className="hover:bg-red-50"
-                />
+                <Tooltip title="Xóa phần lớn">
+                  <Button
+                    danger
+                    type="text"
+                    size="small"
+                    icon={<DeleteOutlined />}
+                    className="hover:bg-red-50"
+                  />
+                </Tooltip>
               </Popconfirm>
             )}
           </div>

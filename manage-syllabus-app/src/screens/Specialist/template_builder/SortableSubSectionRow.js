@@ -128,14 +128,15 @@ const SortableSubSectionRow = ({
       }`}
     >
       <div className="flex items-center gap-2.5 flex-1 min-w-0">
-        <div
-          {...attributes}
-          {...listeners}
-          className="cursor-grab p-1 text-[#9ca3af] hover:text-[#1890ff] transition-colors shrink-0"
-          title="Kéo thả đổi vị trí"
-        >
-          <DragOutlined />
-        </div>
+        <Tooltip title="Kéo thả đổi vị trí">
+          <div
+            {...attributes}
+            {...listeners}
+            className="cursor-grab p-1 text-[#9ca3af] hover:text-[#1890ff] transition-colors shrink-0"
+          >
+            <DragOutlined />
+          </div>
+        </Tooltip>
 
         <span
           className={`text-[13px] font-semibold w-6 text-right shrink-0 tabular-nums ${
@@ -198,14 +199,15 @@ const SortableSubSectionRow = ({
               cancelText="Hủy"
               onConfirm={() => onRemove(sectionId, sub.id)}
             >
-              <Button
-                size="small"
-                danger
-                type="text"
-                icon={<DeleteOutlined />}
-                title="Xóa mục"
-                className="hover:bg-red-50"
-              />
+              <Tooltip title="Xóa mục">
+                <Button
+                  size="small"
+                  danger
+                  type="text"
+                  icon={<DeleteOutlined />}
+                  className="hover:bg-red-50"
+                />
+              </Tooltip>
             </Popconfirm>
           )}
         </div>

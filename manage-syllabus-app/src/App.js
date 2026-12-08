@@ -111,6 +111,14 @@ const App = () => {
           fontFamily:
             "'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         },
+        components: {
+          Tooltip: {
+            colorBgSpotlight: "#ffffff",
+            colorTextLightSolid: "#1f2937",
+            borderRadius: 6,
+            fontSize: 12,
+          },
+        },
       }}
     >
       <MyUserContext.Provider value={[user, dispatch]}>

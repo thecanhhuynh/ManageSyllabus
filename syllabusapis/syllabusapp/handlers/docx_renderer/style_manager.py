@@ -1,6 +1,8 @@
 """Style manager cho DOCX rendering."""
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
+from lxml import etree
+from handlers.docx_utils import wtag
 from .xml_helpers import _apply_paragraph_style, _apply_run_style, _extract_styles
 from .table_manager import TableManager
 
@@ -18,9 +20,9 @@ class StyleManager:
             effective["bold"] = True
 
         if "space_before_pt" not in effective or effective["space_before_pt"] is None:
-            effective["space_before_pt"] = 2
+            effective["space_before_pt"] = 4
         if "space_after_pt" not in effective or effective["space_after_pt"] is None:
-            effective["space_after_pt"] = 2
+            effective["space_after_pt"] = 4
 
         p = doc.add_paragraph()
         run = p.add_run(text)
@@ -111,10 +113,28 @@ class StyleManager:
         cells = [c.text.strip().lower() for c in table.rows[0].cells]
         return len(cells) > 1 and "clos" in cells[0] and any("plo" in c for c in cells[1:])
 
+    @staticmethod
+    def _apply_default_table_cell_margins(
+        table, top_dxa: int = 90, bottom_dxa: int = 90, left_dxa: int = 120, right_dxa: int = 120
+    ) -> None:
+        """Gán padding (tblCellMar) thoáng cho ô bảng khớp với bản xem trước Block."""
+        tbl_pr = getattr(getattr(table, "_tbl", None), "tblPr", None)
+        if tbl_pr is None:
+            return
+        cell_mar = tbl_pr.find(wtag("tblCellMar"))
+        if cell_mar is None:
+            cell_mar = etree.SubElement(tbl_pr, wtag("tblCellMar"))
+        cell_mar.clear()
+        for side, val in (("top", top_dxa), ("bottom", bottom_dxa), ("left", left_dxa), ("right", right_dxa)):
+            el = etree.SubElement(cell_mar, wtag(side))
+            el.set(wtag("w"), str(val))
+            el.set(wtag("type"), "dxa")
+
     @classmethod
     def _format_matrix_table(cls, table, header_style: dict, body_style: dict) -> None:
         """Định dạng căn giữa, in đậm tiêu đề và độ rộng cột bảng ma trận."""
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
+        cls._apply_default_table_cell_margins(table, top_dxa=60, bottom_dxa=60, left_dxa=60, right_dxa=60)
         for row_idx, row in enumerate(table.rows):
             is_header = row_idx == 0
             base = header_style if is_header else body_style
@@ -151,9 +171,13 @@ class StyleManager:
             _, content_style = _extract_styles(block.style_config)
 
         named_styles = (block_layout or {}).get("named_styles", {})
-        header_style = dict(content_style)
-        header_style.update({k: v for k, v in named_styles.get("SYLLABUS_TABLE_HEADER", {}).items() if v is not None})
-        
+        header_style = dict(named_styles.get("SYLLABUS_TABLE_HEADER", {}))
+        for k in ("font_name", "font_size_pt", "color", "line_spacing", "italic", "underline"):
+            if content_style.get(k) is not None:
+                header_style[k] = content_style[k]
+        header_style.setdefault("bold", True)
+        header_style.setdefault("alignment", "CENTER")
+
         body_style = dict(named_styles.get("SYLLABUS_TABLE_BODY", {}))
         body_style.update({k: v for k, v in content_style.items() if v is not None})
 
@@ -167,6 +191,7 @@ class StyleManager:
         col_keys = TableManager._resolve_column_keys(table, code, custom_columns=custom_columns)
         is_kv = TableManager._is_key_value_table(table)
 
+        cls._apply_default_table_cell_margins(table)
         cls._apply_styles_to_table_cells(
             table, header_style, body_style, col_styles, col_keys, is_kv, cell_alignments, table_code=code
         )

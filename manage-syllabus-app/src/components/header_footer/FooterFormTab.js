@@ -1,10 +1,10 @@
-import React, { useState, useRef } from "react";
-import { Input, Button, Tooltip } from "antd";
-import { PlusOutlined, QuestionCircleOutlined } from "@ant-design/icons";
+import React, {useState, useRef} from "react";
+import {Input, Button, Tooltip} from "antd";
+import {PlusOutlined, QuestionCircleOutlined} from "@ant-design/icons";
 import TypographyPopover from "./shared/TypographyPopover";
 import SignatureColumnCard from "./shared/SignatureColumnCard";
-import { validateDateLine } from "./headerFooterValidator";
-import { DangerAlert } from "../common";
+import {validateDateLine} from "./headerFooterValidator";
+import {DangerAlert} from "../common";
 
 const hasToken = (text, tokenKey) => {
   if (!text) return false;
@@ -64,7 +64,10 @@ const FooterFormTab = ({
 
   const dateLine = footer.date_line || {};
   const columns = footer.signature_table?.columns || [];
-  const safeColIdx = Math.min(Math.max(currentColIdx, 0), Math.max(columns.length - 1, 0));
+  const safeColIdx = Math.min(
+    Math.max(currentColIdx, 0),
+    Math.max(columns.length - 1, 0),
+  );
 
   const currentText = dateLine.text || "";
   const hasDD = hasToken(currentText, "DD");
@@ -80,7 +83,7 @@ const FooterFormTab = ({
   const updateDateLineText = (text) => {
     setFooter((prev) => ({
       ...prev,
-      date_line: { ...(prev.date_line || {}), text },
+      date_line: {...(prev.date_line || {}), text},
     }));
   };
 
@@ -92,12 +95,17 @@ const FooterFormTab = ({
   };
 
   const insertTokenAt = (token, pos) => {
-    const safePos = typeof pos === "number" && pos >= 0 ? Math.min(pos, currentText.length) : currentText.length;
+    const safePos =
+      typeof pos === "number" && pos >= 0
+        ? Math.min(pos, currentText.length)
+        : currentText.length;
     const before = currentText.slice(0, safePos);
     const after = currentText.slice(safePos);
 
-    const needLeading = before.length > 0 && !/\s$/.test(before) && !/[({[/,]$/.test(before);
-    const needTrailing = after.length > 0 && !/^\s/.test(after) && !/^[)}/,\].]/.test(after);
+    const needLeading =
+      before.length > 0 && !/\s$/.test(before) && !/[({[/,]$/.test(before);
+    const needTrailing =
+      after.length > 0 && !/^\s/.test(after) && !/^[)}/,\].]/.test(after);
 
     const inserted = `${needLeading ? " " : ""}${token}${needTrailing ? " " : ""}`;
     const newText = `${before}${inserted}${after}`;
@@ -137,20 +145,25 @@ const FooterFormTab = ({
     }
 
     if (dropPos === null) {
-      dropPos = caretPosRef.current !== null ? caretPosRef.current : currentText.length;
+      dropPos =
+        caretPosRef.current !== null ? caretPosRef.current : currentText.length;
     }
 
     insertTokenAt(token, dropPos);
   };
 
   const handleLabelClick = (tokenKey) => {
-    const pos = caretPosRef.current !== null ? caretPosRef.current : currentText.length;
+    const pos =
+      caretPosRef.current !== null ? caretPosRef.current : currentText.length;
     insertTokenAt(`{${tokenKey}}`, pos);
   };
 
   const removeToken = (tokenKey) => {
     const pattern = new RegExp(`\\s*\\{?${tokenKey}\\}?\\s*`, "i");
-    const updated = currentText.replace(pattern, " ").replace(/\s{2,}/g, " ").trim();
+    const updated = currentText
+      .replace(pattern, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim();
     updateDateLineText(updated);
     caretPosRef.current = Math.min(caretPosRef.current || 0, updated.length);
   };
@@ -160,7 +173,10 @@ const FooterFormTab = ({
       ...prev,
       date_line: {
         ...(prev.date_line || {}),
-        style: { ...((prev.date_line && prev.date_line.style) || {}), [key]: val },
+        style: {
+          ...((prev.date_line && prev.date_line.style) || {}),
+          [key]: val,
+        },
       },
     }));
   };
@@ -175,20 +191,12 @@ const FooterFormTab = ({
     }));
   };
 
-  const updateColRole = (colIdx, role_key) => {
-    updateColumns((cols) => {
-      const next = [...cols];
-      next[colIdx] = { ...next[colIdx], role_key };
-      return next;
-    });
-  };
-
   const updateColTitle = (colIdx, titleIdx, text) => {
     updateColumns((cols) => {
       const next = [...cols];
       const tLines = [...(next[colIdx]?.title_lines || [])];
-      tLines[titleIdx] = { ...(tLines[titleIdx] || {}), text };
-      next[colIdx] = { ...next[colIdx], title_lines: tLines };
+      tLines[titleIdx] = {...(tLines[titleIdx] || {}), text};
+      next[colIdx] = {...next[colIdx], title_lines: tLines};
       return next;
     });
   };
@@ -198,8 +206,11 @@ const FooterFormTab = ({
       const next = [...cols];
       const tLines = [...(next[colIdx]?.title_lines || [])];
       const prevStyle = tLines[titleIdx]?.style || {};
-      tLines[titleIdx] = { ...(tLines[titleIdx] || {}), style: { ...prevStyle, [key]: val } };
-      next[colIdx] = { ...next[colIdx], title_lines: tLines };
+      tLines[titleIdx] = {
+        ...(tLines[titleIdx] || {}),
+        style: {...prevStyle, [key]: val},
+      };
+      next[colIdx] = {...next[colIdx], title_lines: tLines};
       return next;
     });
   };
@@ -207,7 +218,7 @@ const FooterFormTab = ({
   const updateColSubtitle = (colIdx, subtitle) => {
     updateColumns((cols) => {
       const next = [...cols];
-      next[colIdx] = { ...next[colIdx], subtitle };
+      next[colIdx] = {...next[colIdx], subtitle};
       return next;
     });
   };
@@ -215,7 +226,7 @@ const FooterFormTab = ({
   const updateColName = (colIdx, name) => {
     updateColumns((cols) => {
       const next = [...cols];
-      next[colIdx] = { ...next[colIdx], name };
+      next[colIdx] = {...next[colIdx], name};
       return next;
     });
   };
@@ -224,7 +235,7 @@ const FooterFormTab = ({
     updateColumns((cols) => {
       const next = [...cols];
       const prevStyle = next[colIdx]?.name_style || {};
-      next[colIdx] = { ...next[colIdx], name_style: { ...prevStyle, [key]: val } };
+      next[colIdx] = {...next[colIdx], name_style: {...prevStyle, [key]: val}};
       return next;
     });
   };
@@ -236,12 +247,18 @@ const FooterFormTab = ({
         {
           role_key: "custom",
           title_lines: [
-            { text: "CHỨC DANH / VỊ TRÍ", style: { bold: true, font_size_pt: 12, alignment: "CENTER" } },
-            { text: "TITLE", style: { bold: true, font_size_pt: 12, alignment: "CENTER" } },
+            {
+              text: "CHỨC DANH / VỊ TRÍ",
+              style: {bold: true, font_size_pt: 12, alignment: "CENTER"},
+            },
+            {
+              text: "TITLE",
+              style: {bold: true, font_size_pt: 12, alignment: "CENTER"},
+            },
           ],
           subtitle: "(Ký và ghi rõ họ tên)",
           name: "Họ và tên người ký",
-          name_style: { bold: true, font_size_pt: 12, alignment: "CENTER" },
+          name_style: {bold: true, font_size_pt: 12, alignment: "CENTER"},
         },
       ];
       setColIdx(newCols.length - 1);
@@ -262,52 +279,56 @@ const FooterFormTab = ({
   const renderTag = (tokenKey, isUsed) => {
     if (isUsed) {
       return (
-        <span
+        <Tooltip
           key={tokenKey}
           title={`Mốc [ ${tokenKey} ] đã chèn. Rê chuột vào × để gỡ`}
-          className="group relative inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono font-medium rounded border border-blue-200 bg-blue-50 text-blue-700 select-none shadow-2xs transition-all"
         >
-          <span>[ {tokenKey} ]</span>
-          <button
-            type="button"
-            onClick={() => removeToken(tokenKey)}
-            title={`Gỡ mốc [ ${tokenKey} ]`}
-            className="w-3.5 h-3.5 flex items-center justify-center rounded-full hover:bg-red-100 hover:text-red-600 text-gray-400 opacity-60 group-hover:opacity-100 transition-all cursor-pointer border-none bg-transparent p-0 text-[11px] leading-none"
-          >
-            ×
-          </button>
-        </span>
+          <span className="group relative inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono font-medium rounded border border-blue-200 bg-blue-50 text-blue-700 select-none shadow-2xs transition-all whitespace-nowrap shrink-0">
+            <span className="whitespace-nowrap">[ {tokenKey} ]</span>
+            <Tooltip title={`Gỡ mốc [ ${tokenKey} ]`}>
+              <button
+                type="button"
+                onClick={() => removeToken(tokenKey)}
+                className="w-3.5 h-3.5 shrink-0 flex items-center justify-center rounded-full hover:bg-red-100 hover:text-red-600 text-gray-400 opacity-60 group-hover:opacity-100 transition-all cursor-pointer border-none bg-transparent p-0 text-[11px] leading-none"
+              >
+                ×
+              </button>
+            </Tooltip>
+          </span>
+        </Tooltip>
       );
     }
 
     return (
-      <div
+      <Tooltip
         key={tokenKey}
-        draggable
-        onDragStart={(e) => handleDragStart(e, tokenKey)}
-        onClick={() => handleLabelClick(tokenKey)}
         title={`Kéo hoặc nhấp để chèn mốc [ ${tokenKey} ] vào vị trí con trỏ`}
-        className="px-2 py-0.5 text-xs font-mono font-medium rounded border border-blue-300 bg-blue-50 text-blue-600 select-none flex items-center justify-center cursor-grab active:cursor-grabbing hover:bg-blue-100 hover:border-blue-400 shadow-2xs transition-all"
       >
-        [ {tokenKey} ]
-      </div>
+        <div
+          draggable
+          onDragStart={(e) => handleDragStart(e, tokenKey)}
+          onClick={() => handleLabelClick(tokenKey)}
+          className="px-2 py-0.5 text-xs font-mono font-medium rounded border border-blue-300 bg-blue-50 text-blue-600 select-none inline-flex items-center justify-center cursor-grab active:cursor-grabbing hover:bg-blue-100 hover:border-blue-400 shadow-2xs transition-all whitespace-nowrap shrink-0"
+        >
+          [ {tokenKey} ]
+        </div>
+      </Tooltip>
     );
   };
 
   return (
     <div className="flex flex-col gap-4">
-      {/* SECTION 1: DATE LINE */}
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <label className="text-[13px] font-semibold text-[#1f2937]">
-              Dòng địa danh &amp; ngày ban hành
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <label className="text-[13px] font-semibold text-[#1f2937] whitespace-nowrap">
+              Ngày tháng ban hành
             </label>
             <Tooltip title="Nhấp hoặc kéo thả các mốc [DD], [MM], [YYYY] vào ô nhập để tự động điền ngày duyệt khi xuất DOCX.">
               <QuestionCircleOutlined className="text-[#9ca3af] hover:text-[#1890ff] text-[13px] cursor-help" />
             </Tooltip>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             {renderTag("DD", hasDD)}
             {renderTag("MM", hasMM)}
             {renderTag("YYYY", hasYYYY)}
@@ -331,7 +352,7 @@ const FooterFormTab = ({
           <TypographyPopover
             title="Định dạng dòng ngày tháng"
             style={dateLine.style || {}}
-            defaultStyle={{ italic: true, font_size_pt: 12, alignment: "RIGHT" }}
+            defaultStyle={{italic: true, font_size_pt: 12, alignment: "RIGHT"}}
             onUpdate={updateDateLineStyle}
           />
         </div>
@@ -344,7 +365,7 @@ const FooterFormTab = ({
       <div className="flex flex-col gap-2.5 pt-3 border-t border-[#e2e8f0]">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[13px] font-semibold text-[#1f2937]">
-            {`Cấu hình ${columns.length} cột chữ ký:`}
+            {`Cấu hình Footer`}
           </span>
           {columns.length < 4 && (
             <Button
@@ -367,7 +388,6 @@ const FooterFormTab = ({
               isActive={safeColIdx === cIdx}
               onSelect={() => setColIdx(cIdx)}
               canDelete={columns.length > 1}
-              onUpdateRole={updateColRole}
               onUpdateTitle={updateColTitle}
               onUpdateTitleStyle={updateColTitleStyle}
               onUpdateSubtitle={updateColSubtitle}

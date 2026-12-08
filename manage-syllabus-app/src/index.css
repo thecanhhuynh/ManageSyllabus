@@ -59,6 +59,23 @@ a:focus,
   width: 100%;
 }
 
+/* Unified Light Tooltip style across the entire app */
+.ant-tooltip .ant-tooltip-inner,
+.ant-tooltip .ant-tooltip-container {
+  background-color: var(--ms-bg-surface) !important;
+  color: var(--ms-text-primary) !important;
+  border: 1px solid var(--ms-border-default) !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12) !important;
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+  padding: 6px 10px !important;
+}
+
+.ant-tooltip .ant-tooltip-arrow::before {
+  background: var(--ms-bg-surface) !important;
+  border: 1px solid var(--ms-border-default) !important;
+}
+
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
@@ -128,9 +145,11 @@ code {
   overflow-x: visible !important;
 }
 
-/* Đảm bảo table border-collapse và spacing chuẩn Word */
+/* Đảm bảo table border-collapse và spacing thoáng giống bản xem trước Block */
 .docx-preview-container table {
   border-collapse: collapse !important;
+  margin-top: 6px !important;
+  margin-bottom: 10px !important;
 }
 
 /* ==========================================================================
