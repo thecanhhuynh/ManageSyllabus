@@ -37,7 +37,7 @@ const StatusTag = ({ status = "draft", label, className = "" }) => {
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium border whitespace-nowrap ${preset.className} ${className}`}
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium border whitespace-nowrap ${preset.className} ${className}`}
     >
       {text}
     </span>

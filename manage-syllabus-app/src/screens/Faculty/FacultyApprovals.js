@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Table,
   Button,
@@ -18,7 +18,7 @@ import {
 import dayjs from "dayjs";
 import { useNavigate } from "react-router-dom";
 import { WarningAlert } from "../../components/common";
-import { MyUserContext } from "../../config/contexts/MyContext";
+import { useAuth } from "../../config/contexts/MyContext";
 import { authApis, endpoints } from "../../config/Apis";
 import SignatureService from "../../services/signatureService";
 import { resolveMediaUrl } from "../../utils/mediaUtils";
@@ -54,10 +54,8 @@ const formatDisplayDate = (record) => {
  * Trang quản lý và phê duyệt đề cương dành cho Lãnh đạo Khoa và Quản trị viên theo thiết kế Figma (Screen 08).
  */
 const FacultyApprovals = () => {
-  const [user] = useContext(MyUserContext);
+  const { user, isFacultyLeader, homeRoute } = useAuth();
   const nav = useNavigate();
-  const homeRoute =
-    { admin: "/admin", specialist: "/specialist" }[user?.user_role] || "/";
 
   const [loading, setLoading] = useState(false);
   const [syllabuses, setSyllabuses] = useState([]);
@@ -81,9 +79,6 @@ const FacultyApprovals = () => {
     loading: false,
   });
 
-  const isFacultyLeader = Boolean(
-    user?.lecturer?.is_leader || user?.is_superuser || user?.user_role === "admin",
-  );
   const facultyName = user?.lecturer?.faculty?.name || "Khoa Công nghệ Thông tin";
 
   const isFilterActive =

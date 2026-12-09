@@ -1,6 +1,6 @@
 import {create} from "zustand";
-
 import {cloneDeep, isEqual, merge, mergeWith} from "lodash";
+import {authApis, endpoints} from "../config/Apis";
 
 /**
  * Zustand store quản lý trạng thái chỉnh sửa đề cương, snapshot từ server,
@@ -16,6 +16,9 @@ export const useSyllabusStore = create((set, get) => ({
   customColumns: [],
   customValues: {},
   currentSyllabus: null,
+  selectionDictionary: {},
+  isSelectionDictLoading: false,
+  isSelectionDictLoaded: false,
 
   setCurrentSyllabus: (s) => set({ currentSyllabus: s || null }),
   setLabelOverrides: (overrides) => set({ labelOverrides: overrides || {} }),
@@ -27,6 +30,49 @@ export const useSyllabusStore = create((set, get) => ({
     set((state) => ({
       customValues: { ...state.customValues, [columnId]: val },
     })),
+
+  /**
+   * Tải lười (lazy load) danh mục lựa chọn theo nhóm thuộc tính, chống gọi trùng lặp
+   * và hỗ trợ làm mới cưỡng bức khi danh mục thay đổi.
+   */
+  fetchSelectionDictionary: async (force = false) => {
+    const { isSelectionDictLoaded, isSelectionDictLoading } = get();
+    if (!force && (isSelectionDictLoaded || isSelectionDictLoading)) {
+      return;
+    }
+    set({ isSelectionDictLoading: true });
+    try {
+      const res = await authApis().get(endpoints["attribute-groups"]);
+      const rawList = Array.isArray(res.data)
+        ? res.data
+        : res.data?.results || [];
+      const dictionary = rawList.reduce((acc, group) => {
+        acc[group.id] = (group.attribute_values || []).map((val) => ({
+          label: val.name_value,
+          value: val.id,
+        }));
+        return acc;
+      }, {});
+      set({
+        selectionDictionary: dictionary,
+        isSelectionDictLoaded: true,
+        isSelectionDictLoading: false,
+      });
+    } catch (error) {
+      console.error("Lỗi tải danh mục lựa chọn:", error);
+      set({ isSelectionDictLoading: false });
+    }
+  },
+
+  invalidateSelectionDictionary: () =>
+    set({ isSelectionDictLoaded: false }),
+
+  resetSelectionDictionary: () =>
+    set({
+      selectionDictionary: {},
+      isSelectionDictLoaded: false,
+      isSelectionDictLoading: false,
+    }),
 
   /**
    * Khởi tạo snapshot server và dữ liệu block cục bộ từ danh sách các mục chính của đề cương.

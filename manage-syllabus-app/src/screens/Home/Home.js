@@ -495,16 +495,23 @@ const Home = () => {
                   : "Đề cương chưa được phê duyệt"
               }
             >
-              <Button
-                size="small"
-                icon={<DownloadOutlined />}
-                loading={exportingId === item.id}
-                className="rounded-[6px] font-medium"
-                style={{color: "#16a34a", borderColor: "#16a34a"}}
-                onClick={() => handleExportDocx(item)}
-              >
-                Xuất file
-              </Button>
+              <span>
+                <Button
+                  size="small"
+                  icon={<DownloadOutlined />}
+                  disabled={!isApproved}
+                  loading={exportingId === item.id}
+                  className="rounded-[6px] font-medium"
+                  style={
+                    isApproved
+                      ? {color: "#16a34a", borderColor: "#16a34a"}
+                      : undefined
+                  }
+                  onClick={() => handleExportDocx(item)}
+                >
+                  Xuất file
+                </Button>
+              </span>
             </Tooltip>
           </Space>
         );

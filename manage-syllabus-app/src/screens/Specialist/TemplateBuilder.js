@@ -564,60 +564,53 @@ const TemplateBuilder = () => {
         onPublish={handlePublish}
       />
 
-      <div className="flex flex-col xl:flex-row gap-6 w-full">
-        <div className="flex-1 min-w-0 w-full">
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-              {sections.length === 0 ? (
-                <Empty description="Chưa có phần lớn nào. Hãy thêm phần lớn đầu tiên!" />
-              ) : (
-                sections.map((section, index) => (
-                  <SortableMainSectionCard
-                    key={section.id}
-                    index={index}
-                    section={section}
-                    sectionStyle={
-                      blockLayout?.main_sections_style?.[String(section.id)] ||
-                      blockLayout?.main_sections_style?.[String(section.code)] ||
-                      {}
-                    }
-                    blockMap={blockMap}
-                    activeSubId={blockDrawerOpen ? selectedBlock?.sub_section : null}
-                    onUpdateSectionName={handleUpdateSectionName}
-                    onRemoveSection={handleRemoveMainSection}
-                    onOpenSectionStyleDrawer={handleOpenSectionStyleDrawer}
-                    onOpenAddSubModal={(secId) => {
-                      setActiveSectionIdForSub(secId);
-                      setAddSubModalOpen(true);
-                    }}
-                    onUpdateSubName={handleUpdateSubName}
-                    onOpenSubStyleDrawer={handleOpenSubStyleDrawer}
-                    onRemoveSub={handleRemoveSubSection}
-                  />
-                ))
-              )}
-            </SortableContext>
-          </DndContext>
-        </div>
-
-        {blockDrawerOpen && selectedBlock && (
-          <div className="w-full xl:w-[680px] 2xl:w-[740px] shrink-0 xl:sticky xl:top-[88px] self-start">
-            <BlockFormatDrawer
-              inline
-              open={blockDrawerOpen}
-              onClose={() => setBlockDrawerOpen(false)}
-              block={selectedBlock}
-              templateId={id}
-              blockLayout={blockLayout}
-              customColumns={selectedBlockCustomColumns}
-              onCreateCustomColumn={handleCreateCustomColumn}
-              onDeleteCustomColumn={handleDeleteCustomColumn}
-              onSave={handleSaveBlockDrawer}
-              onPreview={handlePreviewFromDrawer}
-            />
-          </div>
-        )}
+      <div className="w-full">
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+            {sections.length === 0 ? (
+              <Empty description="Chưa có phần lớn nào. Hãy thêm phần lớn đầu tiên!" />
+            ) : (
+              sections.map((section, index) => (
+                <SortableMainSectionCard
+                  key={section.id}
+                  index={index}
+                  section={section}
+                  sectionStyle={
+                    blockLayout?.main_sections_style?.[String(section.id)] ||
+                    blockLayout?.main_sections_style?.[String(section.code)] ||
+                    {}
+                  }
+                  blockMap={blockMap}
+                  activeSubId={blockDrawerOpen ? selectedBlock?.sub_section : null}
+                  onUpdateSectionName={handleUpdateSectionName}
+                  onRemoveSection={handleRemoveMainSection}
+                  onOpenSectionStyleDrawer={handleOpenSectionStyleDrawer}
+                  onOpenAddSubModal={(secId) => {
+                    setActiveSectionIdForSub(secId);
+                    setAddSubModalOpen(true);
+                  }}
+                  onUpdateSubName={handleUpdateSubName}
+                  onOpenSubStyleDrawer={handleOpenSubStyleDrawer}
+                  onRemoveSub={handleRemoveSubSection}
+                />
+              ))
+            )}
+          </SortableContext>
+        </DndContext>
       </div>
+
+      <BlockFormatDrawer
+        open={blockDrawerOpen}
+        onClose={() => setBlockDrawerOpen(false)}
+        block={selectedBlock}
+        templateId={id}
+        blockLayout={blockLayout}
+        customColumns={selectedBlockCustomColumns}
+        onCreateCustomColumn={handleCreateCustomColumn}
+        onDeleteCustomColumn={handleDeleteCustomColumn}
+        onSave={handleSaveBlockDrawer}
+        onPreview={handlePreviewFromDrawer}
+      />
 
       <MainSectionFormatDrawer
         open={mainSectionDrawerOpen}

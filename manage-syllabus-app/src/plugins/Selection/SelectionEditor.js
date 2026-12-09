@@ -1,6 +1,5 @@
-import React, {useContext} from "react";
+import React, {useEffect} from "react";
 import {Form, Select, Tag} from "antd";
-import {MySelectionDataContext} from "../../config/contexts/MyContext";
 import UpdateRequireWrapper from "../../components/wrapper/UpdateRequireWrapper";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
 
@@ -17,9 +16,23 @@ const renderSelectionTag = ({label, closable, onClose}) => (
 );
 
 const SelectionEditor = ({item, basePath}) => {
-  const {selectionDictionary, isDictLoading} = useContext(
-    MySelectionDataContext,
+  const selectionDictionary = useSyllabusStore(
+    (state) => state.selectionDictionary,
   );
+  const isDictLoading = useSyllabusStore(
+    (state) => state.isSelectionDictLoading,
+  );
+  const isDictLoaded = useSyllabusStore((state) => state.isSelectionDictLoaded);
+  const fetchSelectionDictionary = useSyllabusStore(
+    (state) => state.fetchSelectionDictionary,
+  );
+
+  useEffect(() => {
+    if (!isDictLoaded) {
+      fetchSelectionDictionary();
+    }
+  }, [isDictLoaded, fetchSelectionDictionary]);
+
   const optionsForThisSelect =
     selectionDictionary[item.attribute_group_id] || EMPTY_ARRAY;
 

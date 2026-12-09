@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState, useCallback, useRef } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Avatar,
@@ -25,9 +25,9 @@ import {
 import dayjs from "dayjs";
 import SignaturePadModal from "../../components/signature/SignaturePadModal";
 import SignatureService from "../../services/signatureService";
-import NotificationService from "../../services/notificationService";
 import { resolveMediaUrl } from "../../utils/mediaUtils";
-import { MyUserContext } from "../../config/contexts/MyContext";
+import { useAuth } from "../../config/contexts/MyContext";
+import { useNotifications } from "../../config/contexts/NotificationContext";
 import { authApis, endpoints } from "../../config/Apis";
 import MySpinner from "../../components/common/LoadingSpinner";
 import LazySelect from "../../components/common/LazySelect";
@@ -99,88 +99,47 @@ const getSyllabusPermissionBadge = (user, canApprove) => {
 };
 
 /**
- * Thẻ thông báo bên phải màn hình Hồ sơ cá nhân theo thiết kế Figma (Screen 06).
+ * Thẻ thông báo bên phải màn hình Hồ sơ cá nhân dùng chung NotificationContext (đồng bộ realtime với chuông Header).
  */
-const ProfileNotificationsPanel = ({ user }) => {
+const ProfileNotificationsPanel = () => {
   const navigate = useNavigate();
-  const [items, setItems] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const fetchingMoreRef = useRef(false);
+  const scrollTimerRef = useRef(null);
+  const notificationCtx = useNotifications();
 
-  const loadFirstPage = useCallback(async () => {
-    if (!user) return;
-    try {
-      setLoading(true);
-      const data = await NotificationService.getNotifications(1, 10);
-      setItems(Array.isArray(data?.results) ? data.results : []);
-      setUnreadCount(Number(data?.unread_count || 0));
-      setPage(1);
-      setHasMore(Boolean(data?.next));
-    } catch {
-      // Giữ im lặng nếu tải thông báo lỗi tạm thời
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
+  const {
+    items = [],
+    unreadCount = 0,
+    hasMore = false,
+    loading = false,
+    loadingMore = false,
+    fetchNextPage,
+    markAsRead,
+    markAllAsRead,
+  } = notificationCtx || {};
 
   useEffect(() => {
-    loadFirstPage();
-  }, [loadFirstPage]);
-
-  const loadNextPage = async () => {
-    if (!hasMore || fetchingMoreRef.current) return;
-    fetchingMoreRef.current = true;
-    setLoadingMore(true);
-    try {
-      const nextPage = page + 1;
-      const data = await NotificationService.getNotifications(nextPage, 10);
-      const incoming = Array.isArray(data?.results) ? data.results : [];
-      setItems((prev) => {
-        const seen = new Set(prev.map((i) => i.id));
-        return [...prev, ...incoming.filter((i) => !seen.has(i.id))];
-      });
-      setPage(nextPage);
-      setHasMore(Boolean(data?.next));
-    } catch {
-      // ignore
-    } finally {
-      setLoadingMore(false);
-      fetchingMoreRef.current = false;
-    }
-  };
+    return () => {
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    };
+  }, []);
 
   const handleScroll = (e) => {
+    if (!hasMore || loadingMore || !fetchNextPage) return;
     const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
-    if (scrollHeight - scrollTop - clientHeight <= 40) {
-      loadNextPage();
-    }
-  };
+    if (scrollHeight - scrollTop - clientHeight > 40) return;
 
-  const handleMarkAllRead = async () => {
-    try {
-      await NotificationService.markAllAsRead();
-      setItems((prev) => prev.map((it) => ({ ...it, is_read: true })));
-      setUnreadCount(0);
-    } catch {
-      message.error("Không thể đánh dấu tất cả đã đọc.");
-    }
+    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = setTimeout(() => {
+      fetchNextPage();
+    }, 250);
   };
 
   const handleItemClick = async (item) => {
-    if (!item.is_read) {
-      try {
-        await NotificationService.markAsRead(item.id);
-        setItems((prev) =>
-          prev.map((it) => (it.id === item.id ? { ...it, is_read: true } : it)),
-        );
-        setUnreadCount((c) => Math.max(0, c - 1));
-      } catch {
-        // ignore
-      }
+    if (!item) return;
+    if (markAsRead) await markAsRead(item);
+    if (item.redirect_url && item.redirect_url.startsWith("/")) {
+      navigate(item.redirect_url);
+      return;
     }
     if (item.syllabus_id) {
       navigate(`/syllabuses/${item.syllabus_id}`);
@@ -195,7 +154,7 @@ const ProfileNotificationsPanel = ({ user }) => {
         </span>
         <button
           type="button"
-          onClick={handleMarkAllRead}
+          onClick={() => markAllAsRead && markAllAsRead()}
           disabled={unreadCount === 0}
           className={`text-[13px] font-medium flex items-center gap-1 bg-transparent border-0 p-0 ${
             unreadCount > 0
@@ -266,7 +225,7 @@ const ProfileNotificationsPanel = ({ user }) => {
  * đổi mật khẩu, quản lý chữ ký điện tử và xem thông báo theo thiết kế Figma (Screen 06).
  */
 const User = () => {
-  const [user, dispatch] = useContext(MyUserContext);
+  const { user, dispatch, isFacultyLeader: canApprove } = useAuth();
   const [submitLoading, setSubmitLoading] = useState(false);
   const [form] = Form.useForm();
   const [signatureUrl, setSignatureUrl] = useState(null);
@@ -278,11 +237,6 @@ const User = () => {
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [passwordForm] = Form.useForm();
 
-  const canApprove = Boolean(
-    user?.lecturer?.is_leader ||
-      user?.is_superuser ||
-      user?.user_role === "admin",
-  );
   const primaryRole = getPrimaryRole(user);
   const departmentLabel = getDepartmentLabel(user);
   const isLecturerAccount = Boolean(user?.lecturer);
@@ -692,7 +646,7 @@ const User = () => {
 
         {/* RIGHT CARD: Thông báo */}
         <div className="lg:col-span-4">
-          <ProfileNotificationsPanel user={user} />
+          <ProfileNotificationsPanel />
         </div>
       </div>
 

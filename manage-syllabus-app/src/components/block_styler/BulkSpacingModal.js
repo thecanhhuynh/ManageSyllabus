@@ -34,19 +34,21 @@ const ALIGN_LABEL_MAP = {
   JUSTIFY: "Căn đều",
 };
 
-const formatStyleSummary = (style) => {
+const formatStyleSummary = (style, overwrite = true) => {
   const parts = [];
   if (style.font_name) parts.push(`Font: ${style.font_name}`);
   if (style.font_size_pt) parts.push(`Cỡ: ${style.font_size_pt}pt`);
   if (style.bold) parts.push("Đậm");
   if (style.italic) parts.push("Nghiêng");
+  if (style.underline) parts.push("Gạch chân");
   if (style.line_spacing) parts.push(`Giãn dòng: ${style.line_spacing}`);
   if (style.alignment) parts.push(ALIGN_LABEL_MAP[style.alignment] || style.alignment);
   if (style.space_before_pt !== undefined || style.space_after_pt !== undefined) {
     parts.push(`Trước: ${style.space_before_pt ?? "—"}pt / Sau: ${style.space_after_pt ?? "—"}pt`);
   }
-  return parts.length > 0
-    ? parts.join(" • ")
+  if (parts.length > 0) return parts.join(" • ");
+  return overwrite
+    ? "Áp dụng theo mặc định (đưa các thuộc tính về mặc định)"
     : "Chưa chọn thuộc tính — chỉnh bên dưới để áp dụng hàng loạt";
 };
 
@@ -82,6 +84,7 @@ const validateBulkInputs = ({
   titleStyle,
   contentStyle,
   spacingStyle,
+  overwrite,
 }) => {
   if (!templateId) return false;
   if (scope === "selected" && (!Array.isArray(scopeValue) || scopeValue.length === 0)) {
@@ -92,15 +95,21 @@ const validateBulkInputs = ({
     message.warning("Vui lòng chọn giá trị cho phạm vi.");
     return false;
   }
-  if (actionMode === "reset" || actionMode === "spacing") {
-    if (!applyTitle && !applyContent) {
-      message.warning("Vui lòng chọn ít nhất Tiêu đề hoặc Nội dung.");
-      return false;
-    }
-    if (actionMode === "spacing" && Object.keys(spacingStyle).length === 0) {
+  if (!applyTitle && !applyContent) {
+    message.warning("Vui lòng chọn ít nhất Tiêu đề hoặc Nội dung.");
+    return false;
+  }
+  if (actionMode === "reset") {
+    return true;
+  }
+  if (actionMode === "spacing") {
+    if (Object.keys(spacingStyle).length === 0) {
       message.warning("Vui lòng nhập ít nhất một thông số khoảng cách.");
       return false;
     }
+    return true;
+  }
+  if (overwrite) {
     return true;
   }
   const hasTitle = applyTitle && Object.keys(titleStyle).length > 0;
@@ -151,7 +160,7 @@ const ScopeSelector = ({ scope, scopeValue, onScopeChange, onValueChange, mainSe
   </div>
 );
 
-const StyleColumnCard = ({ title, checked, onCheck, style, onChange, onReset }) => {
+const StyleColumnCard = ({ title, checked, onCheck, style, onChange, onReset, overwrite }) => {
   const count = Object.keys(style).length;
   return (
     <div
@@ -185,7 +194,7 @@ const StyleColumnCard = ({ title, checked, onCheck, style, onChange, onReset }) 
           )}
         </div>
         <div className="text-[12px] text-[#6b7280] pl-6 truncate">
-          {formatStyleSummary(style)}
+          {formatStyleSummary(style, overwrite)}
         </div>
       </div>
       <div className={`p-4 ${checked ? "" : "opacity-50 pointer-events-none"}`}>
@@ -336,13 +345,16 @@ export const BulkSpacingModal = ({
       scope_value: scopeValue,
       title_style: applyTitle ? titleStyle : {},
       content_style: applyContent ? contentStyle : {},
+      apply_title: applyTitle,
+      apply_content: applyContent,
       overwrite,
+      replace_section: overwrite,
       dry_run: dryRun,
     };
   };
 
   const handleDryRun = async () => {
-    if (!validateBulkInputs({ templateId, scope, scopeValue, actionMode, applyTitle, applyContent, titleStyle, contentStyle, spacingStyle })) return;
+    if (!validateBulkInputs({ templateId, scope, scopeValue, actionMode, applyTitle, applyContent, titleStyle, contentStyle, spacingStyle, overwrite })) return;
     try {
       setPreviewLoading(true);
       const res = await BlockService.bulkSpacing(templateId, buildPayload(true));
@@ -356,7 +368,7 @@ export const BulkSpacingModal = ({
   };
 
   const handleApply = async () => {
-    if (!validateBulkInputs({ templateId, scope, scopeValue, actionMode, applyTitle, applyContent, titleStyle, contentStyle, spacingStyle })) return;
+    if (!validateBulkInputs({ templateId, scope, scopeValue, actionMode, applyTitle, applyContent, titleStyle, contentStyle, spacingStyle, overwrite })) return;
     try {
       setApplyLoading(true);
       const res = await BlockService.bulkSpacing(templateId, buildPayload(false));
@@ -482,6 +494,7 @@ export const BulkSpacingModal = ({
                 checked={applyTitle}
                 onCheck={setApplyTitle}
                 style={titleStyle}
+                overwrite={overwrite}
                 onChange={(key, val) => setTitleStyle((prev) => updateStyleKey(prev, key, val))}
                 onReset={() => setTitleStyle({})}
               />
@@ -490,12 +503,13 @@ export const BulkSpacingModal = ({
                 checked={applyContent}
                 onCheck={setApplyContent}
                 style={contentStyle}
+                overwrite={overwrite}
                 onChange={(key, val) => setContentStyle((prev) => updateStyleKey(prev, key, val))}
                 onReset={() => setContentStyle({})}
               />
             </div>
             <Checkbox checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)}>
-              Ghi đè cấu hình hiện tại (bỏ chọn để chỉ áp dụng cho thuộc tính chưa cấu hình)
+              Ghi đè toàn bộ cấu hình hiện tại theo đúng thiết lập trên modal (kể cả giá trị mặc định)
             </Checkbox>
           </div>
         )}

@@ -1,10 +1,10 @@
 import React, { useState, useMemo } from "react";
-import { Drawer, Collapse, Button, Tooltip, message } from "antd";
+import { Modal, Collapse, Button, Tooltip, message } from "antd";
 import {
   PushpinOutlined,
   FileTextOutlined,
   FormatPainterOutlined,
-  CloseOutlined,
+  EyeOutlined,
   UndoOutlined,
   RedoOutlined,
 } from "@ant-design/icons";
@@ -25,8 +25,6 @@ import CustomColumnSection from "./CustomColumnSection";
 import ScheduleActivitySection from "./ScheduleActivitySection";
 import PageOrientationSection from "./PageOrientationSection";
 import CustomColumnModal from "./CustomColumnModal";
-import DrawerFooterActions from "./DrawerFooterActions";
-import { BlockDrawerTitle, BlockDrawerHeaderActions } from "./BlockDrawerHeader";
 import DisplayTypeSection from "./DisplayTypeSection";
 import BlockLivePreviewPane from "./BlockLivePreviewPane";
 import useBlockDrawerHistory from "./useBlockDrawerHistory";
@@ -560,153 +558,145 @@ export const BlockFormatDrawer = ({
       tableLabelOverrides={tableLabelOverrides}
       draftActivityTypes={draftActivityTypes}
       isScheduleBlock={isScheduleBlock}
-      mobileViewTab={inline ? "preview" : mobileViewTab}
-      inline={inline}
+      mobileViewTab="preview"
+      inline={true}
     />
   );
 
-  if (inline) {
-    if (!isDrawerOpen) return null;
-    const blockTitle = block?.name || block?.title || block?.code || "Block";
-    return (
-      <div className="bg-white border-2 border-[#1890ff] rounded-[12px] overflow-hidden flex flex-col h-[calc(100vh-108px)]">
-        <div className="px-[20px] py-4 border-b border-[#e2e8f0] bg-white flex items-start justify-between gap-3 shrink-0">
+  const blockTitle = block?.name || block?.title || block?.code || "Block";
+
+  return (
+    <Modal
+      open={isDrawerOpen}
+      onCancel={onClose}
+      footer={null}
+      closable={false}
+      centered
+      destroyOnClose
+      width="min(94vw, 1340px)"
+      styles={{ body: { padding: 0, overflow: "hidden", borderRadius: 12 } }}
+    >
+      <div className="bg-white rounded-[12px] overflow-hidden flex flex-col">
+        {/* Modal Header */}
+        <div className="px-6 py-4 border-b border-[#e2e8f0] bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <h3 className="text-[16px] font-bold text-[#1f2937] m-0 truncate">
-              Định dạng Block: {blockTitle}
+            <h3 className="text-[18px] font-bold text-[#1f2937] m-0 truncate">
+              {`Định dạng Block: ${blockTitle}`}
             </h3>
             <p className="text-[12px] text-[#6b7280] mt-0.5 mb-0">
-              Kéo viền cột trên bảng xem trước để đổi độ rộng trực tiếp
+              Chỉnh sửa định dạng bên trái — xem trước trực tiếp ngay bên phải
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Tooltip title="Hoàn tác">
               <Button
-                size="small"
-                type="text"
                 icon={<UndoOutlined />}
                 disabled={!canUndo}
                 onClick={handleUndo}
+                className="h-9 rounded-[8px]"
               />
             </Tooltip>
             <Tooltip title="Làm lại">
               <Button
-                size="small"
-                type="text"
                 icon={<RedoOutlined />}
                 disabled={!canRedo}
                 onClick={handleRedo}
+                className="h-9 rounded-[8px]"
               />
             </Tooltip>
+            {onPreview && (
+              <Button
+                icon={<EyeOutlined />}
+                loading={previewLoading}
+                onClick={handlePreview}
+                className="h-9 px-3.5 rounded-[8px] font-medium"
+              >
+                Xem trước DOCX
+              </Button>
+            )}
+            <Button
+              onClick={onClose}
+              className="h-9 px-4 rounded-[8px] font-medium"
+            >
+              Đóng
+            </Button>
             <Button
               type="primary"
-              size="small"
               disabled={!isDirty}
               onClick={handleSave}
-              className="h-8 px-3.5 rounded-[8px] font-medium"
+              className="h-9 px-4 rounded-[8px] font-semibold"
             >
               Lưu Block
             </Button>
-            <Tooltip title="Đóng bảng định dạng">
-              <Button
-                size="small"
-                type="text"
-                icon={<CloseOutlined />}
-                onClick={onClose}
-                className="text-[#9ca3af] hover:text-[#374151]"
-              />
-            </Tooltip>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto custom-thin-scrollbar p-4 flex flex-col gap-4 bg-white">
-          <div className="w-full">{previewPaneElement}</div>
-          <div className="flex flex-col gap-3">{editorSections}</div>
+        {/* Mobile View Switcher */}
+        <div className="lg:hidden px-4 pt-3 bg-[#f8fafc]">
+          <div className="grid grid-cols-2 gap-2 w-full">
+            {MOBILE_VIEW_TABS.map((tab) => {
+              const isSelected = mobileViewTab === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => setMobileViewTab(tab.value)}
+                  className={`py-1.5 text-[13px] rounded-[8px] transition-colors text-center cursor-pointer select-none flex items-center justify-center gap-1.5 ${
+                    isSelected
+                      ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                      : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+                  }`}
+                >
+                  {tab.icon && <span className="text-[12px]">{tab.icon}</span>}
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <CustomColumnModal
-          open={isColModalOpen}
-          editingColumn={editingColumn}
-          levelOptions={levelOptions}
-          onCancel={() => setIsColModalOpen(false)}
-          onSubmit={handleColumnFormSubmit}
-        />
-      </div>
-    );
-  }
+        {/* 2-Column Split Body: Left Controls + Right Live Preview */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 h-[76vh] max-h-[800px] overflow-hidden bg-[#f8fafc]">
+          <div
+            className={`lg:col-span-5 bg-white lg:border-r border-[#e2e8f0] overflow-y-auto custom-thin-scrollbar p-4 flex flex-col gap-3 ${
+              mobileViewTab === "preview" ? "hidden lg:flex" : "flex"
+            }`}
+          >
+            {editorSections}
 
-  return (
-    <Drawer
-      title={<BlockDrawerTitle block={block} />}
-      placement="right"
-      width="100%"
-      styles={{ body: { padding: 16 } }}
-      open={isDrawerOpen}
-      destroyOnClose
-      onClose={onClose}
-      extra={
-        <BlockDrawerHeaderActions
-          block={block}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          onPreview={handlePreview}
-          previewLoading={previewLoading}
-          onSave={handleSave}
-          isDirty={isDirty}
-        />
-      }
-      footer={
-        <DrawerFooterActions
-          onResetTitle={() => {
-            setTitleStyle({});
-            message.info("Đã khôi phục style Tiêu đề về mặc định.");
-          }}
-          onResetContent={() => {
-            setContentStyle({});
-            message.info("Đã khôi phục style Nội dung về mặc định.");
-          }}
-          onClose={onClose}
-          onSave={handleSave}
-          disabled={!isDirty}
-        />
-      }
-    >
-      <div className="lg:hidden mb-3">
-        <div className="grid grid-cols-2 p-1 bg-[#f0f2f5] rounded-lg border border-[#d9d9d9] gap-1 w-full">
-          {MOBILE_VIEW_TABS.map((tab) => {
-            const isSelected = mobileViewTab === tab.value;
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                onClick={() => setMobileViewTab(tab.value)}
-                className={`py-1 text-xs rounded-[6px] transition-all text-center cursor-pointer select-none flex items-center justify-center gap-1.5 ${
-                  isSelected
-                    ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs font-semibold"
-                    : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff] font-medium"
-                }`}
+            <div className="mt-2 pt-3 border-t border-[#e2e8f0] flex flex-wrap items-center gap-2">
+              <Button
+                size="small"
+                onClick={() => {
+                  setTitleStyle({});
+                  message.info("Đã khôi phục style Tiêu đề về mặc định.");
+                }}
+                className="rounded-[6px] text-[12px]"
               >
-                {tab.icon && <span className="text-[11px]">{tab.icon}</span>}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+                Khôi phục Tiêu đề
+              </Button>
+              <Button
+                size="small"
+                onClick={() => {
+                  setContentStyle({});
+                  message.info("Đã khôi phục style Nội dung về mặc định.");
+                }}
+                className="rounded-[6px] text-[12px]"
+              >
+                Khôi phục Nội dung
+              </Button>
+            </div>
+          </div>
 
-      <div className="flex flex-col lg:grid lg:grid-cols-10 gap-6 lg:h-full min-h-0">
-        <div
-          className={`lg:col-span-3 space-y-4 overflow-y-auto pr-1 ${
-            mobileViewTab === "preview" ? "hidden lg:block" : "block"
-          }`}
-        >
-          {editorSections}
+          <div
+            className={`lg:col-span-7 overflow-y-auto custom-thin-scrollbar p-[20px] flex flex-col min-w-0 ${
+              mobileViewTab === "editor" ? "hidden lg:flex" : "flex"
+            }`}
+          >
+            {previewPaneElement}
+          </div>
         </div>
-
-        {previewPaneElement}
       </div>
 
       <CustomColumnModal
@@ -716,7 +706,7 @@ export const BlockFormatDrawer = ({
         onCancel={() => setIsColModalOpen(false)}
         onSubmit={handleColumnFormSubmit}
       />
-    </Drawer>
+    </Modal>
   );
 };
 

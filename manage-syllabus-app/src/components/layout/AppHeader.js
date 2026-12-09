@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import React from "react";
 import {
   Layout,
   Avatar,
@@ -15,7 +15,7 @@ import {
   CheckSquareOutlined,
 } from "@ant-design/icons";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { MyUserContext } from "../../config/contexts/MyContext";
+import { useAuth } from "../../config/contexts/MyContext";
 import NotificationBell from "./NotificationBell";
 
 const { Header } = Layout;
@@ -36,7 +36,7 @@ const getUserInitials = (user) => {
  * Thanh điều hướng đầu trang hiển thị logo, liên kết điều hướng theo vai trò, chuông thông báo và menu tài khoản.
  */
 export const AppHeader = () => {
-  const [user, dispatch] = useContext(MyUserContext);
+  const { user, dispatch, isFacultyLeader, homeRoute } = useAuth();
   const nav = useNavigate();
   const { pathname } = useLocation();
   const isLoginPage = pathname === "/login";
@@ -55,12 +55,6 @@ export const AppHeader = () => {
       message.error("Đăng xuất thất bại");
     }
   };
-
-  const isFacultyLeader = Boolean(
-    user?.lecturer?.is_leader ||
-    user?.is_superuser ||
-    user?.user_role === "admin"
-  );
 
   const userMenuItems = [
     {
@@ -90,12 +84,6 @@ export const AppHeader = () => {
       onClick: () => logout(),
     },
   ];
-
-  const homeRoute =
-    {
-      admin: "/admin",
-      specialist: "/specialist",
-    }[user?.user_role] || "/";
 
   const userInitials = getUserInitials(user);
 

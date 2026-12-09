@@ -49,6 +49,15 @@ class TemplateBulkSpacingService:
         base_spacing = dict(spacing or {})
         title_updates = {**base_spacing, **(title_raw or {})}
         content_updates = {**base_spacing, **(content_raw or {})}
+        replace_section = bool(data.get("replace_section", False))
+        apply_title = bool(data.get("apply_title", bool(title_updates)))
+        apply_content = bool(data.get("apply_content", bool(content_updates)))
+
+        if replace_section:
+            if not apply_title and not apply_content:
+                return {}, {}, "Vui lòng chọn ít nhất Tiêu đề hoặc Nội dung."
+            return title_updates, content_updates, None
+
         if not title_updates and not content_updates:
             return {}, {}, "Vui lòng chọn ít nhất một thuộc tính định dạng."
         return title_updates, content_updates, None
@@ -83,7 +92,19 @@ class TemplateBulkSpacingService:
                 bool(data.get("reset_content", True)),
             )
         else:
-            updated_count = cls.apply_style(template, blocks, title_updates, content_updates, overwrite)
+            replace_section = bool(data.get("replace_section", False))
+            apply_title = bool(data.get("apply_title", bool(title_updates)))
+            apply_content = bool(data.get("apply_content", bool(content_updates)))
+            updated_count = cls.apply_style(
+                template,
+                blocks,
+                title_updates,
+                content_updates,
+                overwrite,
+                replace_section=replace_section,
+                apply_title=apply_title,
+                apply_content=apply_content,
+            )
 
         return {
             "dry_run": False,
@@ -196,21 +217,42 @@ class TemplateBulkSpacingService:
 
     @classmethod
     def apply_style(
-        cls, template, blocks, title_updates: dict, content_updates: dict, overwrite: bool
+        cls,
+        template,
+        blocks,
+        title_updates: dict,
+        content_updates: dict,
+        overwrite: bool,
+        replace_section: bool = False,
+        apply_title: bool | None = None,
+        apply_content: bool | None = None,
     ) -> int:
         """Sao lưu và cập nhật style_config hàng loạt cho danh sách block."""
         if not blocks:
             return 0
         cls._backup_styles(template, blocks)
 
+        should_update_title = bool(title_updates) if apply_title is None else apply_title
+        should_update_content = bool(content_updates) if apply_content is None else apply_content
+
         updated = 0
         with transaction.atomic():
             for block in blocks:
                 cfg = dict(block.style_config or {})
-                if title_updates:
-                    cfg["title_style"] = cls._merge_style_section(cfg.get("title_style"), title_updates, overwrite)
-                if content_updates:
-                    cfg["content_style"] = cls._merge_style_section(cfg.get("content_style"), content_updates, overwrite)
+                if should_update_title:
+                    if replace_section:
+                        cfg["title_style"] = dict(title_updates)
+                    else:
+                        cfg["title_style"] = cls._merge_style_section(
+                            cfg.get("title_style"), title_updates, overwrite
+                        )
+                if should_update_content:
+                    if replace_section:
+                        cfg["content_style"] = dict(content_updates)
+                    else:
+                        cfg["content_style"] = cls._merge_style_section(
+                            cfg.get("content_style"), content_updates, overwrite
+                        )
                 block.style_config = cfg
                 block.save(update_fields=["style_config"])
                 updated += 1

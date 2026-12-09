@@ -324,7 +324,10 @@ const SyllabusEdit = () => {
     const handleReloadFromNotification = async () => {
       notifyApi.destroy(SYNC_NOTIFICATION_KEY);
       try {
-        await loadSyllabusDetail(syllabusId, true);
+        await Promise.all([
+          loadSyllabusDetail(syllabusId, true),
+          useSyllabusStore.getState().fetchSelectionDictionary(true),
+        ]);
         message.success("Đã làm mới dữ liệu đề cương thành công!");
       } catch (err) {
         console.error("Lỗi khi tải lại dữ liệu:", err);

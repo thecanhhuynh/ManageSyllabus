@@ -8,10 +8,9 @@ import Login from "./screens/User/Login";
 import Register from "./screens/User/Register";
 import {useEffect, useReducer, useState} from "react";
 import MyUserReducer from "./reducers/MyUserReducer";
-import {
-  MySelectionDataContext,
-  MyUserContext,
-} from "./config/contexts/MyContext";
+import {MyUserContext} from "./config/contexts/MyContext";
+import {NotificationProvider} from "./config/contexts/NotificationContext";
+import {useSyllabusStore} from "./store/useSyllabusStore";
 import cookies from "react-cookies";
 import User from "./screens/User/User";
 import SyllabusEdit from "./screens/syllabus/SyllabusEdit";
@@ -38,8 +37,6 @@ import AttributeGroupManagement from "./screens/admin/AttributeGroupManagement";
  */
 const App = () => {
   const [user, dispatch] = useReducer(MyUserReducer, null);
-  const [selectionDictionary, setSelectionDictionary] = useState({});
-  const [isDictLoading, setIsDictLoading] = useState(true);
   const [authLoading, setAuthLoading] = useState(true);
 
   /**
@@ -61,34 +58,9 @@ const App = () => {
     setAuthLoading(false);
   };
 
-  /**
-   * Tải danh sách nhóm thuộc tính dùng chung và chuyển đổi thành từ điển
-   * lựa chọn theo mã nhóm cho MySelectionDataContext.
-   */
-  const fetchMasterData = async () => {
-    try {
-      setIsDictLoading(true);
-      const token = cookies.load("token");
-      if (!token) return;
-      const res = await authApis().get(endpoints["attribute-groups"]);
-      const rawApiData = res.data;
-      const dictionary = rawApiData.reduce((acc, group) => {
-        acc[group.id] = group.attribute_values.map((val) => ({
-          label: val.name_value,
-          value: val.id,
-        }));
-        return acc;
-      }, {});
-      setSelectionDictionary(dictionary);
-    } catch (error) {
-      console.log(error);
-    } finally {
-      setIsDictLoading(false);
-    }
-  };
   useEffect(() => {
-    if (user) {
-      fetchMasterData();
+    if (!user) {
+      useSyllabusStore.getState().resetSelectionDictionary();
     }
   }, [user]);
 
@@ -122,9 +94,7 @@ const App = () => {
       }}
     >
       <MyUserContext.Provider value={[user, dispatch]}>
-        <MySelectionDataContext.Provider
-          value={{selectionDictionary, isDictLoading}}
-        >
+        <NotificationProvider>
           <BrowserRouter>
             <div
               style={{
@@ -218,7 +188,7 @@ const App = () => {
               <MyFooter />
             </div>
           </BrowserRouter>
-        </MySelectionDataContext.Provider>
+        </NotificationProvider>
       </MyUserContext.Provider>
     </ConfigProvider>
   );
