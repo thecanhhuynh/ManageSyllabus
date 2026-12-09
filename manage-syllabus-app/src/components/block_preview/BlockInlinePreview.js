@@ -137,7 +137,10 @@ const BlockInlinePreview = ({
             </div>
           )}
 
-          <div className="p-4">
+          <div
+            className="p-4"
+            style={{ fontFamily: "'Times New Roman', Times, serif" }}
+          >
             {isScheduleBlock && interactiveCellAlign && (
               <WarningAlert
                 className="mb-3"

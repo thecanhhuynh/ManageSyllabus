@@ -185,12 +185,9 @@ class BlockProcessor:
         title_style, content_style = _extract_styles(block.style_config)
 
         if content_style:
-            if content_style.get("space_before_pt") is not None:
-                title_style["space_before_pt"] = content_style["space_before_pt"]
-            if content_style.get("space_after_pt") is not None:
-                title_style["space_after_pt"] = content_style["space_after_pt"]
-            if content_style.get("line_spacing") is not None:
-                title_style["line_spacing"] = content_style["line_spacing"]
+            for spacing_key in ("space_before_pt", "space_after_pt", "line_spacing"):
+                if title_style.get(spacing_key) is None and content_style.get(spacing_key) is not None:
+                    title_style[spacing_key] = content_style[spacing_key]
 
         use_landscape = cls._should_use_landscape(
             block,

@@ -112,7 +112,7 @@ describe('TemplateStudioHeader & SyncStatusTag', () => {
 describe('SortableSubSectionRow', () => {
   const baseSub = { id: 'sub-1', name: 'Mô tả', code: 'desc', type: 'text', position: 1 };
 
-  test('renders Đã định dạng badge and title preview styles when formatted', () => {
+  test('applies title preview styles without rendering type or formatted badges', () => {
     render(
       <SortableSubSectionRow
         sectionId="sec-1"
@@ -128,23 +128,10 @@ describe('SortableSubSectionRow', () => {
         onRemove={jest.fn()}
       />,
     );
-    expect(screen.getByText('Đã định dạng')).toBeInTheDocument();
+    expect(screen.queryByText('Đã định dạng')).not.toBeInTheDocument();
+    expect(screen.queryByText('Text')).not.toBeInTheDocument();
     const input = screen.getByDisplayValue('Mô tả');
     expect(input).toHaveStyle({ fontWeight: 'bold', fontStyle: 'italic' });
-  });
-
-  test('hides Đã định dạng badge when block has empty style and default config', () => {
-    render(
-      <SortableSubSectionRow
-        sectionId="sec-1"
-        sub={baseSub}
-        block={{ id: 1, block_type: 'text', style_config: {}, config: {} }}
-        onUpdateName={jest.fn()}
-        onOpenStyleDrawer={jest.fn()}
-        onRemove={jest.fn()}
-      />,
-    );
-    expect(screen.queryByText('Đã định dạng')).not.toBeInTheDocument();
   });
 
   test('non-persisted block (string id) renders row and forwards unsaved block on click', () => {

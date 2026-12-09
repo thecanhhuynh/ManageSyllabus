@@ -222,13 +222,19 @@ def _format_xml_paragraph(
     t_fb_style: dict | None = None,
 ) -> None:
     """Apply style cho 1 paragraph và các runs bên trong theo vai trò title/content."""
-    effective_para = {**fb_style, **c_style}
-    _apply_paragraph_style(p, effective_para)
-
     title_runs, content_runs = _split_runs_by_role(p)
     if not content_runs and not t_style:
         content_runs = title_runs
         title_runs = []
+
+    clean_t = {k: v for k, v in (t_style or {}).items() if v is not None}
+    clean_c = {k: v for k, v in (c_style or {}).items() if v is not None}
+    effective_para = (
+        {**fb_style, **clean_c, **clean_t}
+        if (title_runs and not content_runs)
+        else {**fb_style, **clean_t, **clean_c}
+    )
+    _apply_paragraph_style(p, effective_para)
 
     actual_title_fb = t_fb_style if t_fb_style is not None else fb_style
     effective_title = {**actual_title_fb, **t_style}

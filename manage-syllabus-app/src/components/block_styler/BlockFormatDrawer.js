@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from "react";
-import { Modal, Collapse, Button, Tooltip, message } from "antd";
+import React, {useState, useMemo} from "react";
+import {Modal, Collapse, Button, Tooltip, message} from "antd";
 import {
   PushpinOutlined,
   FileTextOutlined,
@@ -29,11 +29,11 @@ import DisplayTypeSection from "./DisplayTypeSection";
 import BlockLivePreviewPane from "./BlockLivePreviewPane";
 import useBlockDrawerHistory from "./useBlockDrawerHistory";
 
-export { StyleControls, DEFAULT_COLUMN_LABELS, ADMINISTRATIVE_COLORS };
+export {StyleControls, DEFAULT_COLUMN_LABELS, ADMINISTRATIVE_COLORS};
 
 const MOBILE_VIEW_TABS = [
-  { label: "Chỉnh sửa", value: "editor", icon: <FormatPainterOutlined /> },
-  { label: "Xem trước", value: "preview" },
+  {label: "Chỉnh sửa", value: "editor", icon: <FormatPainterOutlined />},
+  {label: "Xem trước", value: "preview"},
 ];
 
 /**
@@ -58,14 +58,17 @@ export const BlockFormatDrawer = ({
   const [previewLoading, setPreviewLoading] = useState(false);
   const [mobileViewTab, setMobileViewTab] = useState("editor");
 
-  const resolvedTemplateId = templateId || block?.template || block?.template_id;
+  const resolvedTemplateId =
+    templateId || block?.template || block?.template_id;
   const isDrawerOpen = open !== undefined ? open : visible;
 
   const tableCode =
     block?.config?.table_code ||
     block?.config?.code ||
     block?.code?.toLowerCase();
-  const isDisplayTypeSupported = ["credit", "lecturer_info"].includes(tableCode);
+  const isDisplayTypeSupported = ["credit", "lecturer_info"].includes(
+    tableCode,
+  );
 
   const {
     titleStyle,
@@ -105,11 +108,13 @@ export const BlockFormatDrawer = ({
 
   const isTableBlock =
     (block?.block_type === "table" ||
-      (block?.block_type === "reference" && tableCode !== "learning_material")) &&
+      (block?.block_type === "reference" &&
+        tableCode !== "learning_material")) &&
     displayType === "TABLE";
   const levelOptions = NESTED_TABLE_LEVELS[tableCode] || null;
   const isNested = Boolean(levelOptions);
-  const supportsCustomColumn = isTableBlock && tableCode && !UNSUPPORTED_CUSTOM_COLUMN.has(tableCode);
+  const supportsCustomColumn =
+    isTableBlock && tableCode && !UNSUPPORTED_CUSTOM_COLUMN.has(tableCode);
 
   const namedStyles = blockLayout?.named_styles || {};
   const defaultTitleStyle = namedStyles.SYLLABUS_HEADING_2 || {
@@ -119,7 +124,7 @@ export const BlockFormatDrawer = ({
     bold: true,
   };
   const defaultContentStyle = isTableBlock
-    ? (blockLayout?.table_structures?.SYLLABUS_TABLE_BODY || {
+    ? blockLayout?.table_structures?.SYLLABUS_TABLE_BODY || {
         font_name: "Times New Roman",
         font_size_pt: 12,
         alignment: "LEFT",
@@ -127,8 +132,8 @@ export const BlockFormatDrawer = ({
         line_spacing: 1.15,
         space_before_pt: 0,
         space_after_pt: 6,
-      })
-    : (namedStyles.SYLLABUS_BODY || {
+      }
+    : namedStyles.SYLLABUS_BODY || {
         font_name: "Times New Roman",
         font_size_pt: 13,
         alignment: "JUSTIFY",
@@ -136,7 +141,7 @@ export const BlockFormatDrawer = ({
         line_spacing: 1.15,
         space_before_pt: 0,
         space_after_pt: 6,
-      });
+      };
 
   const effectiveTableSchema = useMemo(() => {
     return block?.table_schema || block?.config?.table_schema || null;
@@ -164,19 +169,30 @@ export const BlockFormatDrawer = ({
   };
 
   const baseCols = useMemo(() => {
-    if (block?.block_type === "table" && Array.isArray(effectiveTableSchema?.columns) && effectiveTableSchema.columns.length > 0) {
+    if (
+      block?.block_type === "table" &&
+      Array.isArray(effectiveTableSchema?.columns) &&
+      effectiveTableSchema.columns.length > 0
+    ) {
       const cols = [];
       const hasRowTitle = Boolean(
         effectiveTableSchema.firstColumnHeader ||
-        effectiveTableSchema.rows?.some((r) => r && "rowTitle" in r)
+        effectiveTableSchema.rows?.some((r) => r && "rowTitle" in r),
       );
       if (hasRowTitle) {
-        const rowHeader = effectiveTableSchema.firstColumnHeader || "Tiêu đề hàng";
+        const rowHeader =
+          effectiveTableSchema.firstColumnHeader || "Tiêu đề hàng";
         cols.push(tableLabelOverrides.rowTitle || rowHeader);
       }
       effectiveTableSchema.columns.forEach((c, idx) => {
         const k = c.field || c.id || `col_${idx}`;
-        cols.push(tableLabelOverrides[k] || c.headerName || c.field || c.id || `Cột ${idx + 1}`);
+        cols.push(
+          tableLabelOverrides[k] ||
+            c.headerName ||
+            c.field ||
+            c.id ||
+            `Cột ${idx + 1}`,
+        );
       });
       return cols;
     }
@@ -189,19 +205,31 @@ export const BlockFormatDrawer = ({
       return defCols.map((c) => tableLabelOverrides[c.key] || c.defaultLabel);
     }
     return TABLE_DEFAULT_COLUMNS[tableCode] || ["Cột 1", "Cột 2", "Cột 3"];
-  }, [block, effectiveTableSchema, isScheduleBlock, draftActivityTypes, tableCode, tableLabelOverrides]);
+  }, [
+    block,
+    effectiveTableSchema,
+    isScheduleBlock,
+    draftActivityTypes,
+    tableCode,
+    tableLabelOverrides,
+  ]);
 
   const defaultCols = useMemo(() => {
-    if (block?.block_type === "table" && Array.isArray(effectiveTableSchema?.columns) && effectiveTableSchema.columns.length > 0) {
+    if (
+      block?.block_type === "table" &&
+      Array.isArray(effectiveTableSchema?.columns) &&
+      effectiveTableSchema.columns.length > 0
+    ) {
       const cols = [];
       const hasRowTitle = Boolean(
         effectiveTableSchema.firstColumnHeader ||
-        effectiveTableSchema.rows?.some((r) => r && "rowTitle" in r)
+        effectiveTableSchema.rows?.some((r) => r && "rowTitle" in r),
       );
       if (hasRowTitle) {
         cols.push({
           key: "rowTitle",
-          defaultLabel: effectiveTableSchema.firstColumnHeader || "Tiêu đề hàng",
+          defaultLabel:
+            effectiveTableSchema.firstColumnHeader || "Tiêu đề hàng",
         });
       }
       effectiveTableSchema.columns.forEach((c, idx) => {
@@ -228,11 +256,21 @@ export const BlockFormatDrawer = ({
       key: `col_${idx}`,
       defaultLabel: label,
     }));
-  }, [block, effectiveTableSchema, isScheduleBlock, draftActivityTypes, tableCode, baseCols]);
+  }, [
+    block,
+    effectiveTableSchema,
+    isScheduleBlock,
+    draftActivityTypes,
+    tableCode,
+    baseCols,
+  ]);
 
   const tableCustomCols = useMemo(
-    () => (draftCustomColumns || []).filter((col) => Boolean(col.table_code && col.table_code === tableCode)),
-    [draftCustomColumns, tableCode]
+    () =>
+      (draftCustomColumns || []).filter((col) =>
+        Boolean(col.table_code && col.table_code === tableCode),
+      ),
+    [draftCustomColumns, tableCode],
   );
 
   const columnsMetadata = useMemo(
@@ -242,7 +280,9 @@ export const BlockFormatDrawer = ({
         key: col.key,
         defaultLabel: col.defaultLabel,
         currentLabel: tableLabelOverrides[col.key] || col.defaultLabel,
-        isModified: Boolean(tableLabelOverrides[col.key] && tableLabelOverrides[col.key].trim()),
+        isModified: Boolean(
+          tableLabelOverrides[col.key] && tableLabelOverrides[col.key].trim(),
+        ),
         isCustom: false,
       })),
       ...tableCustomCols.map((col, idx) => ({
@@ -256,7 +296,7 @@ export const BlockFormatDrawer = ({
         isCustom: true,
       })),
     ],
-    [defaultCols, tableLabelOverrides, tableCustomCols]
+    [defaultCols, tableLabelOverrides, tableCustomCols],
   );
 
   const effectiveTableCols = useMemo(() => {
@@ -265,17 +305,20 @@ export const BlockFormatDrawer = ({
       tableCode === "credit"
         ? splitCreditCustomColumns(tableCustomCols).gridCols
         : tableCustomCols;
-    return [...baseCols, ...horizontalCustomCols.map((c) => c.column_label || "Cột mới")];
+    return [
+      ...baseCols,
+      ...horizontalCustomCols.map((c) => c.column_label || "Cột mới"),
+    ];
   }, [tableCode, baseCols, tableCustomCols]);
 
   const handleUpdateCustomColumnLabel = (colKeyOrId, newLabel) => {
     setDraftCustomColumns((prev) =>
       prev.map((c) => {
         if (c.id === colKeyOrId || c.column_key === colKeyOrId) {
-          return { ...c, column_label: newLabel, is_dirty: !c.is_draft };
+          return {...c, column_label: newLabel, is_dirty: !c.is_draft};
         }
         return c;
-      })
+      }),
     );
   };
 
@@ -286,7 +329,9 @@ export const BlockFormatDrawer = ({
       const dup = draftActivityTypes.some(
         (a, idx) =>
           idx !== colMeta.activityIndex &&
-          String(a.name || "").trim().toLowerCase() === trimmed.toLowerCase(),
+          String(a.name || "")
+            .trim()
+            .toLowerCase() === trimmed.toLowerCase(),
       );
       if (dup) {
         message.warning("Tên hoạt động này đã tồn tại trong mẫu.");
@@ -294,14 +339,14 @@ export const BlockFormatDrawer = ({
       }
       setDraftActivityTypes((prev) =>
         prev.map((a, idx) =>
-          idx === colMeta.activityIndex ? { ...a, name: trimmed } : a,
+          idx === colMeta.activityIndex ? {...a, name: trimmed} : a,
         ),
       );
       return;
     }
     if (!colMeta.isCustom) {
       const colKey = colMeta.key || `col_${colMeta.ci}`;
-      const next = { ...tableLabelOverrides };
+      const next = {...tableLabelOverrides};
       if (!newLabel || !newLabel.trim()) {
         delete next[colKey];
       } else {
@@ -316,21 +361,25 @@ export const BlockFormatDrawer = ({
   const handleResetColumnLabel = (colMeta) => {
     if (colMeta.isCustom) return;
     const colKey = colMeta.key || `col_${colMeta.ci}`;
-    const next = { ...tableLabelOverrides };
+    const next = {...tableLabelOverrides};
     delete next[colKey];
     setTableLabelOverrides(next);
-    message.info(`Đã khôi phục tiêu đề cột "${colMeta.defaultLabel}" về mặc định.`);
+    message.info(
+      `Đã khôi phục tiêu đề cột "${colMeta.defaultLabel}" về mặc định.`,
+    );
   };
 
-  const updateTitleStyle = (key, val) => setTitleStyle((prev) => ({ ...prev, [key]: val }));
-  const updateContentStyle = (key, val) => setContentStyle((prev) => ({ ...prev, [key]: val }));
+  const updateTitleStyle = (key, val) =>
+    setTitleStyle((prev) => ({...prev, [key]: val}));
+  const updateContentStyle = (key, val) =>
+    setContentStyle((prev) => ({...prev, [key]: val}));
 
   const handlePreview = async () => {
     if (!block || !onPreview || previewLoading) return;
     setPreviewLoading(true);
     try {
       await onPreview(
-        { [block.code]: { title_style: titleStyle, content_style: contentStyle } },
+        {[block.code]: {title_style: titleStyle, content_style: contentStyle}},
         {
           [block.code]: {
             ...(block.config || {}),
@@ -340,9 +389,9 @@ export const BlockFormatDrawer = ({
             column_widths_formula: columnWidthFormula,
             cell_alignments: cellAlignments,
             page_orientation: pageOrientation,
-            ...(isScheduleBlock ? { activity_types: draftActivityTypes } : {}),
+            ...(isScheduleBlock ? {activity_types: draftActivityTypes} : {}),
           },
-        }
+        },
       );
     } finally {
       setPreviewLoading(false);
@@ -352,10 +401,12 @@ export const BlockFormatDrawer = ({
   const handleSave = () => {
     if (!onSave) return;
     const newCols = draftCustomColumns.filter((c) => c.is_draft);
-    const updatedCols = draftCustomColumns.filter((c) => !c.is_draft && c.is_dirty);
+    const updatedCols = draftCustomColumns.filter(
+      (c) => !c.is_draft && c.is_dirty,
+    );
     onSave({
       ...block,
-      style_config: { title_style: titleStyle, content_style: contentStyle },
+      style_config: {title_style: titleStyle, content_style: contentStyle},
       config: {
         ...(block.config || {}),
         display_type: displayType,
@@ -364,7 +415,7 @@ export const BlockFormatDrawer = ({
         column_widths_formula: columnWidthFormula,
         cell_alignments: cellAlignments,
         page_orientation: pageOrientation,
-        ...(isScheduleBlock ? { activity_types: draftActivityTypes } : {}),
+        ...(isScheduleBlock ? {activity_types: draftActivityTypes} : {}),
       },
       new_custom_columns: newCols.map((c) => ({
         column_label: c.column_label,
@@ -411,12 +462,16 @@ export const BlockFormatDrawer = ({
   const handleRemoveCustomColumn = async (col) => {
     if (!col) return;
     if (col.is_draft) {
-      setDraftCustomColumns((prev) => prev.filter((c) => c.column_key !== col.column_key));
+      setDraftCustomColumns((prev) =>
+        prev.filter((c) => c.column_key !== col.column_key),
+      );
       return;
     }
     try {
       await CustomColumnService.delete(col.id);
-      setDraftCustomColumns((prev) => prev.filter((c) => c.column_key !== col.column_key && c.id !== col.id));
+      setDraftCustomColumns((prev) =>
+        prev.filter((c) => c.column_key !== col.column_key && c.id !== col.id),
+      );
       if (onDeleteCustomColumn) onDeleteCustomColumn(col.id);
       message.success("Đã xóa cột tùy biến");
     } catch {
@@ -428,11 +483,14 @@ export const BlockFormatDrawer = ({
     if (editingColumn) {
       setDraftCustomColumns((prev) =>
         prev.map((c) => {
-          if (c.id === editingColumn.id || c.column_key === editingColumn.column_key) {
-            return { ...c, ...values, is_dirty: !c.is_draft };
+          if (
+            c.id === editingColumn.id ||
+            c.column_key === editingColumn.column_key
+          ) {
+            return {...c, ...values, is_dirty: !c.is_draft};
           }
           return c;
-        })
+        }),
       );
     } else {
       setDraftCustomColumns((prev) => [
@@ -461,12 +519,11 @@ export const BlockFormatDrawer = ({
         </span>
       ),
       children: (
-        <div>
-          <div className="text-xs text-gray-500 mb-3 bg-slate-50 p-2 rounded border border-slate-100">
-            Áp dụng cho phần label trước placeholder
-          </div>
-          <StyleControls style={titleStyle} defaultStyle={defaultTitleStyle} onUpdate={updateTitleStyle} />
-        </div>
+        <StyleControls
+          style={titleStyle}
+          defaultStyle={defaultTitleStyle}
+          onUpdate={updateTitleStyle}
+        />
       ),
     },
     {
@@ -477,12 +534,12 @@ export const BlockFormatDrawer = ({
         </span>
       ),
       children: (
-        <div>
-          <div className="text-xs text-gray-500 mb-3 bg-slate-50 p-2 rounded border border-slate-100">
-            Áp dụng cho phần giá trị động &#123;&#123;...&#125;&#125;
-          </div>
-          <StyleControls style={contentStyle} defaultStyle={defaultContentStyle} onUpdate={updateContentStyle} showSpacing />
-        </div>
+        <StyleControls
+          style={contentStyle}
+          defaultStyle={defaultContentStyle}
+          onUpdate={updateContentStyle}
+          showSpacing
+        />
       ),
     },
   ];
@@ -529,7 +586,10 @@ export const BlockFormatDrawer = ({
         />
       )}
 
-      <Collapse defaultActiveKey={inline ? [] : ["title", "content"]} items={collapseItems} />
+      <Collapse
+        defaultActiveKey={inline ? [] : ["title", "content"]}
+        items={collapseItems}
+      />
     </>
   );
 
@@ -541,7 +601,9 @@ export const BlockFormatDrawer = ({
       contentStyle={contentStyle}
       draftCustomColumns={draftCustomColumns}
       columnWidthFormula={columnWidthFormula}
-      onColumnWidthChange={isTableBlock && supportsCustomColumn ? setColumnWidthFormula : null}
+      onColumnWidthChange={
+        isTableBlock && supportsCustomColumn ? setColumnWidthFormula : null
+      }
       onResetColumnWidth={
         isTableBlock && supportsCustomColumn
           ? () => setColumnWidthFormula(effectiveDefaultFormula)
@@ -574,7 +636,7 @@ export const BlockFormatDrawer = ({
       centered
       destroyOnClose
       width="min(94vw, 1340px)"
-      styles={{ body: { padding: 0, overflow: "hidden", borderRadius: 12 } }}
+      styles={{body: {padding: 0, overflow: "hidden", borderRadius: 12}}}
     >
       <div className="bg-white rounded-[12px] overflow-hidden flex flex-col">
         {/* Modal Header */}

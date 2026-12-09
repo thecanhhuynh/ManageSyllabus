@@ -191,7 +191,7 @@ export const TableRenderer = ({
   const isFixedLayout = Boolean(effectivePercentages || isKeyValue || isMatrix);
 
   return (
-    <div className={`overflow-x-auto custom-thin-scrollbar ${isCenterTable ? "w-full flex justify-center my-2 pb-1" : isBorderless ? "w-auto my-1" : "w-full my-2 pb-1"}`}>
+    <div className={`overflow-x-auto custom-thin-scrollbar ${isBorderless ? "w-auto my-1" : "w-full my-2 pb-1"}`}>
       {interactiveCellAlign && selectedCells.length > 1 && (
         <BatchAlignmentBar count={selectedCells.length} onAlign={handleBatchAlign} onClear={handleBatchClear} onDeselect={() => setSelectedCells([])} />
       )}
