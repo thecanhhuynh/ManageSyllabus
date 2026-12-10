@@ -1,6 +1,6 @@
 import { renderHook, act } from '@testing-library/react';
 import { message } from 'antd';
-import { useBlockDrawerHistory, areObjectsEqual } from '../useBlockDrawerHistory';
+import { useBlockDrawerHistory, areObjectsEqual } from '../hooks/useBlockDrawerHistory';
 
 describe('areObjectsEqual', () => {
   test('ignores undefined, null, and empty string values', () => {

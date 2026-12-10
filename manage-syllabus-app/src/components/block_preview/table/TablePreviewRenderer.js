@@ -5,8 +5,8 @@ import {
   getPercentages,
   getMinTableWidth,
 } from "./TablePreviewHelpers";
-import { parseWeights } from "../column_width/widthHelpers";
-import { useColumnDragResize } from "../column_width/useColumnDragResize";
+import { parseWeights } from "../../column_width/widthHelpers";
+import { useColumnDragResize } from "../../column_width/useColumnDragResize";
 
 /**
  * Xác định mảng trọng số khởi tạo cho bảng từ công thức hiện tại, phần trăm hoặc chia đều 12 cột.

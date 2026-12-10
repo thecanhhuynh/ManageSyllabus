@@ -1,11 +1,11 @@
 import React from "react";
 import { Divider, Button, Tag, Tooltip, Popconfirm } from "antd";
 import { PlusOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
-import { WarningAlert } from "../common";
+import { WarningAlert } from "../../common";
 import {
   TABLE_DEFAULT_COLUMNS,
   SCHEDULE_PRESETS,
-} from "./constants";
+} from "../config/blockStyleConstants";
 
 /**
  * Hiển thị một mục cột tùy biến kèm thẻ tầng áp dụng (nếu là bảng lồng) và nút sửa/xóa.

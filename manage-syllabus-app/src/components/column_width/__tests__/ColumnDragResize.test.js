@@ -1,8 +1,8 @@
 import React from "react";
 import { render, fireEvent } from "@testing-library/react";
 import { resizeAdjacentWeights } from "../widthHelpers";
-import { TableRenderer } from "../../block_preview/TablePreviewRenderer";
-import BlockLivePreviewPane from "../../block_styler/BlockLivePreviewPane";
+import { TableRenderer } from "../../block_preview/table/TablePreviewRenderer";
+import { BlockLivePreviewPane } from "../../block_styler";
 
 jest.mock("../../block_preview", () => ({
   BlockInlinePreview: () => <div data-testid="mock-inline-preview" />,

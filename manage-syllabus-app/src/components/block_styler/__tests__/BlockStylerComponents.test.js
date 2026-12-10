@@ -1,9 +1,9 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { message } from 'antd';
-import StyleControls, { SpacingControls } from '../StyleControls';
-import BulkSpacingModal from '../BulkSpacingModal';
-import BlockFormatDrawer from '../BlockFormatDrawer';
+import StyleControls, { SpacingControls } from '../controls/StyleControls';
+import BulkSpacingModal from '../bulk/BulkStyleModal';
+import BlockFormatDrawer from '../drawer/BlockFormatDrawer';
 import BlockService from '../../../services/blockService';
 
 jest.mock('../../../services/blockService', () => ({
@@ -13,7 +13,7 @@ jest.mock('../../../services/blockService', () => ({
   },
 }));
 
-jest.mock('../BlockLivePreviewPane', () => () => <div data-testid="mock-live-preview" />);
+jest.mock('../drawer/BlockLivePreviewPane', () => () => <div data-testid="mock-live-preview" />);
 
 describe('StyleControls & SpacingControls', () => {
   test('neutralEmpty=true renders inactive Bold button and default placeholders', () => {

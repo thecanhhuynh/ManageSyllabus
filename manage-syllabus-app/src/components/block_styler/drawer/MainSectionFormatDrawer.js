@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Drawer, Button, message } from "antd";
 import { UndoOutlined, EyeOutlined, FormatPainterOutlined } from "@ant-design/icons";
-import StyleControls from "./StyleControls";
+import StyleControls from "../controls/StyleControls";
 
 /**
  * So sánh sâu 2 object style sau khi bỏ qua các khóa rỗng (null/undefined/"").

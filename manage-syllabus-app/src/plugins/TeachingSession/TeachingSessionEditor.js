@@ -14,7 +14,7 @@ import {PlusOutlined, DeleteOutlined, SearchOutlined} from "@ant-design/icons";
 import TeachingActivityService from "../../services/teachingActivityService";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
 import {WarningAlert, CloTagSelector} from "../../components/common";
-import {DEFAULT_SCHEDULE_ACTIVITIES} from "../../components/block_styler/constants";
+import {DEFAULT_SCHEDULE_ACTIVITIES} from "../../components/block_styler";
 
 const {TextArea} = Input;
 const {Panel} = Collapse;

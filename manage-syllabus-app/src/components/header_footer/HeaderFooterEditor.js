@@ -7,15 +7,15 @@ import {
   UndoOutlined,
 } from "@ant-design/icons";
 import HeaderFooterService from "../../services/headerFooterService";
-import HeaderFormTab from "./HeaderFormTab";
-import FooterFormTab from "./FooterFormTab";
+import HeaderFormTab from "./tabs/HeaderFormTab";
+import FooterFormTab from "./tabs/FooterFormTab";
 import HeaderFooterPreview from "./HeaderFooterPreview";
 import {
   DEFAULT_CONFIG,
   normalizeHeaderConfig,
   normalizeFooterConfig,
-} from "./headerFooterDefaults";
-import { validateDateLine } from "./headerFooterValidator";
+} from "./config/headerFooterDefaults";
+import { validateDateLine } from "./config/headerFooterValidator";
 
 /**
  * Trình chỉnh sửa Header/Footer (logo, tiêu đề đầu trang, dòng ngày tháng và các cột chữ ký) cho template DOCX.

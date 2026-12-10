@@ -7,8 +7,6 @@ package com.htc.strategy;
 import com.htc.pojo.SyllabusesReferencesubsection;
 import com.htc.pojo.SyllabusesSubsection;
 import com.htc.repository.ReferenceSubSectionRepository;
-import com.htc.repository.TemplateReferenceRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 

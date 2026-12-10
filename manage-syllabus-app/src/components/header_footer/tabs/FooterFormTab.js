@@ -1,10 +1,10 @@
 import React, {useState, useRef} from "react";
 import {Input, Button, Tooltip} from "antd";
 import {PlusOutlined, QuestionCircleOutlined} from "@ant-design/icons";
-import TypographyPopover from "./shared/TypographyPopover";
-import SignatureColumnCard from "./shared/SignatureColumnCard";
-import {validateDateLine} from "./headerFooterValidator";
-import {DangerAlert} from "../common";
+import TypographyPopover from "../shared/TypographyPopover";
+import SignatureColumnCard from "../shared/SignatureColumnCard";
+import {validateDateLine} from "../config/headerFooterValidator";
+import {DangerAlert} from "../../common";
 
 const hasToken = (text, tokenKey) => {
   if (!text) return false;

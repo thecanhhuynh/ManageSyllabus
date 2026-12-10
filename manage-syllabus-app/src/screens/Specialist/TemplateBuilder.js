@@ -15,10 +15,12 @@ import TemplateStyleService from "../../services/templateStyleService";
 import BlockService from "../../services/blockService";
 import CustomColumnService from "../../services/customColumnService";
 
-import BlockFormatDrawer from "../../components/block_styler/BlockFormatDrawer";
-import MainSectionFormatDrawer from "../../components/block_styler/MainSectionFormatDrawer";
+import {
+  BlockFormatDrawer,
+  MainSectionFormatDrawer,
+  BulkStyleModal as BulkSpacingModal,
+} from "../../components/block_styler";
 import HeaderFooterEditor from "../../components/header_footer/HeaderFooterEditor";
-import BulkSpacingModal from "../../components/block_styler/BulkSpacingModal";
 
 import DocxPreviewModal from "./template_builder/DocxPreviewModal";
 import AddMainSectionModal from "./template_builder/AddMainSectionModal";

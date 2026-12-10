@@ -3,7 +3,6 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 package com.htc.repository;
-import com.htc.pojo.SyllabusesMainsection;
 import com.htc.pojo.SyllabusesTemplatemainsection;
 import com.htc.pojo.SyllabusesTemplatesubsection;
 import java.util.List;

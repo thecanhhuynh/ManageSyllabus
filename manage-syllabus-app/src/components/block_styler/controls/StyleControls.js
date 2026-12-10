@@ -9,7 +9,7 @@ import {
   FONT_OPTIONS,
   ALIGN_OPTIONS,
   ADMINISTRATIVE_COLORS,
-} from "./constants";
+} from "../config/blockStyleConstants";
 
 const extractHexColor = (color) => {
   if (!color) return null;

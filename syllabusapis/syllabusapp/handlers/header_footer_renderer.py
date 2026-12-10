@@ -39,15 +39,3 @@ class HeaderFooterRenderer:
     def render_page_number_footer(self, doc: Document) -> None:
         """Thêm đánh dấu số trang (Trang X / Y) vào footer cuối mỗi trang cho tất cả section."""
         self.page_number_renderer.render(doc)
-
-    def _populate_page_number_footer(self, footer, page_num: int = 1, total_pages: int = 1) -> None:
-        """Ủy quyền điền số trang cho PageNumberRenderer."""
-        self.page_number_renderer.populate_footer(footer, page_num=page_num, total_pages=total_pages)
-
-    def _get_signature_cell_info(self, index: int, col_data: dict, syllabus) -> dict:
-        """Ủy quyền tra cứu thông tin chữ ký theo vai trò cho FooterSignatureRenderer."""
-        return self.footer_renderer.get_signature_cell_info(index, col_data, syllabus)
-
-    def _render_signature_table(self, doc: Document, config: dict, syllabus=None) -> None:
-        """Ủy quyền vẽ bảng chữ ký cho FooterSignatureRenderer."""
-        self.footer_renderer.render_signature_table(doc, config, syllabus=syllabus)

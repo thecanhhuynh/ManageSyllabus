@@ -3,7 +3,7 @@ import { Spin } from "antd";
 import { DangerAlert, WarningAlert } from "../common";
 import { previewInlineBlock } from "../../services/blockService";
 import ParagraphRenderer from "./ParagraphRenderer";
-import TableRenderer from "./TablePreviewRenderer";
+import TableRenderer from "./table/TablePreviewRenderer";
 
 export { ParagraphRenderer, TableRenderer };
 

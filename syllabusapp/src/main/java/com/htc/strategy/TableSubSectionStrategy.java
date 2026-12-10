@@ -9,7 +9,6 @@ import com.htc.pojo.SyllabusesTablesubsection;
 import com.htc.pojo.SyllabusesTemplatetablesubsection;
 import com.htc.repository.TableSubSectionRepository;
 import com.htc.repository.TemplateTableRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 

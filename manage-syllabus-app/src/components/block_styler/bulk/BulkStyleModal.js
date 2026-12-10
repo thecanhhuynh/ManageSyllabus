@@ -11,8 +11,8 @@ import {
   message,
 } from "antd";
 import { UndoOutlined } from "@ant-design/icons";
-import BlockService from "../../services/blockService";
-import StyleControls, { SpacingControls, ParagraphLayoutControls } from "./StyleControls";
+import BlockService from "../../../services/blockService";
+import StyleControls, { SpacingControls, ParagraphLayoutControls } from "../controls/StyleControls";
 
 const BLOCK_TYPE_OPTIONS = [
   { value: "text", label: "Text" },

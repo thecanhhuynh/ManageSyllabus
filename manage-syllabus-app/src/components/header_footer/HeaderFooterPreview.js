@@ -6,7 +6,7 @@ import {
   BankOutlined,
   EditOutlined,
 } from "@ant-design/icons";
-import {getMediaUrl} from "./headerFooterDefaults";
+import {getMediaUrl} from "./config/headerFooterDefaults";
 
 /**
  * Quy đổi cấu hình style đầu/cuối trang sang đối tượng CSS inline để xem trước sát khổ Word.

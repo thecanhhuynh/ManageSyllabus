@@ -1,7 +1,7 @@
 import React from "react";
 import {Popover, Tag, Tooltip} from "antd";
 import {EditOutlined} from "@ant-design/icons";
-import ParagraphRenderer from "./ParagraphRenderer";
+import ParagraphRenderer from "../ParagraphRenderer";
 import {CellAlignPopoverContent} from "./CellAlignmentPopover";
 import {HeaderCellPopoverContent} from "./HeaderCellPopoverContent";
 import {

@@ -5,9 +5,9 @@ import {
   DeleteOutlined,
   QuestionCircleOutlined,
 } from "@ant-design/icons";
-import { getMediaUrl } from "./headerFooterDefaults";
-import TypographyPopover from "./shared/TypographyPopover";
-import TextLineListCard from "./shared/TextLineListCard";
+import { getMediaUrl } from "../config/headerFooterDefaults";
+import TypographyPopover from "../shared/TypographyPopover";
+import TextLineListCard from "../shared/TextLineListCard";
 
 const LOGO_ALIGN_OPTIONS = [
   { label: "Trái", value: "LEFT" },

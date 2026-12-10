@@ -4,7 +4,6 @@
  */
 package com.htc.repository;
 
-import com.htc.pojo.SyllabusesAssessment;
 import com.htc.pojo.SyllabusesMethod;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;

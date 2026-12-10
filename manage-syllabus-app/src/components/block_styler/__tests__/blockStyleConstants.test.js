@@ -4,7 +4,7 @@ import {
   buildScheduleDefaultColumns,
   buildScheduleDefaultWidthFormula,
   getDefaultWidthFormula,
-} from '../constants';
+} from '../config/blockStyleConstants';
 
 describe('block_styler constants helpers', () => {
   test('splitCreditCustomColumns keeps single column in gridCols', () => {

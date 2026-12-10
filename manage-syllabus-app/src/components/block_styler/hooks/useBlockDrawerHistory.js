@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { message } from "antd";
-import useHistoryStack from "../../hooks/useHistoryStack";
+import useHistoryStack from "../../../hooks/useHistoryStack";
 import {
   DEFAULT_COLUMN_WIDTH_FORMULAS,
   DEFAULT_SCHEDULE_ACTIVITIES,
   buildScheduleDefaultWidthFormula,
-} from "./constants";
+} from "../config/blockStyleConstants";
 
 /**
  * Xác định danh sách hoạt động giảng dạy khởi tạo cho block lịch trình giảng dạy.

@@ -9,7 +9,7 @@ import {
   UndoOutlined,
   RedoOutlined,
 } from "@ant-design/icons";
-import CustomColumnService from "../../services/customColumnService";
+import CustomColumnService from "../../../services/customColumnService";
 import {
   TABLE_DEFAULT_COLUMNS,
   DEFAULT_COLUMN_LABELS,
@@ -20,15 +20,15 @@ import {
   buildScheduleDefaultColumns,
   buildScheduleDefaultWidthFormula,
   splitCreditCustomColumns,
-} from "./constants";
-import StyleControls, {ParagraphLayoutControls} from "./StyleControls";
-import CustomColumnSection from "./CustomColumnSection";
-import ScheduleActivitySection from "./ScheduleActivitySection";
-import PageOrientationSection from "./PageOrientationSection";
-import CustomColumnModal from "./CustomColumnModal";
-import DisplayTypeSection from "./DisplayTypeSection";
+} from "../config/blockStyleConstants";
+import StyleControls, {ParagraphLayoutControls} from "../controls/StyleControls";
+import CustomColumnSection from "../sections/CustomColumnSection";
+import ScheduleActivitySection from "../sections/ScheduleActivitySection";
+import PageOrientationSection from "../sections/PageOrientationSection";
+import CustomColumnModal from "../sections/CustomColumnModal";
+import DisplayTypeSection from "../sections/DisplayTypeSection";
 import BlockLivePreviewPane from "./BlockLivePreviewPane";
-import useBlockDrawerHistory from "./useBlockDrawerHistory";
+import useBlockDrawerHistory from "../hooks/useBlockDrawerHistory";
 
 export {StyleControls, DEFAULT_COLUMN_LABELS, ADMINISTRATIVE_COLORS};
 
