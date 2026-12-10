@@ -4,6 +4,7 @@ import {
   PushpinOutlined,
   FileTextOutlined,
   FormatPainterOutlined,
+  AlignLeftOutlined,
   EyeOutlined,
   UndoOutlined,
   RedoOutlined,
@@ -20,7 +21,7 @@ import {
   buildScheduleDefaultWidthFormula,
   splitCreditCustomColumns,
 } from "./constants";
-import StyleControls from "./StyleControls";
+import StyleControls, {ParagraphLayoutControls} from "./StyleControls";
 import CustomColumnSection from "./CustomColumnSection";
 import ScheduleActivitySection from "./ScheduleActivitySection";
 import PageOrientationSection from "./PageOrientationSection";
@@ -79,6 +80,8 @@ export const BlockFormatDrawer = ({
     setDisplayType,
     textFormat,
     setTextFormat,
+    listBullet,
+    setListBullet,
     columnOverrides,
     columnWidthFormula,
     setColumnWidthFormula,
@@ -373,6 +376,31 @@ export const BlockFormatDrawer = ({
     setTitleStyle((prev) => ({...prev, [key]: val}));
   const updateContentStyle = (key, val) =>
     setContentStyle((prev) => ({...prev, [key]: val}));
+  const updateParagraphLayout = (key, val) => {
+    setTitleStyle((prev) => ({...prev, [key]: val}));
+    setContentStyle((prev) => ({...prev, [key]: val}));
+  };
+
+  const sharedParagraphStyle = {
+    alignment: contentStyle.alignment ?? titleStyle.alignment,
+    line_spacing: contentStyle.line_spacing ?? titleStyle.line_spacing,
+    space_before_pt: contentStyle.space_before_pt ?? titleStyle.space_before_pt,
+    space_after_pt: contentStyle.space_after_pt ?? titleStyle.space_after_pt,
+  };
+  const sharedDefaultParagraphStyle = {
+    alignment:
+      defaultContentStyle.alignment ?? defaultTitleStyle.alignment ?? "LEFT",
+    line_spacing:
+      defaultContentStyle.line_spacing ?? defaultTitleStyle.line_spacing ?? 1.15,
+    space_before_pt:
+      defaultContentStyle.space_before_pt ??
+      defaultTitleStyle.space_before_pt ??
+      0,
+    space_after_pt:
+      defaultContentStyle.space_after_pt ??
+      defaultTitleStyle.space_after_pt ??
+      6,
+  };
 
   const handlePreview = async () => {
     if (!block || !onPreview || previewLoading) return;
@@ -385,6 +413,7 @@ export const BlockFormatDrawer = ({
             ...(block.config || {}),
             display_type: displayType,
             text_format: textFormat,
+            list_bullet: listBullet,
             column_overrides: columnOverrides,
             column_widths_formula: columnWidthFormula,
             cell_alignments: cellAlignments,
@@ -411,6 +440,7 @@ export const BlockFormatDrawer = ({
         ...(block.config || {}),
         display_type: displayType,
         text_format: textFormat,
+        list_bullet: listBullet,
         column_overrides: columnOverrides,
         column_widths_formula: columnWidthFormula,
         cell_alignments: cellAlignments,
@@ -523,6 +553,8 @@ export const BlockFormatDrawer = ({
           style={titleStyle}
           defaultStyle={defaultTitleStyle}
           onUpdate={updateTitleStyle}
+          showAlignment={false}
+          showSpacing={false}
         />
       ),
     },
@@ -538,7 +570,23 @@ export const BlockFormatDrawer = ({
           style={contentStyle}
           defaultStyle={defaultContentStyle}
           onUpdate={updateContentStyle}
-          showSpacing
+          showAlignment={false}
+          showSpacing={false}
+        />
+      ),
+    },
+    {
+      key: "paragraph",
+      label: (
+        <span className="font-semibold text-gray-800 flex items-center gap-1.5">
+          <AlignLeftOutlined className="text-blue-600" /> CĂN LỀ &amp; KHOẢNG CÁCH (Dùng chung)
+        </span>
+      ),
+      children: (
+        <ParagraphLayoutControls
+          style={sharedParagraphStyle}
+          defaultStyle={sharedDefaultParagraphStyle}
+          onUpdate={updateParagraphLayout}
         />
       ),
     },
@@ -551,6 +599,8 @@ export const BlockFormatDrawer = ({
         setDisplayType={setDisplayType}
         textFormat={textFormat}
         setTextFormat={setTextFormat}
+        listBullet={listBullet}
+        setListBullet={setListBullet}
         tableCode={tableCode}
         isDisplayTypeSupported={isDisplayTypeSupported}
       />
@@ -577,7 +627,7 @@ export const BlockFormatDrawer = ({
         />
       )}
 
-      {isTableBlock && (
+      {isTableBlock && isScheduleBlock && (
         <PageOrientationSection
           value={pageOrientation}
           onChange={setPageOrientation}
@@ -587,7 +637,7 @@ export const BlockFormatDrawer = ({
       )}
 
       <Collapse
-        defaultActiveKey={inline ? [] : ["title", "content"]}
+        defaultActiveKey={["title", "content", "paragraph"]}
         items={collapseItems}
       />
     </>
@@ -612,6 +662,7 @@ export const BlockFormatDrawer = ({
       isTableBlock={isTableBlock}
       displayType={displayType}
       textFormat={textFormat}
+      listBullet={listBullet}
       cellAlignments={cellAlignments}
       setCellAlignments={setCellAlignments}
       columnsMetadata={columnsMetadata}

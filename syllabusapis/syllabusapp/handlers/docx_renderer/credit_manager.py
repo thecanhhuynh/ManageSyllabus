@@ -3,6 +3,7 @@ from abc import ABC, abstractmethod
 from docx import Document
 from syllabuses.models import Syllabus, TemplateBlock
 from .table_manager import TableManager
+from .lecturer_manager import resolve_bullet_prefix
 
 
 class CreditRenderStrategy(ABC):
@@ -105,6 +106,7 @@ class CreditInlineTextStrategy(CreditRenderStrategy):
         custom_columns: list[dict] | None = None,
         syllabus: Syllabus | None = None,
         label_overrides: dict | None = None,
+        list_bullet: str = "bullet",
     ) -> tuple[list, list]:
         """Render thông tin tín chỉ thành một dòng văn bản tóm tắt."""
         self._clear_previous_elements(new_paras, new_tables)
@@ -116,7 +118,9 @@ class CreditInlineTextStrategy(CreditRenderStrategy):
             custom_text = ", " + ", ".join(f"{lbl}: {val}" for lbl, val in custom_items)
 
         p = doc.add_paragraph()
-        p.add_run("• ")
+        prefix = resolve_bullet_prefix(list_bullet, 1)
+        if prefix:
+            p.add_run(prefix)
         r_tot = p.add_run(f"{data['lbl_total']}: ")
         r_tot.bold = True
         p.add_run(f"{data['total']} tín chỉ ")
@@ -142,6 +146,7 @@ class CreditBulletTextStrategy(CreditRenderStrategy):
         custom_columns: list[dict] | None = None,
         syllabus: Syllabus | None = None,
         label_overrides: dict | None = None,
+        list_bullet: str = "bullet",
     ) -> tuple[list, list]:
         """Render thông tin tín chỉ thành danh sách gạch đầu dòng."""
         self._clear_previous_elements(new_paras, new_tables)
@@ -157,9 +162,11 @@ class CreditBulletTextStrategy(CreditRenderStrategy):
         items.extend(custom_items)
 
         created_paras = []
-        for label, val in items:
+        for idx, (label, val) in enumerate(items, start=1):
             p = doc.add_paragraph()
-            p.add_run("• ")
+            prefix = resolve_bullet_prefix(list_bullet, idx)
+            if prefix:
+                p.add_run(prefix)
             r_label = p.add_run(f"{label}: ")
             r_label.bold = True
             p.add_run(str(val))
@@ -203,13 +210,12 @@ class CreditManager:
             strategy_key = f"TEXT_{fmt}"
             strategy = cls._STRATEGIES.get(strategy_key, cls._STRATEGIES["TEXT"])
 
-        return strategy.render(
-            doc,
-            sub_section,
-            new_paras,
-            new_tables,
-            custom_columns=custom_columns,
-            syllabus=syllabus,
-            label_overrides=label_overrides,
-        )
+        kwargs = {
+            "custom_columns": custom_columns,
+            "syllabus": syllabus,
+            "label_overrides": label_overrides,
+        }
+        if not isinstance(strategy, CreditTableStrategy):
+            kwargs["list_bullet"] = cfg.get("list_bullet", "bullet")
+        return strategy.render(doc, sub_section, new_paras, new_tables, **kwargs)
 

@@ -5,6 +5,24 @@ from docx.shared import Inches
 from syllabuses.models import Syllabus, TemplateBlock
 from .table_manager import TableManager
 
+LIST_BULLET_PREFIXES: dict[str, str] = {
+    "bullet": "• ",
+    "dash": "- ",
+    "plus": "+ ",
+    "square": "▪ ",
+    "circle": "◦ ",
+    "arrow": "▸ ",
+    "none": "",
+}
+
+
+def resolve_bullet_prefix(bullet_style: str | None, index: int = 1) -> str:
+    """Trả về chuỗi tiền tố đầu dòng theo kiểu bullet được cấu hình."""
+    key = str(bullet_style or "bullet").lower()
+    if key == "number":
+        return f"{index}. "
+    return LIST_BULLET_PREFIXES.get(key, "• ")
+
 
 class LecturerRenderStrategy(ABC):
     """Abstract base strategy cho việc render thông tin giảng viên."""
@@ -97,6 +115,7 @@ class LecturerTextStrategy(LecturerRenderStrategy):
         custom_columns: list[dict] | None = None,
         syllabus: Syllabus | None = None,
         label_overrides: dict | None = None,
+        list_bullet: str = "bullet",
     ) -> tuple[list, list]:
         """Render thông tin giảng viên dưới dạng danh sách gạch đầu dòng."""
         self._clear_previous_elements(new_paras, new_tables)
@@ -112,9 +131,11 @@ class LecturerTextStrategy(LecturerRenderStrategy):
                 items.append((lbl, val))
 
         created_paras = []
-        for label, val in items:
+        for idx, (label, val) in enumerate(items, start=1):
             p = doc.add_paragraph()
-            p.add_run("• ")
+            prefix = resolve_bullet_prefix(list_bullet, idx)
+            if prefix:
+                p.add_run(prefix)
             r_label = p.add_run(f"{label}: ")
             r_label.bold = True
             p.add_run(str(val))
@@ -148,12 +169,11 @@ class LecturerManager:
         if disp_type is None and new_paras and not new_tables:
             return new_paras, new_tables
         strategy = cls._STRATEGIES.get(str(disp_type or "TABLE").upper(), cls._STRATEGIES["TABLE"])
-        return strategy.render(
-            doc,
-            sub_section,
-            new_paras,
-            new_tables,
-            custom_columns=custom_columns,
-            syllabus=syllabus,
-            label_overrides=label_overrides,
-        )
+        kwargs = {
+            "custom_columns": custom_columns,
+            "syllabus": syllabus,
+            "label_overrides": label_overrides,
+        }
+        if isinstance(strategy, LecturerTextStrategy):
+            kwargs["list_bullet"] = cfg.get("list_bullet", "bullet")
+        return strategy.render(doc, sub_section, new_paras, new_tables, **kwargs)

@@ -1,11 +1,24 @@
 import React from "react";
 import { Divider, Radio } from "antd";
 
+export const LIST_BULLET_OPTIONS = [
+  { value: "bullet", label: "•", title: "Chấm tròn đặc (•)" },
+  { value: "dash", label: "-", title: "Gạch đầu dòng (-)" },
+  { value: "plus", label: "+", title: "Dấu cộng (+)" },
+  { value: "square", label: "▪", title: "Ô vuông nhỏ (▪)" },
+  { value: "circle", label: "◦", title: "Chấm tròn rỗng (◦)" },
+  { value: "arrow", label: "▸", title: "Mũi tên nhỏ (▸)" },
+  { value: "number", label: "1.", title: "Đánh số thứ tự (1. 2. 3.)" },
+  { value: "none", label: "Không", title: "Không dùng ký tự đầu dòng" },
+];
+
 export const DisplayTypeSection = ({
   displayType,
   setDisplayType,
   textFormat,
   setTextFormat,
+  listBullet = "bullet",
+  setListBullet,
   tableCode,
   isDisplayTypeSupported,
 }) => {
@@ -21,7 +34,7 @@ export const DisplayTypeSection = ({
       </Radio.Group>
 
       {tableCode === "credit" && displayType === "TEXT" && (
-        <div className="mt-3 bg-slate-50 p-2.5 rounded border border-slate-200">
+        <div className="mt-3 bg-slate-50 p-2.5 rounded-[8px] border border-[#e2e8f0]">
           <span className="text-[11px] font-semibold text-gray-700 block mb-1.5">
             Định dạng câu văn bản:
           </span>
@@ -43,6 +56,34 @@ export const DisplayTypeSection = ({
               </span>
             </Radio>
           </Radio.Group>
+        </div>
+      )}
+
+      {displayType === "TEXT" && setListBullet && (
+        <div className="mt-3 bg-[#f8fafc] p-3 rounded-[8px] border border-[#e2e8f0]">
+          <span className="text-[12px] font-semibold text-[#1f2937] block mb-2">
+            Ký tự đầu dòng:
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {LIST_BULLET_OPTIONS.map((opt) => {
+              const isSelected = (listBullet || "bullet") === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  title={opt.title}
+                  onClick={() => setListBullet(opt.value)}
+                  className={`min-w-[38px] px-2.5 py-1 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
+                    isSelected
+                      ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                      : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

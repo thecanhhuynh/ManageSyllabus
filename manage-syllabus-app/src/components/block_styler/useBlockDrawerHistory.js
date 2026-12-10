@@ -67,6 +67,7 @@ export const useBlockDrawerHistory = ({
   const [contentStyle, setContentStyle] = useState({});
   const [displayType, setDisplayType] = useState("TABLE");
   const [textFormat, setTextFormat] = useState("INLINE");
+  const [listBullet, setListBullet] = useState("bullet");
   const [columnOverrides, setColumnOverrides] = useState({});
   const [columnWidthFormula, setColumnWidthFormula] = useState("");
   const [cellAlignments, setCellAlignments] = useState({});
@@ -85,6 +86,7 @@ export const useBlockDrawerHistory = ({
     contentStyle: { ...contentStyle },
     displayType,
     textFormat,
+    listBullet,
     columnWidthFormula: columnWidthFormula || "",
     cellAlignments: { ...cellAlignments },
     columnOverrides: { ...columnOverrides },
@@ -97,6 +99,7 @@ export const useBlockDrawerHistory = ({
     contentStyle,
     displayType,
     textFormat,
+    listBullet,
     columnWidthFormula,
     cellAlignments,
     columnOverrides,
@@ -113,6 +116,7 @@ export const useBlockDrawerHistory = ({
     setContentStyle(snap.contentStyle || {});
     setDisplayType(snap.displayType || "TABLE");
     setTextFormat(snap.textFormat || "INLINE");
+    setListBullet(snap.listBullet || "bullet");
     setColumnWidthFormula(snap.columnWidthFormula || "");
     setCellAlignments(snap.cellAlignments || {});
     setColumnOverrides(snap.columnOverrides || {});
@@ -160,6 +164,8 @@ export const useBlockDrawerHistory = ({
     setDisplayType(initDisplay);
     const initTextFormat = (block.config || {}).text_format || "INLINE";
     setTextFormat(initTextFormat);
+    const initListBullet = (block.config || {}).list_bullet || "bullet";
+    setListBullet(initListBullet);
     const initColOverrides = (block.config || {}).column_overrides || {};
     setColumnOverrides(initColOverrides);
     const resolvedCode = (block.config || {}).table_code || (block.config || {}).code || block.code?.toLowerCase();
@@ -199,6 +205,7 @@ export const useBlockDrawerHistory = ({
       contentStyle: initContent,
       displayType: initDisplay,
       textFormat: initTextFormat,
+      listBullet: initListBullet,
       columnWidthFormula: initFormula,
       cellAlignments: initAlignments,
       columnOverrides: initColOverrides,
@@ -221,6 +228,7 @@ export const useBlockDrawerHistory = ({
     contentStyle,
     displayType,
     textFormat,
+    listBullet,
     columnWidthFormula,
     cellAlignments,
     columnOverrides,
@@ -262,6 +270,7 @@ export const useBlockDrawerHistory = ({
     const cfg = block.config || {};
     if (isDisplayTypeSupported && (cfg.display_type || "TABLE") !== displayType) return true;
     if (isDisplayTypeSupported && tableCode === "credit" && (cfg.text_format || "INLINE") !== textFormat) return true;
+    if (isDisplayTypeSupported && (cfg.list_bullet || "bullet") !== listBullet) return true;
     const resolvedCode = cfg.table_code || cfg.code || block.code?.toLowerCase();
     const initialActs = resolveInitialActivities(cfg, resolvedCode);
     if (!areActivityListsEqual(draftActivityTypes, initialActs)) return true;
@@ -296,6 +305,7 @@ export const useBlockDrawerHistory = ({
     contentStyle,
     displayType,
     textFormat,
+    listBullet,
     columnWidthFormula,
     cellAlignments,
     columnOverrides,
@@ -317,6 +327,8 @@ export const useBlockDrawerHistory = ({
     setDisplayType,
     textFormat,
     setTextFormat,
+    listBullet,
+    setListBullet,
     columnOverrides,
     setColumnOverrides,
     columnWidthFormula,

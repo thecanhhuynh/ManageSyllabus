@@ -12,7 +12,7 @@ import {
 } from "antd";
 import { UndoOutlined } from "@ant-design/icons";
 import BlockService from "../../services/blockService";
-import StyleControls, { SpacingControls } from "./StyleControls";
+import StyleControls, { SpacingControls, ParagraphLayoutControls } from "./StyleControls";
 
 const BLOCK_TYPE_OPTIONS = [
   { value: "text", label: "Text" },
@@ -198,7 +198,7 @@ const StyleColumnCard = ({ title, checked, onCheck, style, onChange, onReset, ov
         </div>
       </div>
       <div className={`p-4 ${checked ? "" : "opacity-50 pointer-events-none"}`}>
-        <StyleControls style={style} defaultStyle={{}} onUpdate={onChange} showSpacing neutralEmpty />
+        <StyleControls style={style} defaultStyle={{}} onUpdate={onChange} showAlignment={false} showSpacing={false} neutralEmpty />
       </div>
     </div>
   );
@@ -284,6 +284,7 @@ export const BulkSpacingModal = ({
   const [applyContent, setApplyContent] = useState(true);
   const [titleStyle, setTitleStyle] = useState({});
   const [contentStyle, setContentStyle] = useState({});
+  const [paragraphStyle, setParagraphStyle] = useState({});
   const [spacingStyle, setSpacingStyle] = useState({});
   const [overwrite, setOverwrite] = useState(true);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -300,12 +301,13 @@ export const BulkSpacingModal = ({
     setApplyContent(true);
     setTitleStyle({});
     setContentStyle({});
+    setParagraphStyle({});
     setSpacingStyle({});
   }, [open]);
 
   useEffect(() => {
     setPreviewData(null);
-  }, [actionMode, scope, scopeValue, applyTitle, applyContent, titleStyle, contentStyle, spacingStyle, overwrite]);
+  }, [actionMode, scope, scopeValue, applyTitle, applyContent, titleStyle, contentStyle, paragraphStyle, spacingStyle, overwrite]);
 
   const blockOptions = useMemo(
     () => (blocks || []).map((b) => ({ value: b.id, label: `${b.name || b.code} (${b.block_type || "text"})` })),
@@ -340,11 +342,21 @@ export const BulkSpacingModal = ({
         dry_run: dryRun,
       };
     }
+    const buildSectionPayload = (sectionStyle) => {
+      const merged = { ...sectionStyle, ...paragraphStyle };
+      if (!overwrite) return merged;
+      return {
+        bold: Boolean(merged.bold),
+        italic: Boolean(merged.italic),
+        underline: Boolean(merged.underline),
+        ...merged,
+      };
+    };
     return {
       scope,
       scope_value: scopeValue,
-      title_style: applyTitle ? titleStyle : {},
-      content_style: applyContent ? contentStyle : {},
+      title_style: applyTitle ? buildSectionPayload(titleStyle) : {},
+      content_style: applyContent ? buildSectionPayload(contentStyle) : {},
       apply_title: applyTitle,
       apply_content: applyContent,
       overwrite,
@@ -354,7 +366,21 @@ export const BulkSpacingModal = ({
   };
 
   const handleDryRun = async () => {
-    if (!validateBulkInputs({ templateId, scope, scopeValue, actionMode, applyTitle, applyContent, titleStyle, contentStyle, spacingStyle, overwrite })) return;
+    if (
+      !validateBulkInputs({
+        templateId,
+        scope,
+        scopeValue,
+        actionMode,
+        applyTitle,
+        applyContent,
+        titleStyle: { ...titleStyle, ...paragraphStyle },
+        contentStyle: { ...contentStyle, ...paragraphStyle },
+        spacingStyle,
+        overwrite,
+      })
+    )
+      return;
     try {
       setPreviewLoading(true);
       const res = await BlockService.bulkSpacing(templateId, buildPayload(true));
@@ -368,7 +394,21 @@ export const BulkSpacingModal = ({
   };
 
   const handleApply = async () => {
-    if (!validateBulkInputs({ templateId, scope, scopeValue, actionMode, applyTitle, applyContent, titleStyle, contentStyle, spacingStyle, overwrite })) return;
+    if (
+      !validateBulkInputs({
+        templateId,
+        scope,
+        scopeValue,
+        actionMode,
+        applyTitle,
+        applyContent,
+        titleStyle: { ...titleStyle, ...paragraphStyle },
+        contentStyle: { ...contentStyle, ...paragraphStyle },
+        spacingStyle,
+        overwrite,
+      })
+    )
+      return;
     try {
       setApplyLoading(true);
       const res = await BlockService.bulkSpacing(templateId, buildPayload(false));
@@ -507,6 +547,40 @@ export const BulkSpacingModal = ({
                 onChange={(key, val) => setContentStyle((prev) => updateStyleKey(prev, key, val))}
                 onReset={() => setContentStyle({})}
               />
+            </div>
+
+            <div className="border border-[#e2e8f0] rounded-[10px] bg-white overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-[#e2e8f0] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-[13px] text-[#1890ff]">
+                    Căn lề &amp; Khoảng cách (Dùng chung cho cả Tiêu đề &amp; Nội dung)
+                  </span>
+                  {Object.keys(paragraphStyle).length > 0 && (
+                    <Tag color="blue" className="m-0 text-[11px] rounded-[6px]">
+                      {Object.keys(paragraphStyle).length}
+                    </Tag>
+                  )}
+                </div>
+                {Object.keys(paragraphStyle).length > 0 && (
+                  <Button
+                    type="link"
+                    size="small"
+                    className="px-1 h-auto text-[12px]"
+                    icon={<UndoOutlined />}
+                    onClick={() => setParagraphStyle({})}
+                  >
+                    Đặt lại
+                  </Button>
+                )}
+              </div>
+              <div className="p-4">
+                <ParagraphLayoutControls
+                  style={paragraphStyle}
+                  defaultStyle={{}}
+                  onUpdate={(key, val) => setParagraphStyle((prev) => updateStyleKey(prev, key, val))}
+                  neutralEmpty
+                />
+              </div>
             </div>
             <Checkbox checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)}>
               Ghi đè toàn bộ cấu hình hiện tại theo đúng thiết lập trên modal (kể cả giá trị mặc định)

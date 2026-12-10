@@ -103,6 +103,43 @@ export const SpacingControls = ({
   </div>
 );
 
+export const ParagraphLayoutControls = ({
+  style = {},
+  defaultStyle = {},
+  onUpdate,
+  neutralEmpty = false,
+}) => (
+  <div className="space-y-3">
+    <div>
+      <div className="flex items-baseline justify-between mb-1">
+        <label className="text-xs text-gray-600 leading-tight">Căn lề đoạn văn:</label>
+        {!style.alignment && (
+          <span className="text-[10px] text-gray-400 italic leading-tight">(Mặc định)</span>
+        )}
+      </div>
+      <Select
+        className="w-full"
+        style={{ opacity: style.alignment ? 1 : 0.65 }}
+        allowClear={neutralEmpty}
+        placeholder={neutralEmpty ? "Mặc định (giữ nguyên)" : undefined}
+        value={
+          neutralEmpty
+            ? (style.alignment ? style.alignment.toUpperCase() : undefined)
+            : (style.alignment || defaultStyle.alignment || "LEFT").toUpperCase()
+        }
+        options={ALIGN_OPTIONS}
+        onChange={(val) => onUpdate("alignment", val)}
+      />
+    </div>
+    <SpacingControls
+      style={style}
+      defaultStyle={defaultStyle}
+      onUpdate={onUpdate}
+      neutralEmpty={neutralEmpty}
+    />
+  </div>
+);
+
 /**
  * Bộ điều khiển định dạng chữ (font, cỡ chữ, đậm/nghiêng/gạch chân, căn lề, màu sắc và giãn dòng).
  */
@@ -111,6 +148,7 @@ export const StyleControls = ({
   defaultStyle = {},
   onUpdate,
   showSpacing = false,
+  showAlignment = true,
   neutralEmpty = false,
 }) => {
   const isBold = neutralEmpty
@@ -177,27 +215,29 @@ export const StyleControls = ({
             onChange={(val) => onUpdate("font_size_pt", val)}
           />
         </div>
-        <div className="flex-1">
-          <div className="flex items-baseline justify-between mb-1">
-            <label className="text-xs text-gray-600 leading-tight">Căn lề:</label>
-            {!style.alignment && (
-              <span className="text-[10px] text-gray-400 italic leading-tight">(Mặc định)</span>
-            )}
+        {showAlignment && (
+          <div className="flex-1">
+            <div className="flex items-baseline justify-between mb-1">
+              <label className="text-xs text-gray-600 leading-tight">Căn lề:</label>
+              {!style.alignment && (
+                <span className="text-[10px] text-gray-400 italic leading-tight">(Mặc định)</span>
+              )}
+            </div>
+            <Select
+              className="w-full"
+              style={{ opacity: style.alignment ? 1 : 0.65 }}
+              allowClear={neutralEmpty}
+              placeholder={neutralEmpty ? "Mặc định (giữ nguyên)" : undefined}
+              value={
+                neutralEmpty
+                  ? (style.alignment ? style.alignment.toUpperCase() : undefined)
+                  : (style.alignment || defaultStyle.alignment || "LEFT").toUpperCase()
+              }
+              options={ALIGN_OPTIONS}
+              onChange={(val) => onUpdate("alignment", val)}
+            />
           </div>
-          <Select
-            className="w-full"
-            style={{ opacity: style.alignment ? 1 : 0.65 }}
-            allowClear={neutralEmpty}
-            placeholder={neutralEmpty ? "Mặc định (giữ nguyên)" : undefined}
-            value={
-              neutralEmpty
-                ? (style.alignment ? style.alignment.toUpperCase() : undefined)
-                : (style.alignment || defaultStyle.alignment || "LEFT").toUpperCase()
-            }
-            options={ALIGN_OPTIONS}
-            onChange={(val) => onUpdate("alignment", val)}
-          />
-        </div>
+        )}
       </div>
 
       <div className="flex items-center gap-2 pt-1 flex-wrap">

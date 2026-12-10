@@ -41,7 +41,7 @@ export const PageOrientationSection = ({
         </span>
       </div>
 
-      <div className="grid grid-cols-3 p-1 bg-[#f0f2f5] rounded-lg border border-[#d9d9d9] gap-1 w-full">
+      <div className="grid grid-cols-3 gap-2 w-full">
         {ORIENTATION_OPTIONS.map((opt) => {
           const isSelected = value === opt.value;
           return (
@@ -49,10 +49,10 @@ export const PageOrientationSection = ({
               key={opt.value}
               type="button"
               onClick={() => onChange?.(opt.value)}
-              className={`py-1 text-xs rounded-[6px] transition-all text-center cursor-pointer select-none flex items-center justify-center gap-1 ${
+              className={`py-1.5 text-[13px] rounded-[8px] transition-colors text-center cursor-pointer select-none flex items-center justify-center gap-1 ${
                 isSelected
-                  ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs font-semibold"
-                  : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff] font-medium"
+                  ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                  : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
               }`}
             >
               <span>{opt.label}</span>
