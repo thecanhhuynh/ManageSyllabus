@@ -30,6 +30,7 @@ import TemplateStudioHeader from "./template_builder/TemplateStudioHeader";
 import { DEFAULT_BLOCK_LAYOUT } from "./template_builder/constants";
 import useTemplateSections from "./template_builder/hooks/useTemplateSections";
 import useTemplateDocxPreview from "./template_builder/hooks/useTemplateDocxPreview";
+import useHistoryStack from "../../hooks/useHistoryStack";
 
 /**
  * Chuẩn hóa thông tin tiểu mục thành đối tượng phẳng để tạo snapshot so sánh thay đổi.
@@ -89,7 +90,9 @@ const TemplateBuilder = () => {
   const [attributeGroups, setAttributeGroups] = useState([]);
   const [blockLayout, setBlockLayout] = useState(DEFAULT_BLOCK_LAYOUT);
   const [publishedAt, setPublishedAt] = useState(null);
-  const [canRollback, setCanRollback] = useState(false);
+  const bulkUndoHistory = useHistoryStack(15, {
+    storageKey: id ? `ms_bulk_undo_v1_${id}` : null,
+  });
 
   const [blockDrawerOpen, setBlockDrawerOpen] = useState(false);
   const [selectedBlock, setSelectedBlock] = useState(null);
@@ -98,6 +101,7 @@ const TemplateBuilder = () => {
 
   const [headerFooterModalOpen, setHeaderFooterModalOpen] = useState(false);
   const [bulkSpacingModalOpen, setBulkSpacingModalOpen] = useState(false);
+  const [restoredBulkConfig, setRestoredBulkConfig] = useState(null);
   const [addMainModalOpen, setAddMainModalOpen] = useState(false);
   const [addSubModalOpen, setAddSubModalOpen] = useState(false);
   const [activeSectionIdForSub, setActiveSectionIdForSub] = useState(null);
@@ -148,8 +152,6 @@ const TemplateBuilder = () => {
         setBlockLayout({ ...DEFAULT_BLOCK_LAYOUT, ...styleData.block_layout });
       }
 
-      const layout = styleData?.block_layout || tplRes.data?.block_layout || {};
-      setCanRollback(Boolean(layout.bulk_spacing_backup));
       setPublishedAt(styleData?.layout_published_at || tplRes.data?.layout_published_at || null);
       const normalizedBlocks = Array.isArray(blockList)
         ? blockList
@@ -440,24 +442,25 @@ const TemplateBuilder = () => {
     setSyncStatus("unsaved");
   };
 
-  const handleBulkSpacingApplied = async (result) => {
-    setCanRollback(Boolean(result?.can_rollback));
+  const handleBulkSpacingApplied = async (result, undoEntry = null) => {
+    if (result?.updated_count > 0 && undoEntry && Object.keys(undoEntry).length > 0) {
+      bulkUndoHistory.pushEntry(undoEntry);
+    }
+    setRestoredBulkConfig(null);
     await loadData();
     setHasPendingTemplateNotify(true);
     setSyncStatus("unsaved");
   };
 
-  const handleRollbackBulkSpacing = async () => {
-    try {
-      const res = await BlockService.rollbackBulkSpacing(id);
-      message.success(`Đã hoàn tác định dạng cho ${res?.restored_count ?? 0} tiểu mục.`);
-      setCanRollback(false);
-      await loadData();
-      setHasPendingTemplateNotify(true);
-      setSyncStatus("unsaved");
-    } catch {
-      message.error("Hoàn tác định dạng thất bại.");
+  const handleRollbackBulkSpacing = () => {
+    const previousConfig = bulkUndoHistory.undo();
+    if (!previousConfig) {
+      message.info("Không còn bước định dạng hàng loạt nào để hoàn tác.");
+      return;
     }
+    setRestoredBulkConfig(previousConfig);
+    setBulkSpacingModalOpen(true);
+    message.info("Đã hoàn tác cấu hình cũ lên popup định dạng hàng loạt (chưa áp dụng vào dữ liệu).");
   };
 
   const handlePublish = async () => {
@@ -553,14 +556,18 @@ const TemplateBuilder = () => {
         syncStatus={effectiveSyncStatus}
         hasUnsavedChanges={hasUnsavedChanges}
         actionLoading={actionLoading}
-        canRollback={canRollback}
+        canRollback={bulkUndoHistory.canUndo}
+        undoCount={bulkUndoHistory.undoCount}
         onBack={() => navigate("/specialist/templates")}
         onReload={loadData}
         onSaveManual={handleSaveManual}
         onUpdateTemplateName={handleUpdateTemplateName}
         onOpenAddMainModal={() => setAddMainModalOpen(true)}
         onOpenHeaderFooterModal={() => setHeaderFooterModalOpen(true)}
-        onOpenBulkSpacingModal={() => setBulkSpacingModalOpen(true)}
+        onOpenBulkSpacingModal={() => {
+          setRestoredBulkConfig(null);
+          setBulkSpacingModalOpen(true);
+        }}
         onRollbackBulkSpacing={handleRollbackBulkSpacing}
         onOpenDocxPreview={handleOpenDocxPreviewModal}
         onPublish={handlePublish}
@@ -647,8 +654,13 @@ const TemplateBuilder = () => {
         templateId={id}
         mainSections={sections}
         blocks={blocks}
+        blockLayout={blockLayout}
+        restoredConfig={restoredBulkConfig}
         onApplied={handleBulkSpacingApplied}
-        onClose={() => setBulkSpacingModalOpen(false)}
+        onClose={() => {
+          setBulkSpacingModalOpen(false);
+          setRestoredBulkConfig(null);
+        }}
       />
 
       <DocxPreviewModal

@@ -354,9 +354,10 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='rollback-bulk-spacing', throttle_classes=[BulkBroadcastIntervalThrottle])
     def rollback_bulk_spacing(self, request, pk=None):
-        """Hoàn tác lần áp dụng định dạng hàng loạt gần nhất từ snapshot."""
+        """Hoàn tác lần áp dụng định dạng hàng loạt gần nhất từ snapshot trình duyệt hoặc backup."""
         template = self.get_object()
-        restored, err = TemplateBulkSpacingService.rollback(template)
+        client_snapshot = request.data.get("snapshot") if isinstance(request.data, dict) else None
+        restored, err = TemplateBulkSpacingService.rollback(template, client_snapshot=client_snapshot)
         if err:
             return Response({"error": err}, status=status.HTTP_404_NOT_FOUND)
         return Response({"status": "ok", "restored_count": restored})

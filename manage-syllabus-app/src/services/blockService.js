@@ -53,11 +53,12 @@ class BlockService {
     return res.data;
   }
 
-  static async rollbackBulkSpacing(templateId) {
+  static async rollbackBulkSpacing(templateId, snapshot = null) {
     if (!templateId) return null;
-    const res = await authApis().post(
-      endpoints["template-rollback-bulk-spacing"](templateId)
-    );
+    const url = endpoints["template-rollback-bulk-spacing"](templateId);
+    const res = snapshot
+      ? await authApis().post(url, { snapshot })
+      : await authApis().post(url);
     return res.data;
   }
 }

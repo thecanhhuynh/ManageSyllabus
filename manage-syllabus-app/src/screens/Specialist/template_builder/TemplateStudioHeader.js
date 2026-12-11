@@ -66,6 +66,7 @@ const TemplateStudioHeader = ({
   hasUnsavedChanges,
   actionLoading,
   canRollback,
+  undoCount = 0,
   onBack,
   onReload,
   onSaveManual,
@@ -248,7 +249,7 @@ const TemplateStudioHeader = ({
               disabled={!canRollback || actionLoading}
               className="h-8 px-3.5 rounded-[8px] font-medium"
             >
-              Hoàn tác định dạng
+              {undoCount > 0 ? `Hoàn tác định dạng (${undoCount})` : "Hoàn tác định dạng"}
             </Button>
           </Tooltip>
         </div>

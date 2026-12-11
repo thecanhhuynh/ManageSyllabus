@@ -8,10 +8,12 @@ import {
   Button,
   Tag,
   Alert,
+  Spin,
   message,
 } from "antd";
 import { UndoOutlined } from "@ant-design/icons";
 import BlockService from "../../../services/blockService";
+import TemplateStyleService from "../../../services/templateStyleService";
 import StyleControls, { SpacingControls, ParagraphLayoutControls } from "../controls/StyleControls";
 
 const BLOCK_TYPE_OPTIONS = [
@@ -58,6 +60,85 @@ const SPACING_PRESETS = [
   { label: "Thoáng (1.5 · 4/4pt)", value: { line_spacing: 1.5, space_before_pt: 4, space_after_pt: 4 } },
 ];
 
+const TYPOGRAPHY_KEYS = ["font_name", "font_size_pt", "bold", "italic", "underline", "color"];
+const PARAGRAPH_KEYS = ["alignment", "line_spacing", "space_before_pt", "space_after_pt"];
+const SPACING_KEYS = ["line_spacing", "space_before_pt", "space_after_pt"];
+const BOOLEAN_STYLE_KEYS = new Set(["bold", "italic", "underline"]);
+
+const getBlocksInScope = (blocks = [], mainSections = [], scope = "all", scopeValue = null) => {
+  const activeBlocks = (blocks || []).filter((b) => b && b.is_active !== false);
+  if (scope === "main_section" && scopeValue) {
+    const ms = (mainSections || []).find((m) => String(m.id) === String(scopeValue));
+    if (!ms) return [];
+    const subCodes = new Set((ms.sub_sections || []).map((s) => s.code));
+    return activeBlocks.filter(
+      (b) =>
+        subCodes.has(b.code) ||
+        subCodes.has(b.config?.code) ||
+        subCodes.has(b.config?.table_code),
+    );
+  }
+  if (scope === "block_type" && scopeValue) {
+    return activeBlocks.filter((b) => b.block_type === scopeValue);
+  }
+  if (scope === "selected") {
+    if (!Array.isArray(scopeValue) || scopeValue.length === 0) return [];
+    const idSet = new Set(scopeValue.map((v) => String(v)));
+    return activeBlocks.filter(
+      (b) => idSet.has(String(b.id)) || idSet.has(String(b.code)),
+    );
+  }
+  return activeBlocks;
+};
+
+const resolveRestoredConfig = (entry) => {
+  if (!entry || typeof entry !== "object") return null;
+  if (entry.titleStyle !== undefined || entry.contentStyle !== undefined) {
+    return entry;
+  }
+  const pseudoBlocks = Object.values(entry).map((sc) => ({ style_config: sc || {} }));
+  const common = extractCommonStyleFromBlocks(pseudoBlocks);
+  return {
+    scope: "all",
+    scopeValue: null,
+    actionMode: "custom",
+    applyTitle: true,
+    applyContent: true,
+    overwrite: true,
+    ...common,
+  };
+};
+
+const extractCommonKeys = (styleList, keys) => {
+  if (!Array.isArray(styleList) || styleList.length === 0) return {};
+  const result = {};
+  keys.forEach((key) => {
+    const firstVal = styleList[0]?.[key];
+    if (firstVal === undefined || firstVal === null || firstVal === "") return;
+    const allMatch = styleList.every((s) => s?.[key] === firstVal);
+    if (allMatch) {
+      result[key] = firstVal;
+    }
+  });
+  return result;
+};
+
+const extractCommonStyleFromBlocks = (scopedBlocks = []) => {
+  if (scopedBlocks.length === 0) {
+    return { titleStyle: {}, contentStyle: {}, paragraphStyle: {}, spacingStyle: {} };
+  }
+  const titleStyles = scopedBlocks.map((b) => b.style_config?.title_style || {});
+  const contentStyles = scopedBlocks.map((b) => b.style_config?.content_style || {});
+  const paragraphStyle = extractCommonKeys(contentStyles, PARAGRAPH_KEYS);
+  const spacingStyle = extractCommonKeys(contentStyles, SPACING_KEYS);
+  return {
+    titleStyle: extractCommonKeys(titleStyles, TYPOGRAPHY_KEYS),
+    contentStyle: extractCommonKeys(contentStyles, TYPOGRAPHY_KEYS),
+    paragraphStyle,
+    spacingStyle,
+  };
+};
+
 /**
  * Cập nhật hoặc xóa thuộc tính style theo khóa khi giá trị rỗng.
  */
@@ -67,9 +148,18 @@ const updateStyleKey = (prev, key, val) => {
     delete next[key];
     return next;
   }
+  if (val === false && !BOOLEAN_STYLE_KEYS.has(key)) {
+    delete next[key];
+    return next;
+  }
   next[key] = val;
   return next;
 };
+
+const countActiveStyleProps = (style = {}) =>
+  Object.entries(style).filter(
+    ([, val]) => val !== undefined && val !== null && val !== "" && val !== false,
+  ).length;
 
 // [Kỹ thuật: Pure Validation + Guard Clauses (Early Return)]
 // Tách hàm kiểm tra hợp lệ thành pure function độc lập và thoát sớm ngay khi
@@ -160,8 +250,8 @@ const ScopeSelector = ({ scope, scopeValue, onScopeChange, onValueChange, mainSe
   </div>
 );
 
-const StyleColumnCard = ({ title, checked, onCheck, style, onChange, onReset, overwrite }) => {
-  const count = Object.keys(style).length;
+const StyleColumnCard = ({ title, checked, onCheck, style, baseStyle, onChange, onReset, overwrite }) => {
+  const count = countActiveStyleProps(style);
   return (
     <div
       className={`border rounded-[10px] bg-white overflow-hidden flex flex-col transition-colors ${
@@ -198,7 +288,13 @@ const StyleColumnCard = ({ title, checked, onCheck, style, onChange, onReset, ov
         </div>
       </div>
       <div className={`p-4 ${checked ? "" : "opacity-50 pointer-events-none"}`}>
-        <StyleControls style={style} defaultStyle={{}} onUpdate={onChange} showAlignment={false} showSpacing={false} neutralEmpty />
+        <StyleControls
+          style={style}
+          defaultStyle={baseStyle}
+          onUpdate={onChange}
+          showAlignment={false}
+          showSpacing={false}
+        />
       </div>
     </div>
   );
@@ -206,6 +302,7 @@ const StyleColumnCard = ({ title, checked, onCheck, style, onChange, onReset, ov
 
 const QuickSpacingSection = ({
   spacingStyle,
+  baseParagraphStyle,
   onChangeSpacing,
   onApplyPreset,
   onResetSpacing,
@@ -240,7 +337,11 @@ const QuickSpacingSection = ({
         </Button>
       ))}
     </div>
-    <SpacingControls style={spacingStyle} defaultStyle={{}} onUpdate={onChangeSpacing} neutralEmpty />
+    <SpacingControls
+      style={spacingStyle}
+      defaultStyle={baseParagraphStyle}
+      onUpdate={onChangeSpacing}
+    />
     <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-[#e2e8f0]">
       <Checkbox checked={applyTitle} onChange={(e) => setApplyTitle(e.target.checked)}>Áp dụng cho Tiêu đề (Title)</Checkbox>
       <Checkbox checked={applyContent} onChange={(e) => setApplyContent(e.target.checked)}>Áp dụng cho Nội dung (Content)</Checkbox>
@@ -274,6 +375,8 @@ export const BulkSpacingModal = ({
   templateId,
   mainSections = [],
   blocks = [],
+  blockLayout = null,
+  restoredConfig = null,
   onApplied,
   onClose,
 }) => {
@@ -289,29 +392,99 @@ export const BulkSpacingModal = ({
   const [overwrite, setOverwrite] = useState(true);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [applyLoading, setApplyLoading] = useState(false);
+  const [fetchingBlocks, setFetchingBlocks] = useState(false);
+  const [freshBlocks, setFreshBlocks] = useState(null);
+  const [freshBlockLayout, setFreshBlockLayout] = useState(null);
   const [previewData, setPreviewData] = useState(null);
 
   useEffect(() => {
-    if (open) return;
+    if (!open || !templateId) {
+      setFreshBlocks(null);
+      setFreshBlockLayout(null);
+      return undefined;
+    }
+    let cancelled = false;
+    setFetchingBlocks(true);
+    Promise.allSettled([
+      BlockService.getBlocks(templateId),
+      TemplateStyleService.getStyleConfig(templateId),
+    ])
+      .then(([blocksRes, styleRes]) => {
+        if (cancelled) return;
+        if (blocksRes.status === "fulfilled") {
+          const data = blocksRes.value;
+          const list = Array.isArray(data) ? data : data?.results || [];
+          setFreshBlocks(list);
+        } else {
+          setFreshBlocks(null);
+        }
+        if (styleRes.status === "fulfilled" && styleRes.value?.block_layout) {
+          setFreshBlockLayout(styleRes.value.block_layout);
+        } else {
+          setFreshBlockLayout(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setFetchingBlocks(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, templateId]);
+
+  const effectiveBlocks = freshBlocks ?? blocks;
+  const effectiveBlockLayout = freshBlockLayout ?? blockLayout;
+  const namedStyles = effectiveBlockLayout?.named_styles || {};
+  const dbTitleBaseStyle = namedStyles.SYLLABUS_HEADING_2 || {};
+  const dbContentBaseStyle = namedStyles.SYLLABUS_BODY || {};
+
+  const scopedBlocks = useMemo(
+    () => getBlocksInScope(effectiveBlocks, mainSections, scope, scopeValue),
+    [effectiveBlocks, mainSections, scope, scopeValue],
+  );
+
+  useEffect(() => {
     setPreviewData(null);
-    setActionMode("custom");
-    setScope("all");
-    setScopeValue(null);
-    setApplyTitle(true);
-    setApplyContent(true);
+    if (!open || !restoredConfig) return;
+    const restored = resolveRestoredConfig(restoredConfig);
+    if (!restored) return;
+    setActionMode(restored.actionMode || "custom");
+    setScope(restored.scope || "all");
+    setScopeValue(restored.scopeValue ?? null);
+    setApplyTitle(restored.applyTitle ?? true);
+    setApplyContent(restored.applyContent ?? true);
+    setOverwrite(restored.overwrite ?? true);
+    setTitleStyle(restored.titleStyle || {});
+    setContentStyle(restored.contentStyle || {});
+    setParagraphStyle(restored.paragraphStyle || {});
+    setSpacingStyle(restored.spacingStyle || {});
+  }, [open, restoredConfig]);
+
+  useEffect(() => {
+    setPreviewData(null);
+    if (!open || restoredConfig) return;
+    const common = extractCommonStyleFromBlocks(scopedBlocks);
+    setTitleStyle(common.titleStyle);
+    setContentStyle(common.contentStyle);
+    setParagraphStyle(common.paragraphStyle);
+    setSpacingStyle(common.spacingStyle);
+  }, [open, restoredConfig, scopedBlocks]);
+
+  const handleResetForm = () => {
     setTitleStyle({});
     setContentStyle({});
     setParagraphStyle({});
     setSpacingStyle({});
-  }, [open]);
+    setPreviewData(null);
+  };
 
   useEffect(() => {
     setPreviewData(null);
   }, [actionMode, scope, scopeValue, applyTitle, applyContent, titleStyle, contentStyle, paragraphStyle, spacingStyle, overwrite]);
 
   const blockOptions = useMemo(
-    () => (blocks || []).map((b) => ({ value: b.id, label: `${b.name || b.code} (${b.block_type || "text"})` })),
-    [blocks],
+    () => (effectiveBlocks || []).map((b) => ({ value: b.id, label: `${b.name || b.code} (${b.block_type || "text"})` })),
+    [effectiveBlocks],
   );
   const mainSectionOptions = useMemo(
     () => (mainSections || []).map((ms) => ({ value: ms.id, label: `${ms.position}. ${ms.name || ms.code}` })),
@@ -411,6 +584,19 @@ export const BulkSpacingModal = ({
       return;
     try {
       setApplyLoading(true);
+      const beforeCommon = extractCommonStyleFromBlocks(scopedBlocks);
+      const undoEntry = {
+        scope,
+        scopeValue,
+        actionMode,
+        applyTitle,
+        applyContent,
+        overwrite,
+        titleStyle: beforeCommon.titleStyle,
+        contentStyle: beforeCommon.contentStyle,
+        paragraphStyle: beforeCommon.paragraphStyle,
+        spacingStyle: beforeCommon.spacingStyle,
+      };
       const res = await BlockService.bulkSpacing(templateId, buildPayload(false));
       const successMap = {
         reset: `Đã đưa ${res?.updated_count ?? 0} tiểu mục về định dạng mặc định.`,
@@ -418,7 +604,7 @@ export const BulkSpacingModal = ({
         custom: `Đã áp dụng định dạng hàng loạt cho ${res?.updated_count ?? 0} tiểu mục.`,
       };
       message.success(successMap[actionMode]);
-      if (onApplied) onApplied(res);
+      if (onApplied) onApplied(res, undoEntry);
       onClose();
     } catch (err) {
       message.error(err?.response?.data?.error || "Áp dụng định dạng thất bại.");
@@ -439,29 +625,47 @@ export const BulkSpacingModal = ({
       width={940}
       styles={{ body: { maxHeight: "76vh", overflowY: "auto", paddingTop: 12 } }}
       footer={
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-          <Button onClick={onClose} className="h-9 px-4 rounded-[8px] font-medium">
-            Đóng
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
           <Button
-            onClick={handleDryRun}
-            loading={previewLoading}
-            className="h-9 px-4 rounded-[8px] font-medium"
+            icon={<UndoOutlined />}
+            onClick={handleResetForm}
+            className="h-9 px-3.5 rounded-[8px] font-medium text-[#6b7280]"
           >
-            Xem trước số block ảnh hưởng
+            Xóa chọn trên form
           </Button>
-          <Button
-            type="primary"
-            danger={actionMode === "reset"}
-            onClick={handleApply}
-            loading={applyLoading}
-            className="h-9 px-4 rounded-[8px] font-medium"
-          >
-            {actionMode === "reset" ? "Khôi phục mặc định" : "Áp dụng hàng loạt"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={onClose} className="h-9 px-4 rounded-[8px] font-medium">
+              Đóng
+            </Button>
+            <Button
+              onClick={handleDryRun}
+              loading={previewLoading}
+              className="h-9 px-4 rounded-[8px] font-medium"
+            >
+              Xem trước số block ảnh hưởng
+            </Button>
+            <Button
+              type="primary"
+              danger={actionMode === "reset"}
+              onClick={handleApply}
+              loading={applyLoading}
+              className="h-9 px-4 rounded-[8px] font-medium"
+            >
+              {actionMode === "reset" ? "Khôi phục mặc định" : "Áp dụng hàng loạt"}
+            </Button>
+          </div>
         </div>
       }
     >
+      <Spin spinning={fetchingBlocks}>
+      {restoredConfig && (
+        <Alert
+          type="info"
+          showIcon
+          className="mb-3 rounded-[8px]"
+          message="Đã hoàn tác cấu hình trước đó lên form (chưa áp dụng vào dữ liệu hiện tại). Bấm «Áp dụng hàng loạt» nếu muốn lưu."
+        />
+      )}
       <Form layout="vertical">
         <ScopeSelector
           scope={scope}
@@ -496,6 +700,7 @@ export const BulkSpacingModal = ({
         {actionMode === "spacing" && (
           <QuickSpacingSection
             spacingStyle={spacingStyle}
+            baseParagraphStyle={dbContentBaseStyle}
             onChangeSpacing={(k, v) => setSpacingStyle((prev) => updateStyleKey(prev, k, v))}
             onApplyPreset={(preset) => setSpacingStyle({ ...preset })}
             onResetSpacing={() => setSpacingStyle({})}
@@ -534,6 +739,7 @@ export const BulkSpacingModal = ({
                 checked={applyTitle}
                 onCheck={setApplyTitle}
                 style={titleStyle}
+                baseStyle={dbTitleBaseStyle}
                 overwrite={overwrite}
                 onChange={(key, val) => setTitleStyle((prev) => updateStyleKey(prev, key, val))}
                 onReset={() => setTitleStyle({})}
@@ -543,6 +749,7 @@ export const BulkSpacingModal = ({
                 checked={applyContent}
                 onCheck={setApplyContent}
                 style={contentStyle}
+                baseStyle={dbContentBaseStyle}
                 overwrite={overwrite}
                 onChange={(key, val) => setContentStyle((prev) => updateStyleKey(prev, key, val))}
                 onReset={() => setContentStyle({})}
@@ -576,9 +783,8 @@ export const BulkSpacingModal = ({
               <div className="p-4">
                 <ParagraphLayoutControls
                   style={paragraphStyle}
-                  defaultStyle={{}}
+                  defaultStyle={dbContentBaseStyle}
                   onUpdate={(key, val) => setParagraphStyle((prev) => updateStyleKey(prev, key, val))}
-                  neutralEmpty
                 />
               </div>
             </div>
@@ -589,6 +795,7 @@ export const BulkSpacingModal = ({
         )}
       </Form>
       <PreviewAffectedBox previewData={previewData} />
+      </Spin>
     </Modal>
   );
 };

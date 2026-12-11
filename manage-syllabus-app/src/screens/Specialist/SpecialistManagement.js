@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {authApis, endpoints} from "../../config/Apis";
+import TemplatePickerModal from "./TemplatePickerModal";
 
 /**
  * Bảng điều khiển Khu vực Chuyên viên Đào tạo theo thiết kế Figma (09 - Specialist Dashboard),
@@ -9,8 +10,8 @@ import {authApis, endpoints} from "../../config/Apis";
 const SpecialistManagement = () => {
   const navigate = useNavigate();
   const [templateCount, setTemplateCount] = useState(null);
-  const [firstTemplateId, setFirstTemplateId] = useState(null);
   const [attrGroupCount, setAttrGroupCount] = useState(null);
+  const [pickerMode, setPickerMode] = useState(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -30,9 +31,6 @@ const SpecialistManagement = () => {
         const count =
           typeof data?.count === "number" ? data.count : list.length;
         setTemplateCount(count);
-        if (list.length > 0 && list[0]?.id) {
-          setFirstTemplateId(list[0].id);
-        }
       }
 
       if (attrRes.status === "fulfilled") {
@@ -50,10 +48,6 @@ const SpecialistManagement = () => {
     };
   }, []);
 
-  const studioPath = firstTemplateId
-    ? `/specialist/templates/${firstTemplateId}/builder`
-    : "/specialist/templates";
-
   const cards = [
     {
       title: "Quản lý Biểu mẫu Đề cương",
@@ -64,7 +58,7 @@ const SpecialistManagement = () => {
           ? `${templateCount} biểu mẫu đang hoạt động`
           : "Quản lý danh sách biểu mẫu",
       cta: "Mở danh sách →",
-      path: "/specialist/templates",
+      onAction: () => navigate("/specialist/templates"),
     },
     {
       title: "Template Studio (Thiết kế Block)",
@@ -72,7 +66,7 @@ const SpecialistManagement = () => {
         "Kéo thả cấu trúc phần mục, định dạng font/bảng, kéo viền cột và xem trước DOCX.",
       meta: "Hỗ trợ Live Preview 300ms",
       cta: "Mở Studio →",
-      path: studioPath,
+      onAction: () => setPickerMode("studio"),
     },
     {
       title: "Cấu hình Header, Footer & Chữ ký",
@@ -80,9 +74,7 @@ const SpecialistManagement = () => {
         "Tùy chỉnh logo trường, tiêu ngữ, khung phụ lục và bảng chữ ký cuối trang.",
       meta: "Đồng bộ toàn bộ file xuất",
       cta: "Cấu hình ngay →",
-      path: firstTemplateId
-        ? `/specialist/templates/${firstTemplateId}/builder?openHeaderFooter=1`
-        : "/specialist/templates",
+      onAction: () => setPickerMode("header_footer"),
     },
   ];
 
@@ -101,7 +93,7 @@ const SpecialistManagement = () => {
         {cards.map((card) => (
           <div
             key={card.title}
-            onClick={() => navigate(card.path)}
+            onClick={card.onAction}
             className="bg-white border border-[#e2e8f0] hover:border-[#1890ff] rounded-[12px] p-6 flex flex-col justify-between cursor-pointer transition-colors"
           >
             <div>
@@ -121,7 +113,7 @@ const SpecialistManagement = () => {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  navigate(card.path);
+                  card.onAction();
                 }}
                 className="px-4 py-1.5 rounded-[8px] text-[13px] font-medium bg-[#eff6ff] text-[#1890ff] border border-[#93c5fd] hover:bg-[#1890ff] hover:text-white cursor-pointer transition-colors"
               >
@@ -162,6 +154,20 @@ const SpecialistManagement = () => {
           </button>
         </div>
       </div>
+
+      <TemplatePickerModal
+        open={Boolean(pickerMode)}
+        mode={pickerMode || "studio"}
+        onClose={() => setPickerMode(null)}
+        onSelectTemplate={(path) => {
+          setPickerMode(null);
+          navigate(path);
+        }}
+        onGoManage={() => {
+          setPickerMode(null);
+          navigate("/specialist/templates");
+        }}
+      />
     </div>
   );
 };

@@ -1,41 +1,80 @@
-import {useState, useRef, useCallback} from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 
-/**
- * So sánh nhanh hai snapshot trạng thái theo tham chiếu hoặc chuỗi JSON.
- *
- * @param {*} a - Snapshot thứ nhất.
- * @param {*} b - Snapshot thứ hai.
- * @returns {boolean} True nếu hai snapshot giống nhau.
- */
 const areSnapshotsEqual = (a, b) => {
   if (a === b) return true;
   if (!a || !b) return false;
   return JSON.stringify(a) === JSON.stringify(b);
 };
 
+const readStoredStack = (storageKey) => {
+  if (!storageKey || typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(storageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
+      redoStack: Array.isArray(parsed.redoStack) ? parsed.redoStack : [],
+      lastPushed: parsed.lastPushed ?? null,
+    };
+  } catch {
+    return null;
+  }
+};
+
+const writeStoredStack = (storageKey, undoStack, redoStack, lastPushed) => {
+  if (!storageKey || typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      storageKey,
+      JSON.stringify({ undoStack, redoStack, lastPushed }),
+    );
+  } catch {
+    // Bỏ qua nếu sessionStorage đầy hoặc không khả dụng
+  }
+};
+
 /**
- * Custom hook quản lý ngăn xếp lịch sử hoàn tác (undo) và làm lại (redo).
- *
- * @param {number} [maxLimit=40] - Số lượng snapshot tối đa lưu trong ngăn xếp undo.
- * @returns {{ pushSnapshot: Function, undo: Function, redo: Function, reset: Function, canUndo: boolean, canRedo: boolean }}
+ * Custom hook quản lý ngăn xếp lịch sử hoàn tác (undo) và làm lại (redo),
+ * hỗ trợ tùy chọn lưu tạm theo phiên trên sessionStorage qua `options.storageKey`.
  */
-export const useHistoryStack = (maxLimit = 40) => {
-  const [canUndo, setCanUndo] = useState(false);
-  const [canRedo, setCanRedo] = useState(false);
-  const undoStackRef = useRef([]);
-  const redoStackRef = useRef([]);
-  const lastPushedRef = useRef(null);
+export const useHistoryStack = (maxLimit = 40, options = {}) => {
+  const storageKey = options?.storageKey || null;
+  const initialStored = readStoredStack(storageKey);
+
+  const undoStackRef = useRef(initialStored?.undoStack || []);
+  const redoStackRef = useRef(initialStored?.redoStack || []);
+  const lastPushedRef = useRef(initialStored?.lastPushed ?? null);
+
+  const [undoCount, setUndoCount] = useState(undoStackRef.current.length);
+  const [canUndo, setCanUndo] = useState(undoStackRef.current.length > 0);
+  const [canRedo, setCanRedo] = useState(redoStackRef.current.length > 0);
 
   const syncFlags = useCallback(() => {
+    const count = undoStackRef.current.length;
+    setUndoCount(count);
+    setCanUndo(count > 0);
+    setCanRedo(redoStackRef.current.length > 0);
+    writeStoredStack(
+      storageKey,
+      undoStackRef.current,
+      redoStackRef.current,
+      lastPushedRef.current,
+    );
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!storageKey) return;
+    const stored = readStoredStack(storageKey);
+    undoStackRef.current = stored?.undoStack || [];
+    redoStackRef.current = stored?.redoStack || [];
+    lastPushedRef.current = stored?.lastPushed ?? null;
+    setUndoCount(undoStackRef.current.length);
     setCanUndo(undoStackRef.current.length > 0);
     setCanRedo(redoStackRef.current.length > 0);
-  }, []);
+  }, [storageKey]);
 
-  /**
-   * Ghi nhận một snapshot mới vào lịch sử nếu khác trạng thái gần nhất và xóa ngăn xếp redo.
-   *
-   * @param {*} snapshot - Trạng thái cần lưu.
-   */
   const pushSnapshot = useCallback(
     (snapshot) => {
       if (!snapshot) return;
@@ -53,12 +92,19 @@ export const useHistoryStack = (maxLimit = 40) => {
     [maxLimit, syncFlags],
   );
 
-  /**
-   * Hoàn tác về snapshot trước đó và đẩy trạng thái hiện tại sang ngăn xếp redo.
-   *
-   * @param {*} currentSnapshot - Trạng thái hiện tại trước khi hoàn tác.
-   * @returns {*|null} Snapshot trước đó hoặc null nếu không thể hoàn tác.
-   */
+  const pushEntry = useCallback(
+    (snapshot) => {
+      if (!snapshot) return;
+      undoStackRef.current.push(snapshot);
+      if (undoStackRef.current.length > maxLimit) {
+        undoStackRef.current.shift();
+      }
+      redoStackRef.current = [];
+      syncFlags();
+    },
+    [maxLimit, syncFlags],
+  );
+
   const undo = useCallback(
     (currentSnapshot) => {
       if (undoStackRef.current.length === 0) return null;
@@ -73,12 +119,6 @@ export const useHistoryStack = (maxLimit = 40) => {
     [syncFlags],
   );
 
-  /**
-   * Làm lại snapshot tiếp theo từ ngăn xếp redo và đẩy trạng thái hiện tại về undo.
-   *
-   * @param {*} currentSnapshot - Trạng thái hiện tại trước khi làm lại.
-   * @returns {*|null} Snapshot kế tiếp hoặc null nếu không thể làm lại.
-   */
   const redo = useCallback(
     (currentSnapshot) => {
       if (redoStackRef.current.length === 0) return null;
@@ -93,11 +133,6 @@ export const useHistoryStack = (maxLimit = 40) => {
     [syncFlags],
   );
 
-  /**
-   * Xóa sạch lịch sử undo/redo và đặt lại mốc snapshot ban đầu.
-   *
-   * @param {*} [initialSnapshot=null] - Snapshot khởi tạo làm mốc so sánh.
-   */
   const reset = useCallback(
     (initialSnapshot = null) => {
       undoStackRef.current = [];
@@ -110,11 +145,13 @@ export const useHistoryStack = (maxLimit = 40) => {
 
   return {
     pushSnapshot,
+    pushEntry,
     undo,
     redo,
     reset,
     canUndo,
     canRedo,
+    undoCount,
   };
 };
 
