@@ -22,6 +22,7 @@ routes.register('lecturers', views.LecturerView)
 routes.register('templates', views.TemplateSyllabusView)
 routes.register('blocks', views.TemplateBlockView)
 routes.register('custom-columns', views.CustomColumnView)
+routes.register('notifications', views.NotificationView, basename='notifications')
 
 urlpatterns = [
     path('', include(routes.urls)),

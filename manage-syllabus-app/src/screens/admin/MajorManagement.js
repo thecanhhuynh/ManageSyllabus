@@ -9,10 +9,13 @@ import {
 } from "@ant-design/icons";
 import {authApis, endpoints} from "../../config/Apis";
 import {useNavigate} from "react-router-dom";
-import CleanInput from "../../components/CleanInput";
+import CleanInput from "../../components/common/CleanInput";
 import {cleanFormData} from "../../utils/stringUtils";
 import LazySelect from "../../components/common/LazySelect";
 
+/**
+ * Trang quản lý danh mục chuyên ngành đào tạo theo từng Khoa, hỗ trợ tìm kiếm, lọc và thêm/sửa/xóa.
+ */
 const MajorManagement = () => {
   const [faculties, setFaculties] = useState([]);
   const [majors, setMajors] = useState([]);
@@ -34,6 +37,12 @@ const MajorManagement = () => {
     }
   };
 
+  /**
+   * Tải danh sách chuyên ngành có phân trang theo từ khóa tìm kiếm và bộ lọc Khoa.
+   * @param {number} [currentPage=1] - Số trang cần tải.
+   * @param {string} [query=""] - Từ khóa tìm kiếm.
+   * @param {number|string|null} [faculty=null] - ID Khoa cần lọc.
+   */
   const loadMajors = async (currentPage = 1, query = "", faculty = null) => {
     setLoading(true);
     try {
@@ -66,6 +75,10 @@ const MajorManagement = () => {
     return () => clearTimeout(timer);
   }, [searchText, facultyFilter]);
 
+  /**
+   * Chuẩn hóa dữ liệu và gửi yêu cầu tạo mới hoặc cập nhật chuyên ngành kèm thông tin Khoa trực thuộc.
+   * @param {object} rawValues - Dữ liệu thô từ biểu mẫu chuyên ngành.
+   */
   const handleSave = async (rawValues) => {
     const values = cleanFormData(rawValues);
     try {
@@ -107,7 +120,16 @@ const MajorManagement = () => {
   };
 
   const columns = [
-    {title: "ID", dataIndex: "id", key: "id", width: 70},
+    {
+      title: "STT",
+      key: "stt",
+      width: 80,
+      render: (_, __, index) => (
+        <span className="text-[#6b7280] font-medium">
+          {(page - 1) * 10 + index + 1}
+        </span>
+      ),
+    },
     {title: "Tên chuyên ngành", dataIndex: "name", key: "name", width: 220},
     {title: "Mã chuyên ngành", dataIndex: "code", key: "code", width: 140},
     {
@@ -120,14 +142,15 @@ const MajorManagement = () => {
     {
       title: "Hành động",
       key: "action",
-      width: 130,
+      width: 180,
       fixed: "right",
       render: (_, record) => (
-        <Space>
+        <Space size="small">
           <Button
             type="text"
-            className="text-blue-500"
+            size="small"
             icon={<EditOutlined />}
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-blue-50 font-medium"
             onClick={() => {
               form.setFieldsValue({
                 ...record,
@@ -135,20 +158,26 @@ const MajorManagement = () => {
               });
               setIsModalVisible(true);
             }}
-          />
+          >
+            Sửa
+          </Button>
           <Button
             type="text"
+            size="small"
             danger
             icon={<DeleteOutlined />}
+            className="hover:bg-red-50 font-medium"
             onClick={() => handleDelete(record.id)}
-          />
+          >
+            Xóa
+          </Button>
         </Space>
       ),
     },
   ];
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-3">
           <Button

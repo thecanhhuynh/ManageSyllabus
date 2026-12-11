@@ -1,7 +1,6 @@
 import {BrowserRouter, Outlet, Route, Routes} from "react-router-dom";
-import MyHeader from "./components/MyHeader";
-import MyFooter from "./components/MyFooter";
-import {Container} from "react-bootstrap";
+import MyHeader from "./components/layout/AppHeader";
+import MyFooter from "./components/layout/AppFooter";
 import Home from "./screens/Home/Home";
 import "bootstrap/dist/css/bootstrap.min.css";
 import {ConfigProvider} from "antd";
@@ -9,10 +8,9 @@ import Login from "./screens/User/Login";
 import Register from "./screens/User/Register";
 import {useEffect, useReducer, useState} from "react";
 import MyUserReducer from "./reducers/MyUserReducer";
-import {
-  MySelectionDataContext,
-  MyUserContext,
-} from "./config/contexts/MyContext";
+import {MyUserContext} from "./config/contexts/MyContext";
+import {NotificationProvider} from "./config/contexts/NotificationContext";
+import {useSyllabusStore} from "./store/useSyllabusStore";
 import cookies from "react-cookies";
 import User from "./screens/User/User";
 import SyllabusEdit from "./screens/syllabus/SyllabusEdit";
@@ -21,7 +19,7 @@ import {authApis, endpoints} from "./config/Apis";
 import FacultyManagement from "./screens/admin/FacultyManagement";
 import AdminRoutes from "./screens/admin/AdminRoutes";
 import SubjectManagement from "./screens/admin/SubjectManagement";
-import MySpinner from "./components/MySpinner";
+import MySpinner from "./components/common/LoadingSpinner";
 import AdminManagement from "./screens/admin/AdminManagement";
 import UserManagement from "./screens/admin/UserManagement";
 import MajorManagement from "./screens/admin/MajorManagement";
@@ -33,12 +31,17 @@ import TemplateManagement from "./screens/Specialist/TemplateManagement";
 import SpecialistManagement from "./screens/Specialist/SpecialistManagement";
 import TemplateBuilder from "./screens/Specialist/TemplateBuilder";
 import AttributeGroupManagement from "./screens/admin/AttributeGroupManagement";
+/**
+ * Component gốc của ứng dụng, quản lý tự động đăng nhập, tải dữ liệu danh mục
+ * dùng chung và cấu hình toàn bộ tuyến đường (routes).
+ */
 const App = () => {
   const [user, dispatch] = useReducer(MyUserReducer, null);
-  const [selectionDictionary, setSelectionDictionary] = useState({});
-  const [isDictLoading, setIsDictLoading] = useState(true);
   const [authLoading, setAuthLoading] = useState(true);
 
+  /**
+   * Tự động khôi phục phiên người dùng từ cookie token khi khởi chạy ứng dụng.
+   */
   const autoLogin = async () => {
     const token = cookies.load("token");
     if (token) {
@@ -55,30 +58,9 @@ const App = () => {
     setAuthLoading(false);
   };
 
-  const fetchMasterData = async () => {
-    try {
-      setIsDictLoading(true);
-      const token = cookies.load("token");
-      if (!token) return;
-      const res = await authApis().get(endpoints["attribute-groups"]);
-      const rawApiData = res.data;
-      const dictionary = rawApiData.reduce((acc, group) => {
-        acc[group.id] = group.attribute_values.map((val) => ({
-          label: val.name_value,
-          value: val.id,
-        }));
-        return acc;
-      }, {});
-      setSelectionDictionary(dictionary);
-    } catch (error) {
-      console.log(error);
-    } finally {
-      setIsDictLoading(false);
-    }
-  };
   useEffect(() => {
-    if (user) {
-      fetchMasterData();
+    if (!user) {
+      useSyllabusStore.getState().resetSelectionDictionary();
     }
   }, [user]);
 
@@ -93,15 +75,26 @@ const App = () => {
     <ConfigProvider
       theme={{
         token: {
-          colorPrimary: "#368bd5",
-          borderRadius: 6,
+          colorPrimary: "#1890ff",
+          colorSuccess: "#16a34a",
+          colorWarning: "#d97706",
+          colorError: "#ef4444",
+          borderRadius: 8,
+          fontFamily:
+            "'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        },
+        components: {
+          Tooltip: {
+            colorBgSpotlight: "#ffffff",
+            colorTextLightSolid: "#1f2937",
+            borderRadius: 6,
+            fontSize: 12,
+          },
         },
       }}
     >
       <MyUserContext.Provider value={[user, dispatch]}>
-        <MySelectionDataContext.Provider
-          value={{selectionDictionary, isDictLoading}}
-        >
+        <NotificationProvider>
           <BrowserRouter>
             <div
               style={{
@@ -112,9 +105,16 @@ const App = () => {
             >
               <MyHeader />
               <div
-                style={{flex: 1, padding: "40px 0", backgroundColor: "#f9f9f9"}}
+                style={{flex: 1, padding: "28px 0", backgroundColor: "#f8fafc"}}
               >
-                <Container>
+                <div
+                  style={{
+                    maxWidth: 1600,
+                    width: "100%",
+                    margin: "0 auto",
+                    padding: "0 32px",
+                  }}
+                >
                   <Routes>
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
@@ -183,12 +183,12 @@ const App = () => {
                       />
                     </Route>
                   </Routes>
-                </Container>
+                </div>
               </div>
               <MyFooter />
             </div>
           </BrowserRouter>
-        </MySelectionDataContext.Provider>
+        </NotificationProvider>
       </MyUserContext.Provider>
     </ConfigProvider>
   );

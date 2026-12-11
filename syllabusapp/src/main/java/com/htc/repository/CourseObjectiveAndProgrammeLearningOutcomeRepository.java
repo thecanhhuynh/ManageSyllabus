@@ -4,7 +4,6 @@
  */
 package com.htc.repository;
 
-import com.htc.pojo.SyllabusesCourseobjective;
 import com.htc.pojo.SyllabusesCourseobjectiveprogrammelearningoutcome;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;

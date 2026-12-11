@@ -335,12 +335,15 @@ class SyllabusDataMapper:
         self.syllabus = syllabus
 
     def _is_direct_relation(self, field) -> bool:
+        """Kiểm tra field có phải quan hệ trực tiếp (FK hoặc OneToOne) không."""
         return field.is_relation and (field.many_to_one or field.one_to_one)
 
     def _get_related_instance(self, instance, field):
+        """Lấy đối tượng liên kết từ field quan hệ của instance."""
         return getattr(instance, field.name, None)
 
     def _get_relation_fields(self, instance):
+        """Trả về generator các field quan hệ trực tiếp của instance."""
         return (
             field
             for field in instance._meta.fields
@@ -348,6 +351,7 @@ class SyllabusDataMapper:
         )
 
     def _extract_basic_fields(self, instance, prefix: str) -> dict:
+        """Trích xuất các field cơ bản không phải quan hệ thành dict."""
         result = {}
         for field in instance._meta.fields:
             if field.name in self.IGNORED_FIELDS or field.is_relation:
@@ -360,6 +364,7 @@ class SyllabusDataMapper:
         return result
 
     def _extract_instance_methods(self, instance, prefix: str) -> dict:
+        """Gọi an toàn các phương thức get_* của instance để lấy giá trị."""
         result = {}
         model_methods = vars(type(instance))
         for attr_name, attr in model_methods.items():
@@ -379,12 +384,14 @@ class SyllabusDataMapper:
         return result
 
     def _call_method_safely(self, method):
+        """Gọi phương thức không tham số và trả về None nếu lỗi TypeError."""
         try:
             return method()
         except TypeError:
             return None
 
     def _inspect_instance(self, instance, prefix: str) -> dict:
+        """Thu thập thuộc tính cơ bản, chuỗi đại diện và phương thức get_*."""
         if not instance:
             return {}
         result = {}
@@ -394,6 +401,7 @@ class SyllabusDataMapper:
         return result
 
     def _extract_nested_relations(self, instance, parent_prefix: str) -> dict:
+        """Trích xuất dữ liệu từ các quan hệ trực tiếp lồng nhau một cấp."""
         result = {}
         for field in self._get_relation_fields(instance):
             related_instance = self._get_related_instance(instance, field)
@@ -417,6 +425,7 @@ class SyllabusDataMapper:
         return props
 
     def _extract_dict_scalars(self, syllabus_json: dict) -> dict:
+        """Trích xuất các trường scalar từ dữ liệu đề cương dạng dict JSON."""
         scalars = {}
         subject = syllabus_json.get("subject") or {}
         if isinstance(subject, dict):

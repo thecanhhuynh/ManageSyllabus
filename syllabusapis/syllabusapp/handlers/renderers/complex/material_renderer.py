@@ -18,12 +18,14 @@ class MaterialSubRenderer(BaseSubRenderer):
     """Điền danh mục Sách giáo trình và Sách tham khảo vào phần Học liệu."""
 
     def can_render(self, sub_section: dict) -> bool:
+        """Kiểm tra tiểu mục có phải danh mục học liệu không."""
         if not isinstance(sub_section, dict):
             return False
         code = (sub_section.get("code") or "").strip().lower()
         return code in {"learning_material", "learning_materials"}
 
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
+        """Render danh mục giáo trình và tài liệu tham khảo."""
         ref_data = sub_section.get("reference_data")
         if not ref_data or not isinstance(ref_data, list):
             return
@@ -43,6 +45,7 @@ class MaterialSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _categorize_materials(items: list) -> tuple[list[str], list[str]]:
+        """Phân loại học liệu thành giáo trình và tài liệu tham khảo."""
         textbooks, refs = [], []
         for it in items:
             name = (it.get("name") or "").strip()
@@ -63,6 +66,7 @@ class MaterialSubRenderer(BaseSubRenderer):
         heading_pattern: re.Pattern,
         items: list[str],
     ) -> bool:
+        """Cập nhật danh sách học liệu vào mục tương ứng có sẵn."""
         if not items:
             return True
         paragraphs = doc.paragraphs
@@ -80,6 +84,7 @@ class MaterialSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _create_section(doc: Document, title: str, items: list[str]) -> None:
+        """Tạo mới tiêu đề và danh sách học liệu trong tài liệu."""
         p = doc.add_paragraph()
         p.add_run(f"• {title}:").bold = True
         for i, name in enumerate(items, start=1):

@@ -5,7 +5,6 @@
 package com.htc.repository;
 
 import com.htc.pojo.SyllabusesAssessment;
-import com.htc.pojo.SyllabusesSyllabus;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;

@@ -1,11 +1,21 @@
-import React, {useRef, useState, useEffect} from "react";
-import {Button, Col, Form, Input, message, Row, Spin} from "antd";
-import {SaveOutlined} from "@ant-design/icons";
+import React, {
+  forwardRef,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useEffect,
+} from "react";
+import {Col, Form, Input, message, Row, Spin} from "antd";
 import {authApis, endpoints} from "../../config/Apis";
-import SubSectionRenderer from "../../components/SubSectionRender";
+import SubSectionRenderer from "../../components/syllabus_form/SubSectionRenderer";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
 import CustomColumnService from "../../services/customColumnService";
 
+/**
+ * Tìm số thứ tự buổi học bị trùng lặp đầu tiên trong một nhóm kế hoạch giảng dạy.
+ * @param {Array<object>} sessions - Danh sách các buổi giảng dạy.
+ * @returns {number|null} Số buổi bị trùng lặp hoặc null nếu hợp lệ.
+ */
 const findDuplicateInGroup = (sessions) => {
   const seenNos = new Set();
   for (const s of sessions || []) {
@@ -17,6 +27,11 @@ const findDuplicateInGroup = (sessions) => {
   return null;
 };
 
+/**
+ * Kiểm tra các block kế hoạch giảng dạy đã thay đổi để phát hiện nhóm có số buổi bị trùng lặp.
+ * @param {Array<object>} dirtyBlocks - Danh sách các block có thay đổi chưa lưu.
+ * @returns {{groupName: string, duplicateNo: number}|null} Thông tin nhóm và số buổi trùng, hoặc null.
+ */
 const findDuplicateScheduleGroup = (dirtyBlocks) => {
   for (const block of dirtyBlocks) {
     const code = block.data.code || block.data.reference_type;
@@ -33,6 +48,10 @@ const findDuplicateScheduleGroup = (dirtyBlocks) => {
   return null;
 };
 
+/**
+ * Lưu toàn bộ giá trị cột tùy biến đang lưu trong store lên máy chủ cho đề cương hiện tại.
+ * @param {string|number} syllabusId - ID của đề cương.
+ */
 const savePendingCustomValues = async (syllabusId) => {
   const customVals = useSyllabusStore.getState().customValues || {};
   const entries = Object.entries(customVals);
@@ -57,16 +76,45 @@ const savePendingCustomValues = async (syllabusId) => {
   }
 };
 
-const MainSectionForm = ({syllabusId, mainSection, isApproved = false}) => {
-  const [form] = Form.useForm();
-  const [isSaving, setIsSaving] = useState(false);
-  const timerRef = useRef(null);
-  const isMountedRef = useRef(true);
+/**
+ * Biểu mẫu chỉnh sửa các tiểu mục thuộc một mục chính của đề cương, kèm kiểm tra ràng buộc và lưu delta.
+ * @param {object} props - Thuộc tính component gồm syllabusId, mainSection và isApproved.
+ */
+const MainSectionForm = forwardRef(
+  (
+    {
+      syllabusId,
+      mainSection,
+      sectionIndex = 0,
+      isApproved = false,
+      onSavingChange,
+    },
+    ref,
+  ) => {
+    const [form] = Form.useForm();
+    const [isSaving, setIsSaving] = useState(false);
+    const timerRef = useRef(null);
+    const isMountedRef = useRef(true);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        submit: () => form.submit(),
+      }),
+      [form],
+    );
+
+    useEffect(() => {
+      if (onSavingChange) onSavingChange(isSaving);
+    }, [isSaving, onSavingChange]);
 
   const initValues = {
     sub_sections: mainSection.sub_sections,
   };
 
+  /**
+   * Kiểm tra hợp lệ trọng số đánh giá, số buổi giảng dạy và gửi dữ liệu các tiểu mục thay đổi lên máy chủ.
+   */
   const handleSave = async () => {
     if (isApproved) {
       message.warning(
@@ -230,66 +278,42 @@ const MainSectionForm = ({syllabusId, mainSection, isApproved = false}) => {
         onFinish={onFinish}
         requiredMark={false}
       >
-        {!isApproved && (
-          <div
-            style={{
-              position: "fixed",
-              bottom: 28,
-              right: 28,
-              zIndex: 1000,
-            }}
-          >
-            <Button
-              type="primary"
-              htmlType="submit"
-              icon={<SaveOutlined />}
-              loading={isSaving}
-              size="large"
-              style={{
-                fontWeight: 600,
-                height: 44,
-                padding: "0 22px",
-                borderRadius: 22,
-                boxShadow: "0 6px 16px rgba(24, 144, 255, 0.4)",
-              }}
-              className="flex items-center gap-2"
-            >
-              Lưu thay đổi
-            </Button>
+        <div className="bg-white rounded-[12px] border border-[#e2e8f0] p-6">
+          <div className="pb-4 mb-6 border-b border-[#e2e8f0]">
+            <h2 className="text-[16px] font-bold text-[#1890ff] uppercase tracking-wide m-0">
+              {sectionIndex + 1}. {mainSection.name}
+            </h2>
           </div>
-        )}
 
-        <Row gutter={[24, 24]}>
-          {mainSection.sub_sections?.map((subSection, subIndex) => (
-            <Col span={24} key={subSection.id}>
-              <Form.Item name={["sub_sections", subIndex, "id"]} hidden>
-                <Input />
-              </Form.Item>
+          <Row gutter={[16, 16]}>
+            {mainSection.sub_sections?.map((subSection, subIndex) => (
+              <Col span={24} key={subSection.id}>
+                <Form.Item name={["sub_sections", subIndex, "id"]} hidden>
+                  <Input />
+                </Form.Item>
 
-              <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm hover:shadow-md transition-shadow">
-                {subSection.name && (
-                  <div className="flex items-center mb-2">
-                    <div className="w-1.5 h-4 bg-blue-600 rounded-full mr-3"></div>
-                    <div className="text-[13px] font-bold text-gray-800 uppercase tracking-wider">
+                <div className="bg-white rounded-[10px] border border-[#e2e8f0] p-[16px]">
+                  {subSection.name && (
+                    <div className="text-[14px] font-semibold text-[#1f2937] mb-3">
                       {subSection.position}. {subSection.name}
                     </div>
-                  </div>
-                )}
+                  )}
 
-                <div>
-                  <SubSectionRenderer
-                    item={subSection}
-                    basePath={["sub_sections", subIndex]}
-                    readOnly={isApproved}
-                  />
+                  <div>
+                    <SubSectionRenderer
+                      item={subSection}
+                      basePath={["sub_sections", subIndex]}
+                      readOnly={isApproved}
+                    />
+                  </div>
                 </div>
-              </div>
-            </Col>
-          ))}
-        </Row>
+              </Col>
+            ))}
+          </Row>
+        </div>
       </Form>
     </Spin>
   );
-};
+});
 
 export default MainSectionForm;

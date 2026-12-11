@@ -7,11 +7,16 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, Cm, RGBColor
 
+from handlers.docx_utils import set_cell_bold_text
 from syllabuses.models import AttributeValue, TypeRequirement, TypeLearningMaterial
 from syllabuses.serializer import ReferenceSubSectionSerializer
 
 
+# [python-docx / OOXML] Can thiệp XML để kẻ viền bảng:
+# - table._tbl / tblPr: truy cập nút XML gốc và thuộc tính bảng (<w:tblPr>).
+# - OxmlElement('w:tag'): tạo thẻ XML chuẩn Word; qn('w:attr'): gắn namespace.
 def set_table_borders(table):
+    """Thiết lập viền đen nét đơn đầy đủ cho bảng DOCX."""
     tbl = table._tbl
     tblPr = tbl.tblPr
     tblBorders = tblPr.first_child_found_in("w:tblBorders")
@@ -32,7 +37,11 @@ class BaseSubSectionRenderer:
     def __init__(self, doc):
         self.doc = doc
 
+    # [python-docx] Tạo đoạn văn và chữ:
+    # - doc.add_paragraph(): thêm đoạn mới; paragraph_format chỉnh giãn cách Pt().
+    # - p.add_run(text): thêm cụm chữ có thể chỉnh font/cỡ/đậm/nghiêng riêng lẻ.
     def render(self, sub_sec, index):
+        """Render tiêu đề mục con rồi ủy quyền render phần nội dung."""
         if sub_sec.name:
             p = self.doc.add_paragraph()
             p.paragraph_format.space_before = Pt(6)
@@ -43,17 +52,24 @@ class BaseSubSectionRenderer:
         self.render_content(sub_sec, parent_paragraph=p if sub_sec.name else None)
 
     def render_content(self, sub_sec, parent_paragraph=None):
+        """Render nội dung chi tiết của mục con (lớp con ghi đè)."""
         raise NotImplementedError("Class con phải triển khai hàm này")
 
+    # [python-docx] Định dạng Run: run.font.name, .size = Pt(...), .bold, .italic.
     def _format_run(self, run, font_name='Times New Roman', font_size=13, italic=False, bold=False):
+        """Áp dụng font chữ, cỡ chữ, in nghiêng và in đậm cho một run."""
         run.font.name = font_name
         run.font.size = Pt(font_size)
         if italic: run.font.italic = True
         if bold: run.font.bold = True
         return run
 
+    # [python-docx] Ghi ô bảng:
+    # - cell.vertical_alignment: căn giữa/trên/dưới theo chiều dọc trong ô.
+    # - cell.paragraphs[0]: đoạn mặc định của ô; p.alignment chỉnh căn lề ngang.
     def _write_cell(self, cell, text="", h_align=WD_ALIGN_PARAGRAPH.LEFT, v_align=WD_CELL_VERTICAL_ALIGNMENT.CENTER,
                     font_size=13):
+        """Ghi nội dung vào ô bảng kèm căn lề ngang, dọc và cỡ chữ."""
         cell.vertical_alignment = v_align
         p = cell.paragraphs[0]
         p.alignment = h_align
@@ -61,7 +77,12 @@ class BaseSubSectionRenderer:
             self._format_run(p.add_run(text), font_size=font_size)
         return p
 
+    # [python-docx] Tạo bảng & khóa độ rộng cột:
+    # - doc.add_table(rows, cols): tạo bảng mới; autofit = False để Word không tự co.
+    # - w:tblInd (đơn vị dxa/twips, 1 inch = 1440 twips) thụt lề bảng.
+    # - w:tblLayout="fixed" + gán cell.width/columns[i].width để cố định cột.
     def _create_table(self, rows, cols, widths=None, indent_twips='709', full_width=False):
+        """Tạo bảng có viền, thụt lề và thiết lập độ rộng cột cố định."""
         table = self.doc.add_table(rows=rows, cols=cols)
         set_table_borders(table)
 
@@ -97,10 +118,16 @@ class BaseSubSectionRenderer:
         return table
 
     def _format_hours(self, hours):
+        """Định dạng số giờ học bỏ phần thập phân .0 nếu là số nguyên."""
         h = float(hours or 0)
         return str(int(h) if h.is_integer() else h) if h else ""
 
+    # [python-docx] Ngắt section & xoay khổ giấy:
+    # - doc.add_section(WD_SECTION.NEW_PAGE): sang trang mới thuộc section mới.
+    # - Đổi hướng LANDSCAPE/PORTRAIT bắt buộc phải đảo cả page_width và page_height.
+    # - Cm(...): đơn vị centimet dùng cho lề trang (left/right/top/bottom_margin).
     def _set_page_orientation(self, orient, margin_cm):
+        """Thêm section mới và chuyển hướng trang cùng lề tương ứng."""
         section = self.doc.add_section(WD_SECTION.NEW_PAGE)
         section.orientation = orient
         section.page_width, section.page_height = section.page_height, section.page_width
@@ -111,6 +138,7 @@ class BaseSubSectionRenderer:
 
 class TextRenderer(BaseSubSectionRenderer):
     def render_content(self, sub_sec, parent_paragraph=None):
+        """Render nội dung văn bản nhiều dòng của mục con kiểu text."""
         text_sub = sub_sec.textsubsection
         if not text_sub.content:
             return
@@ -132,6 +160,7 @@ class TextRenderer(BaseSubSectionRenderer):
 
 class TableRenderer(BaseSubSectionRenderer):
     def render_content(self, sub_sec, parent_paragraph=None):
+        """Render dữ liệu JSON của mục con kiểu bảng thành bảng DOCX."""
         table_sub = sub_sec.tablesubsection
         try:
             table_schema = table_sub.data if isinstance(table_sub.data, dict) else json.loads(table_sub.data)
@@ -149,10 +178,7 @@ class TableRenderer(BaseSubSectionRenderer):
 
         header_cells = word_table.rows[0].cells
         for c_idx, col in enumerate(columns):
-            header_cells[c_idx].text = str(col.get("headerName", ""))
-            for paragraph in header_cells[c_idx].paragraphs:
-                for run in paragraph.runs:
-                    run.font.bold = True
+            set_cell_bold_text(header_cells[c_idx], str(col.get("headerName", "")))
 
         for r_idx, row_data in enumerate(rows):
             word_row_cells = word_table.rows[r_idx + 1].cells
@@ -163,6 +189,7 @@ class TableRenderer(BaseSubSectionRenderer):
 
 class SelectionRenderer(BaseSubSectionRenderer):
     def render_content(self, sub_sec, parent_paragraph=None):
+        """Render các tùy chọn checkbox nhiều cột của mục con selection."""
         selection_sub = sub_sec.selectionsubsection
         all_options = AttributeValue.objects.filter(attribute_group_id=selection_sub.attribute_group_id).order_by('id')
 
@@ -193,6 +220,7 @@ class SelectionRenderer(BaseSubSectionRenderer):
 
 class ReferenceRenderer(BaseSubSectionRenderer):
     def render_content(self, sub_sec, parent_paragraph=None):
+        """Điều phối render dữ liệu tham chiếu theo mã của mục con."""
         try:
             ref_sub = sub_sec.referencesubsection
         except AttributeError:
@@ -222,6 +250,7 @@ class ReferenceRenderer(BaseSubSectionRenderer):
             handler(data, parent_paragraph)
 
     def _render_credit(self, data, parent_paragraph):
+        """Render bảng thống kê số tín chỉ và giờ tự học của môn học."""
         data['total_credit'] = (data.get('number_theory') or 0) + (data.get('number_practice') or 0)
         ordered_keys = ['total_credit', 'number_theory', 'number_practice', 'hour_self_study']
         labels_map = {
@@ -242,6 +271,7 @@ class ReferenceRenderer(BaseSubSectionRenderer):
         self.doc.add_paragraph().paragraph_format.space_after = Pt(6)
 
     def _render_lecturer(self, data, parent_paragraph):
+        """Render danh sách thông tin liên hệ của giảng viên phụ trách."""
         if 'first_name' in data and 'last_name' in data:
             data['full_name'] = f"{data['first_name']} {data['last_name']}"
         ordered_keys = ['faculty', 'full_name', 'email', 'room']
@@ -262,6 +292,7 @@ class ReferenceRenderer(BaseSubSectionRenderer):
             if i == len(keys_to_render) - 1: p.paragraph_format.space_after = Pt(6)
 
     def _render_requirement_subject(self, data, parent_paragraph):
+        """Render bảng các môn học điều kiện phân nhóm theo loại yêu cầu."""
         all_req_types = list(TypeRequirement.objects.order_by('id').values_list('name', flat=True))
         table = self._create_table(rows=len(all_req_types) + 1, cols=3, widths=[Cm(2.0), Cm(8.0), Cm(3.0)])
 
@@ -293,6 +324,7 @@ class ReferenceRenderer(BaseSubSectionRenderer):
         self.doc.add_paragraph().paragraph_format.space_after = Pt(6)
 
     def _render_learning_material(self, data, parent_paragraph):
+        """Render danh sách tài liệu học tập phân nhóm theo loại tài liệu."""
         data_list = data if isinstance(data, list) else []
         if not data_list: return
         all_mat_types = list(TypeLearningMaterial.objects.order_by('id').values_list('name', flat=True))
@@ -320,6 +352,7 @@ class ReferenceRenderer(BaseSubSectionRenderer):
             if i == len(active_types) - 1: p_mat.paragraph_format.space_after = Pt(6)
 
     def _render_objective_outcomes(self, data, parent_paragraph):
+        """Render bảng mục tiêu môn học (CO) và chuẩn đầu ra CTĐT (PLO)."""
         data_list = data if isinstance(data, list) else []
         if not data_list: return
         table = self._create_table(rows=len(data_list) + 1, cols=3, widths=[Cm(3.0), Cm(8.5), Cm(3.5)])
@@ -345,6 +378,7 @@ class ReferenceRenderer(BaseSubSectionRenderer):
         self.doc.add_paragraph().paragraph_format.space_after = Pt(6)
 
     def _render_course_learning_outcomes(self, data, parent_paragraph):
+        """Render bảng chuẩn đầu ra môn học (CLO) và ma trận CLO-PLO."""
         data_list = data if isinstance(data, list) else []
         if not data_list: return
 
@@ -413,6 +447,7 @@ class ReferenceRenderer(BaseSubSectionRenderer):
         self.doc.add_paragraph().paragraph_format.space_after = Pt(6)
 
     def _render_assessment_method(self, data, parent_paragraph):
+        """Render bảng phương pháp đánh giá theo từng nhóm thành phần."""
         data_list = data if isinstance(data, list) else []
         if not data_list: return
 
@@ -453,6 +488,7 @@ class ReferenceRenderer(BaseSubSectionRenderer):
 
 
     def _build_schedule_header(self, table):
+        """Dựng cấu trúc 4 dòng tiêu đề gộp ô cho bảng kế hoạch giảng dạy."""
         self._write_cell(table.cell(0, 0), "Tuần/buổi\nhọc\nWeek\nSection", WD_ALIGN_PARAGRAPH.CENTER, font_size=10)
         self._write_cell(table.cell(0, 1), "Nội dung\nContent", WD_ALIGN_PARAGRAPH.CENTER, font_size=10)
         self._write_cell(table.cell(0, 2), "CĐR\nmôn\nhọc\nCLOs", WD_ALIGN_PARAGRAPH.CENTER, font_size=10)
@@ -483,6 +519,7 @@ class ReferenceRenderer(BaseSubSectionRenderer):
             if text: self._write_cell(table.cell(3, c), text, WD_ALIGN_PARAGRAPH.CENTER, font_size=10)
 
     def _build_schedule_footer(self, table, r_idx, sum_self, sum_offline, sum_online):
+        """Điền dòng tổng kết số giờ tự học, trực tiếp và trực tuyến."""
         cells = table.rows[r_idx].cells
         self._write_cell(cells[0], "Tổng cộng/Total", WD_ALIGN_PARAGRAPH.LEFT, font_size=10)
         table.cell(r_idx, 0).merge(table.cell(r_idx, 2))
@@ -495,6 +532,7 @@ class ReferenceRenderer(BaseSubSectionRenderer):
         self._format_run(run_ftf, font_size=10).font.color.rgb = RGBColor(255, 0, 0)
 
     def _render_teaching_schedule(self, data, parent_paragraph):
+        """Render bảng kế hoạch giảng dạy theo từng nhóm lớp trên trang ngang."""
         data_list = data if isinstance(data, list) else []
         if not data_list: return
 

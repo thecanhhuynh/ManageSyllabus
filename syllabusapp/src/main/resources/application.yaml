@@ -29,3 +29,21 @@ spring:
           introspection-uri: http://127.0.0.1:8000/o/introspect/
           client-id: "ivb9uKsLIPFr5u9kRFSZYAG9xadcbKD9woDUXn3O"
           client-secret: "e3V5YCrisUHseVSgS5qkEjoGev7VDq3xGI2uVnQHENjWXAhthk7pTUdEYl8iUJLtghJRExGnnr9IxIzueo2yh6rm4opZ2BHVdPpOgiwhiNckBL7YWyLFHhKwOwUN9TUm"
+
+rate-limit:
+  enabled: true
+  cache-max-size: 10000
+  cache-expire-minutes: 15
+  rules:
+    - name: publish-template
+      path-pattern: /api/publish-template/**
+      refill-type: INTERVALLY
+      capacity: 5
+      refill-tokens: 5
+      refill-period-seconds: 60
+    - name: default-api
+      path-pattern: /api/**
+      refill-type: GREEDY
+      capacity: 60
+      refill-tokens: 60
+      refill-period-seconds: 60

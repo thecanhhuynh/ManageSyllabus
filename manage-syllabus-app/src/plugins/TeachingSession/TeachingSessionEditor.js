@@ -1,10 +1,20 @@
 import React, {useEffect, useMemo, useState, useRef, memo} from "react";
-import {Input, InputNumber, Select, Button, Row, Col, Collapse} from "antd";
-import {PlusOutlined, DeleteOutlined} from "@ant-design/icons";
+import {
+  Input,
+  InputNumber,
+  Select,
+  Button,
+  Row,
+  Col,
+  Collapse,
+  Modal,
+  message,
+} from "antd";
+import {PlusOutlined, DeleteOutlined, SearchOutlined} from "@ant-design/icons";
 import TeachingActivityService from "../../services/teachingActivityService";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
-import {WarningAlert} from "../../components/common";
-import {DEFAULT_SCHEDULE_ACTIVITIES} from "../../components/block_styler/constants";
+import {WarningAlert, CloTagSelector} from "../../components/common";
+import {DEFAULT_SCHEDULE_ACTIVITIES} from "../../components/block_styler";
 
 const {TextArea} = Input;
 const {Panel} = Collapse;
@@ -18,6 +28,10 @@ const COLOR_PALETTE = [
   "text-amber-600",
 ];
 
+/**
+ * Xác định màu hiển thị, khóa nhãn tùy biến, nhãn rút gọn và cờ tự học
+ * dựa trên tên loại hoạt động giảng dạy.
+ */
 const resolveActivityMeta = (typeName, idx = 0) => {
   const normalized = (typeName || "").trim().toLowerCase();
   if (normalized.includes("tự học") || normalized.includes("self")) {
@@ -71,6 +85,10 @@ const findActivityRecord = (activities, targetName) => {
   );
 };
 
+/**
+ * Cập nhật trường nội dung hoặc số giờ của hoạt động theo tên,
+ * hoặc thêm mới bản ghi nếu hoạt động chưa tồn tại trong buổi học.
+ */
 const upsertActivityList = (activities, activityName, field, val) => {
   const currentActs = Array.isArray(activities) ? [...activities] : [];
   const targetNorm = normalizeName(activityName);
@@ -97,6 +115,10 @@ const upsertActivityList = (activities, activityName, field, val) => {
   );
 };
 
+/**
+ * Hợp nhất danh sách cột hoạt động từ cấu hình mẫu và dữ liệu buổi học hiện tại,
+ * loại bỏ trùng lặp theo tên đã chuẩn hóa.
+ */
 const mergeSessionActivityColumns = (templateActivities, sessionActivities) => {
   const merged = [];
   const seen = new Set();
@@ -117,6 +139,9 @@ const mergeSessionActivityColumns = (templateActivities, sessionActivities) => {
   return merged;
 };
 
+/**
+ * Suy ra khóa nhóm lịch trình (morning, evening hoặc practice) từ tên nhóm.
+ */
 const resolveScheduleGroupKey = (groupName = "") => {
   const norm = String(groupName || "").trim().toLowerCase();
   if (norm.includes("thực hành") || norm.includes("practice")) return "practice";
@@ -126,6 +151,10 @@ const resolveScheduleGroupKey = (groupName = "") => {
   return "morning";
 };
 
+/**
+ * Tính tổng số giờ theo từng loại hoạt động và tổng giờ giảng dạy
+ * (loại trừ hoạt động tự học) trên toàn bộ lịch trình.
+ */
 const computeScheduleHours = (referenceData) => {
   const hoursMap = {};
   let teachingHours = 0;
@@ -149,6 +178,9 @@ const computeScheduleHours = (referenceData) => {
   return {hoursByName: hoursMap, totalTeachingHours: teachingHours};
 };
 
+/**
+ * Hiển thị hàng ô nhập mô tả và số giờ cho từng loại hoạt động của một buổi học.
+ */
 const ActivityInputsRow = ({
   session,
   activityTypes,
@@ -214,6 +246,10 @@ const ActivityInputsRow = ({
   );
 };
 
+/**
+ * Biểu mẫu chỉnh sửa chi tiết một buổi học gồm số buổi, nội dung,
+ * các hoạt động, liên kết CLO/đánh giá/tài liệu và cột tùy biến.
+ */
 const SessionContent = ({
   session,
   groupKey = "morning",
@@ -290,22 +326,7 @@ const SessionContent = ({
   return (
     <>
       <Row gutter={16}>
-        <Col span={3}>
-          <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
-            {scheduleLabels.col_session || "Buổi số"}
-          </div>
-          <InputNumber
-            min={1}
-            className="w-full rounded-md"
-            placeholder="VD: 1"
-            value={session.session_no}
-            disabled={readOnly}
-            onChange={(val) =>
-              handleFieldChange("session_no", Number(val || 1))
-            }
-          />
-        </Col>
-        <Col span={21}>
+        <Col span={24}>
           <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
             {scheduleLabels.col_content || "Nội dung giảng dạy"}
           </div>
@@ -328,20 +349,17 @@ const SessionContent = ({
         onActivityChange={handleActivityChange}
       />
 
-      <div className="border-t border-gray-100 mt-5 pt-4">
+      <div className="border-t border-gray-100 mt-[16px] pt-4">
         <Row gutter={16}>
           <Col span={8}>
             <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
               {scheduleLabels.col_clo || "Đáp ứng CLOs"}
             </div>
-            <Select
-              mode="multiple"
-              allowClear
+            <CloTagSelector
+              selectedIds={selectedCloIds}
               options={cloOptions}
-              placeholder="Chọn CLO..."
-              className="w-full rounded-md"
-              value={selectedCloIds}
               disabled={readOnly}
+              placeholder="+ CLO"
               onChange={(ids) =>
                 handleRelationChange("course_learning_outcomes", ids)
               }
@@ -423,9 +441,36 @@ const SessionContent = ({
   );
 };
 
+const computeSessionTotalHours = (session) =>
+  (session?.session_activities || []).reduce(
+    (sum, act) => sum + (Number(act?.hours) || 0),
+    0,
+  );
+
+const summarizeGroupActivityHours = (sessions, activityTypes) => {
+  const effectiveTypes =
+    activityTypes.length > 0 ? activityTypes : DEFAULT_SCHEDULE_ACTIVITIES;
+  return effectiveTypes.map((act, idx) => {
+    const meta = resolveActivityMeta(act.name, idx);
+    const total = (sessions || []).reduce((sum, s) => {
+      const rec = findActivityRecord(s?.session_activities, act.name);
+      return sum + (Number(rec?.hours) || 0);
+    }, 0);
+    return {name: meta.shortLabel, total, color: meta.color};
+  });
+};
+
+/**
+ * Thẻ hiển thị một nhóm lịch trình giảng dạy cùng thanh KPI giờ, tìm kiếm nhanh
+ * và danh sách buổi học dạng Accordion thu gọn chống phình.
+ */
 const ScheduleGroupCard = ({
   group,
   groupIdx,
+  allGroups,
+  activeGroupIdx,
+  onSelectGroup,
+  onOpenAddGroupModal,
   cloOptions,
   assessmentOptions,
   materialOptions,
@@ -435,55 +480,180 @@ const ScheduleGroupCard = ({
   onUpdateSession,
   onRemoveSession,
 }) => {
+  const [searchQuery, setSearchQuery] = useState("");
   const groupName =
     group?.schedule_group?.name || `Nhóm lịch trình ${groupIdx + 1}`;
   const groupKey = resolveScheduleGroupKey(groupName);
-  const sessions = group?.teaching_sessions || [];
+  const sessions = group?.teaching_sessions || EMPTY_ARRAY;
+
+  const activitySummary = useMemo(
+    () => summarizeGroupActivityHours(sessions, activityTypes),
+    [sessions, activityTypes],
+  );
+
+  const visibleEntries = useMemo(() => {
+    const kw = searchQuery.trim().toLowerCase();
+    return sessions
+      .map((session, originalIdx) => ({session, originalIdx}))
+      .filter(({session, originalIdx}) => {
+        if (!kw) return true;
+        const noStr = String(session.session_no ?? originalIdx + 1);
+        const contentStr = String(session.content || "").toLowerCase();
+        return noStr.includes(kw) || contentStr.includes(kw);
+      });
+  }, [sessions, searchQuery]);
+
+  const getPillStyle = (idx) => {
+    const styles = [
+      "bg-[#eff6ff] text-[#1890ff]",
+      "bg-[#f0fdf4] text-[#16a34a]",
+      "bg-[#fffbeb] text-[#d97706]",
+      "bg-[#f5f3ff] text-[#7c3aed]",
+    ];
+    return styles[idx % styles.length];
+  };
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
-      <div className="px-5 py-3 border-b border-gray-100 bg-gray-50/80">
-        <span className="text-[12px] font-bold text-gray-600 uppercase tracking-wider">
-          {groupName}
-        </span>
+    <div className="w-full flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {(allGroups || []).map((g, idx) => {
+            const name = g?.schedule_group?.name || `Nhóm ${idx + 1}`;
+            const count = (g?.teaching_sessions || []).length;
+            const isActive = idx === activeGroupIdx;
+            return (
+              <button
+                key={g?.schedule_group?.id || `tab_${idx}`}
+                type="button"
+                onClick={() => onSelectGroup(idx)}
+                className={`px-3.5 py-1.5 rounded-[8px] text-[13px] cursor-pointer transition-colors ${
+                  isActive
+                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+                }`}
+              >
+                {name} ({count})
+              </button>
+            );
+          })}
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={onOpenAddGroupModal}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[8px] text-[13px] font-medium border border-dashed border-[#93c5fd] bg-[#f8fbff] text-[#1890ff] hover:bg-[#eff6ff] hover:border-[#1890ff] cursor-pointer transition-colors"
+            >
+              <PlusOutlined className="text-[11px]" />
+              <span>Thêm lớp học</span>
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[12px] font-medium px-2.5 py-1 rounded-[6px] bg-slate-100 text-[#374151]">
+            Tổng: {sessions.length} buổi
+          </span>
+          {activitySummary.map((item, idx) => (
+            <span
+              key={item.name}
+              className={`text-[12px] font-medium px-2.5 py-1 rounded-[6px] ${getPillStyle(idx)}`}
+            >
+              {item.name}: {item.total}h
+            </span>
+          ))}
+          {sessions.length > 0 && (
+            <Input
+              size="small"
+              allowClear
+              prefix={<SearchOutlined className="text-[#9ca3af]" />}
+              placeholder="Tìm theo tuần / nội dung..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-[210px] h-8 rounded-[8px] text-[13px]"
+            />
+          )}
+          {!readOnly && (
+            <Button
+              type="primary"
+              size="small"
+              onClick={onAddSession}
+              icon={<PlusOutlined />}
+              className="h-8 px-3.5 rounded-[8px] font-medium"
+            >
+              Thêm buổi học
+            </Button>
+          )}
+        </div>
       </div>
 
-      <div className="p-4 w-full">
-        <div className="flex flex-col gap-3 w-full">
-          <Collapse className="w-full bg-transparent border-none">
-            {sessions.map((session, sIdx) => {
-              const sessionNo = session.session_no ?? sIdx + 1;
+      <div className="w-full">
+        {visibleEntries.length === 0 ? (
+          <div className="bg-white border border-[#e2e8f0] rounded-[10px] py-10 text-center text-[13px] text-[#9ca3af]">
+            {sessions.length === 0
+              ? `Chưa có buổi học nào trong "${groupName}". Nhấn "+ Thêm buổi học" để bắt đầu.`
+              : "Không tìm thấy buổi học phù hợp với từ khóa tìm kiếm."}
+          </div>
+        ) : (
+          <Collapse className="ms-teaching-collapse w-full bg-transparent border-none">
+            {visibleEntries.map(({session, originalIdx: sIdx}) => {
+              const sessionNo = sIdx + 1;
               const panelKey = session.id
                 ? String(session.id)
                 : `${groupIdx}_${sIdx}`;
+              const cloCount = (session.course_learning_outcomes || []).length;
+              const totalHrs = computeSessionTotalHours(session);
+              const previewText = (session.content || "").trim();
 
               return (
                 <Panel
                   header={
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-blue-600">
-                        Buổi học {sessionNo}
-                      </span>
-                      {!session.content?.trim() && (
-                        <span className="text-[11px] text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded font-normal italic">
-                          Chưa nhập nội dung
+                    <div className="flex flex-wrap items-center justify-between gap-2 pr-2">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span className="font-bold text-[#1890ff] shrink-0">
+                          Buổi {sessionNo}
                         </span>
-                      )}
+                        {previewText ? (
+                          <span className="text-[13px] font-medium text-[#1f2937] truncate max-w-[520px]">
+                            {previewText}
+                          </span>
+                        ) : (
+                          <span className="text-[12px] text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded font-normal italic">
+                            Chưa nhập nội dung
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {cloCount > 0 && (
+                          <span className="text-[12px] font-medium px-2.5 py-0.5 rounded-[6px] bg-[#eff6ff] text-[#1890ff]">
+                            {cloCount} CLO
+                          </span>
+                        )}
+                        {totalHrs > 0 && (
+                          <span className="text-[12px] font-medium px-2.5 py-0.5 rounded-[6px] bg-slate-100 text-[#4b5563]">
+                            {totalHrs} giờ
+                          </span>
+                        )}
+                      </div>
                     </div>
                   }
                   key={panelKey}
                   extra={
                     !readOnly ? (
-                      <DeleteOutlined
-                        className="text-red-400 hover:text-red-600"
+                      <Button
+                        type="text"
+                        size="small"
+                        danger
+                        icon={<DeleteOutlined />}
+                        className="hover:bg-red-50 font-medium"
                         onClick={(e) => {
                           e.stopPropagation();
                           onRemoveSession(sIdx);
                         }}
-                      />
+                      >
+                        Xóa
+                      </Button>
                     ) : null
                   }
-                  className="mb-3 bg-gray-50/40 border border-gray-200 rounded-lg shadow-sm"
+                  className="mb-2.5 bg-white border border-[#e2e8f0] rounded-[10px] overflow-hidden"
                 >
                   <SessionContent
                     session={session}
@@ -499,19 +669,7 @@ const ScheduleGroupCard = ({
               );
             })}
           </Collapse>
-
-          {!readOnly && (
-            <Button
-              type="dashed"
-              onClick={onAddSession}
-              block
-              icon={<PlusOutlined />}
-              className="h-10 mt-2 border-gray-300 text-gray-500 font-medium rounded-lg hover:border-blue-500 hover:text-blue-500 bg-white"
-            >
-              Thêm buổi học ({groupName})
-            </Button>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );
@@ -526,6 +684,10 @@ const getNextSessionNoInGroup = (groupSessions) => {
   return maxNo + 1;
 };
 
+/**
+ * Trình chỉnh sửa lịch trình giảng dạy theo nhóm, đồng bộ cấu trúc nhóm lịch trình
+ * và cảnh báo độ lệch tổng giờ giảng dạy so với định mức tín chỉ (BR-05).
+ */
 const TeachingSessionEditor = ({item, readOnly = false}) => {
   const [scheduleGroupOptions, setScheduleGroupOptions] = useState([]);
   const hasInitializedRef = useRef(false);
@@ -679,7 +841,11 @@ const TeachingSessionEditor = ({item, readOnly = false}) => {
       learning_materials: [],
     };
 
-    group.teaching_sessions = [...currentSessions, newSession];
+    const reindexedSessions = [...currentSessions, newSession].map(
+      (s, idx) => ({...s, session_no: idx + 1}),
+    );
+
+    group.teaching_sessions = reindexedSessions;
     nextData[groupIdx] = group;
     updateLocalBlock(item.code, {reference_data: nextData});
   };
@@ -689,19 +855,87 @@ const TeachingSessionEditor = ({item, readOnly = false}) => {
     const nextData = [...referenceData];
     const group = {...nextData[groupIdx]};
     const nextSessions = [...(group.teaching_sessions || [])];
-    nextSessions[sIdx] = updatedSession;
+    nextSessions[sIdx] = {...updatedSession, session_no: sIdx + 1};
     group.teaching_sessions = nextSessions;
     nextData[groupIdx] = group;
     updateLocalBlock(item.code, {reference_data: nextData});
+  };
+
+  const [activeGroupIdx, setActiveGroupIdx] = useState(0);
+  const [addGroupModalOpen, setAddGroupModalOpen] = useState(false);
+  const [availableScheduleGroups, setAvailableScheduleGroups] = useState([]);
+  const [selectedExistingGroupId, setSelectedExistingGroupId] = useState(null);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [addingGroup, setAddingGroup] = useState(false);
+
+  const handleOpenAddGroupModal = async () => {
+    setSelectedExistingGroupId(null);
+    setNewGroupName("");
+    setAddGroupModalOpen(true);
+    try {
+      const allGroups = await TeachingActivityService.getScheduleGroups();
+      setAvailableScheduleGroups(allGroups || []);
+    } catch {
+      setAvailableScheduleGroups([]);
+    }
+  };
+
+  const handleConfirmAddGroup = async () => {
+    const existingIds = new Set(
+      (referenceData || []).map((g) => Number(g?.schedule_group?.id)),
+    );
+
+    if (selectedExistingGroupId) {
+      const picked = availableScheduleGroups.find(
+        (g) => Number(g.id) === Number(selectedExistingGroupId),
+      );
+      if (!picked || existingIds.has(Number(picked.id))) {
+        message.warning("Nhóm lớp học này đã tồn tại trong đề cương.");
+        return;
+      }
+      const nextData = [
+        ...referenceData,
+        {schedule_group: picked, teaching_sessions: []},
+      ];
+      updateLocalBlock(item.code, {reference_data: nextData});
+      setActiveGroupIdx(nextData.length - 1);
+      setAddGroupModalOpen(false);
+      message.success(`Đã thêm nhóm "${picked.name}"`);
+      return;
+    }
+
+    const trimmedName = newGroupName.trim();
+    if (!trimmedName) {
+      message.warning("Vui lòng chọn nhóm có sẵn hoặc nhập tên lớp học mới.");
+      return;
+    }
+
+    try {
+      setAddingGroup(true);
+      const created = await TeachingActivityService.createScheduleGroup(trimmedName);
+      const nextData = [
+        ...referenceData,
+        {schedule_group: created, teaching_sessions: []},
+      ];
+      updateLocalBlock(item.code, {reference_data: nextData});
+      setActiveGroupIdx(nextData.length - 1);
+      setAddGroupModalOpen(false);
+      message.success(`Đã tạo và thêm nhóm "${created.name}"`);
+    } catch (err) {
+      console.error(err);
+      message.error("Không thể tạo nhóm lớp học mới!");
+    } finally {
+      setAddingGroup(false);
+    }
   };
 
   const handleRemoveSession = (groupIdx, sIdx) => {
     if (readOnly) return;
     const nextData = [...referenceData];
     const group = {...nextData[groupIdx]};
-    group.teaching_sessions = (group.teaching_sessions || []).filter(
-      (_, idx) => idx !== sIdx,
-    );
+    group.teaching_sessions = (group.teaching_sessions || [])
+      .filter((_, idx) => idx !== sIdx)
+      .map((s, idx) => ({...s, session_no: idx + 1}));
     nextData[groupIdx] = group;
     updateLocalBlock(item.code, {reference_data: nextData});
   };
@@ -779,27 +1013,113 @@ const TeachingSessionEditor = ({item, readOnly = false}) => {
           )}
         </div>
       )}
-      {referenceData.map((group, groupIdx) => (
+      {referenceData.length > 0 ? (
         <ScheduleGroupCard
           key={
-            group.schedule_group?.id
-              ? `sg_${group.schedule_group.id}`
-              : `g_${groupIdx}`
+            referenceData[Math.min(activeGroupIdx, referenceData.length - 1)]
+              ?.schedule_group?.id ||
+            `g_${Math.min(activeGroupIdx, referenceData.length - 1)}`
           }
-          group={group}
-          groupIdx={groupIdx}
+          group={
+            referenceData[Math.min(activeGroupIdx, referenceData.length - 1)]
+          }
+          groupIdx={Math.min(activeGroupIdx, referenceData.length - 1)}
+          allGroups={referenceData}
+          activeGroupIdx={Math.min(activeGroupIdx, referenceData.length - 1)}
+          onSelectGroup={setActiveGroupIdx}
+          onOpenAddGroupModal={handleOpenAddGroupModal}
           cloOptions={cloOptions}
           assessmentOptions={assessmentOptions}
           materialOptions={materialOptions}
           activityTypes={activityTypes}
           readOnly={readOnly}
-          onAddSession={() => handleAddSession(groupIdx)}
-          onUpdateSession={(sIdx, updated) =>
-            handleUpdateSession(groupIdx, sIdx, updated)
+          onAddSession={() =>
+            handleAddSession(
+              Math.min(activeGroupIdx, referenceData.length - 1),
+            )
           }
-          onRemoveSession={(sIdx) => handleRemoveSession(groupIdx, sIdx)}
+          onUpdateSession={(sIdx, updated) =>
+            handleUpdateSession(
+              Math.min(activeGroupIdx, referenceData.length - 1),
+              sIdx,
+              updated,
+            )
+          }
+          onRemoveSession={(sIdx) =>
+            handleRemoveSession(
+              Math.min(activeGroupIdx, referenceData.length - 1),
+              sIdx,
+            )
+          }
         />
-      ))}
+      ) : (
+        <div className="bg-white border border-[#e2e8f0] rounded-[10px] py-10 text-center flex flex-col items-center gap-3">
+          <span className="text-[13px] text-[#6b7280]">
+            Chưa có nhóm lớp học nào được thiết lập.
+          </span>
+          {!readOnly && (
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={handleOpenAddGroupModal}
+              className="rounded-lg font-medium"
+            >
+              Thêm lớp học
+            </Button>
+          )}
+        </div>
+      )}
+
+      <Modal
+        title="Thêm nhóm lớp học mới"
+        open={addGroupModalOpen}
+        onCancel={() => setAddGroupModalOpen(false)}
+        onOk={handleConfirmAddGroup}
+        confirmLoading={addingGroup}
+        okText="Thêm lớp học"
+        cancelText="Hủy"
+      >
+        <div className="flex flex-col gap-4 py-2">
+          <div>
+            <div className="text-[12px] font-semibold text-[#374151] mb-1.5">
+              Chọn từ danh sách lớp có sẵn
+            </div>
+            <Select
+              allowClear
+              placeholder="Chọn nhóm lớp (VD: Lớp buổi tối, Thực hành...)"
+              className="w-full"
+              value={selectedExistingGroupId}
+              onChange={(val) => {
+                setSelectedExistingGroupId(val || null);
+                if (val) setNewGroupName("");
+              }}
+              options={availableScheduleGroups
+                .filter(
+                  (g) =>
+                    !(referenceData || []).some(
+                      (rg) => Number(rg?.schedule_group?.id) === Number(g.id),
+                    ),
+                )
+                .map((g) => ({label: g.name, value: g.id}))}
+            />
+          </div>
+
+          <div>
+            <div className="text-[12px] font-semibold text-[#374151] mb-1.5">
+              Hoặc tạo tên lớp học mới
+            </div>
+            <Input
+              placeholder="VD: Lớp buổi tối, Lớp chất lượng cao..."
+              value={newGroupName}
+              onChange={(e) => {
+                setNewGroupName(e.target.value);
+                if (e.target.value) setSelectedExistingGroupId(null);
+              }}
+              onPressEnter={handleConfirmAddGroup}
+            />
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

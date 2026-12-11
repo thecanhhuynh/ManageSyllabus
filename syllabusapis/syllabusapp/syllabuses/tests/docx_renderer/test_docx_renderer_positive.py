@@ -522,4 +522,64 @@ class RunColorTestCase(TestCase):
         self.assertIsNotNone(color_el)
         self.assertEqual(color_el.get(f"{{{W_NS}}}val"), "000000")
 
+    def test_preview_sections_excludes_deleted_block_before_saving(self):
+        from docx import Document
+        from handlers.shell_renderer import ShellDocxRenderer
+        from syllabuses.models import TemplateBlock, TemplateTextSubSection
+
+        TemplateTextSubSection.objects.create(
+            main_section=self.main_sec,
+            name="Muc Giu Lai",
+            code="KEEP_BLK",
+            type="text",
+            position=1,
+        )
+        TemplateTextSubSection.objects.create(
+            main_section=self.main_sec,
+            name="Muc Da Xoa",
+            code="DELETED_BLK",
+            type="text",
+            position=2,
+        )
+        TemplateBlock.objects.create(
+            template=self.template,
+            code="KEEP_BLK",
+            name="Muc Giu Lai",
+            block_type="text",
+            xml_template='<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:t>NOI_DUNG_GIU_LAI</w:t></w:r></w:p>',
+            config={"code": "KEEP_BLK"},
+            position=1,
+            is_active=True,
+        )
+        TemplateBlock.objects.create(
+            template=self.template,
+            code="DELETED_BLK",
+            name="Muc Da Xoa",
+            block_type="text",
+            xml_template='<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:t>NOI_DUNG_DA_XOA</w:t></w:r></w:p>',
+            config={"code": "DELETED_BLK"},
+            position=2,
+            is_active=True,
+        )
+        preview_layout = {
+            "preview_sections": [
+                {
+                    "id": self.main_sec.id,
+                    "code": self.main_sec.code,
+                    "name": self.main_sec.name,
+                    "position": 1,
+                    "sub_sections": [
+                        {"code": "KEEP_BLK", "name": "Muc Giu Lai", "position": 1}
+                    ],
+                }
+            ]
+        }
+        out_buf = ShellDocxRenderer().render(
+            template=self.template,
+            block_layout_override=preview_layout,
+        )
+        rendered_text = "\n".join(p.text for p in Document(out_buf).paragraphs)
+        self.assertIn("NOI_DUNG_GIU_LAI", rendered_text)
+        self.assertNotIn("NOI_DUNG_DA_XOA", rendered_text)
+
 

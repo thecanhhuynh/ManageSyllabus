@@ -1,10 +1,20 @@
 import React from "react";
-import { Modal, Button } from "antd";
-import { FileWordOutlined, DownloadOutlined, EyeOutlined } from "@ant-design/icons";
+import { Modal, Button, Spin } from "antd";
+import {
+  FileWordOutlined,
+  DownloadOutlined,
+  ReloadOutlined,
+  EyeOutlined,
+} from "@ant-design/icons";
 
+/**
+ * Modal xem trước tổng thể file DOCX được render trực tiếp từ backend theo thiết kế Figma.
+ */
 const DocxPreviewModal = ({
   open,
   onClose,
+  templateName = "",
+  templateVersion = "",
   previewUrl,
   hasRendered,
   actionLoading,
@@ -12,89 +22,91 @@ const DocxPreviewModal = ({
   onDownloadDocx,
   docxContainerRef,
 }) => {
+  const titleSuffix = [templateName, templateVersion].filter(Boolean).join(" ");
+  const modalTitle = titleSuffix
+    ? `Bản xem trước DOCX — ${titleSuffix}`
+    : "Bản xem trước DOCX";
+
   return (
     <Modal
       open={open}
       onCancel={onClose}
-      width="90vw"
+      width="min(92vw, 1180px)"
       centered
       zIndex={1100}
-      style={{ top: 20 }}
-      styles={{ body: { height: "82vh", padding: "12px", overflow: "hidden" } }}
+      footer={null}
+      styles={{
+        header: { marginBottom: 16 },
+        body: { padding: 0, overflow: "hidden" },
+      }}
       title={
-        <div className="flex items-center justify-between pr-8">
-          <span className="font-bold text-gray-800 flex items-center gap-2">
-            <FileWordOutlined className="text-blue-600" />
-            Bản xem trước đề cương DOCX
+        <div className="flex flex-wrap items-center justify-between gap-3 pr-8">
+          <span className="text-[18px] font-bold text-[#1f2937] truncate">
+            {modalTitle}
           </span>
-          <Button
-            type="primary"
-            icon={<DownloadOutlined />}
-            onClick={onDownloadDocx}
-            disabled={!previewUrl}
-            className="bg-emerald-600 hover:bg-emerald-700"
-          >
-            Tải xuống DOCX
-          </Button>
-        </div>
-      }
-      footer={[
-        <Button key="close" onClick={onClose}>
-          Đóng
-        </Button>,
-        <Button
-          key="download"
-          type="primary"
-          icon={<DownloadOutlined />}
-          onClick={onDownloadDocx}
-          disabled={!previewUrl}
-          className="bg-emerald-600 hover:bg-emerald-700"
-        >
-          Tải xuống DOCX
-        </Button>,
-      ]}
-    >
-      <div style={{ height: "72vh" }}>
-        {!hasRendered && !actionLoading && (
-          <div className="text-center py-16 bg-slate-50 rounded-lg border border-dashed border-gray-300">
-            <FileWordOutlined className="text-4xl text-gray-400 mb-3" />
-            <p className="text-sm text-gray-600 font-medium">
-              Chưa có bản xem trước DOCX.
-            </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={() => onRenderDocx && onRenderDocx()}
+              loading={actionLoading}
+              className="h-9 px-4 rounded-[8px] font-medium text-[#1f2937]"
+            >
+              Làm mới bản xem trước
+            </Button>
             <Button
               type="primary"
-              icon={<EyeOutlined />}
-              onClick={onRenderDocx}
-              loading={actionLoading}
+              icon={<DownloadOutlined />}
+              onClick={onDownloadDocx}
+              disabled={!previewUrl}
+              style={{
+                backgroundColor: previewUrl ? "#16a34a" : undefined,
+                borderColor: previewUrl ? "#16a34a" : undefined,
+              }}
+              className="h-9 px-4 rounded-[8px] font-semibold"
             >
-              Render DOCX ngay
+              Tải xuống .docx
             </Button>
           </div>
-        )}
-        <div
-          className={`docx-preview-scroll-container ${!hasRendered ? "hidden" : "block"}`}
-          style={{
-            width: "100%",
-            height: "100%",
-            minHeight: "700px",
-            maxHeight: "800px",
-            overflow: "auto",
-            padding: "20px",
-            backgroundColor: "#f0f2f5",
-            boxSizing: "border-box",
-          }}
-        >
-          <div
-            ref={docxContainerRef}
-            className="docx-preview-container"
-            style={{
-              margin: "0 auto",
-              width: "max-content",
-              minWidth: "100%",
-            }}
-          />
         </div>
-      </div>
+      }
+    >
+      <Spin spinning={actionLoading} tip="Đang tạo bản xem trước DOCX...">
+        <div className="bg-[#f1f5f9] rounded-[12px] p-4 h-[76vh] min-h-[520px] flex flex-col">
+          {!hasRendered && !actionLoading && (
+            <div className="flex-1 flex flex-col items-center justify-center bg-white rounded-[10px] border border-dashed border-[#cbd5e1] p-8 text-center">
+              <FileWordOutlined className="text-[40px] text-[#94a3b8] mb-3" />
+              <p className="text-[14px] text-[#4b5563] font-medium mb-4">
+                Chưa có bản xem trước DOCX.
+              </p>
+              <Button
+                type="primary"
+                icon={<EyeOutlined />}
+                onClick={() => onRenderDocx && onRenderDocx()}
+                loading={actionLoading}
+                className="h-9 px-4 rounded-[8px] font-medium"
+              >
+                Render DOCX ngay
+              </Button>
+            </div>
+          )}
+
+          <div
+            className={`docx-preview-scroll-container flex-1 overflow-auto rounded-[10px] ${
+              !hasRendered ? "hidden" : "block"
+            }`}
+          >
+            <div
+              ref={docxContainerRef}
+              className="docx-preview-container"
+              style={{
+                margin: "0 auto",
+                width: "max-content",
+                minWidth: "100%",
+              }}
+            />
+          </div>
+        </div>
+      </Spin>
     </Modal>
   );
 };

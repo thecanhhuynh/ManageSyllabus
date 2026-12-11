@@ -3,7 +3,6 @@ import {
   message,
   Select,
   Space,
-  Tag,
   Tooltip,
   Tabs,
   Modal,
@@ -16,15 +15,18 @@ import {
   EditOutlined,
   DownloadOutlined,
   CheckCircleOutlined,
-  ClockCircleOutlined,
 } from "@ant-design/icons";
-import MySpinner from "../../components/MySpinner";
+import MySpinner from "../../components/common/LoadingSpinner";
 import LazySelect from "../../components/common/LazySelect";
+import StatusTag from "../../components/common/StatusTag";
 import {useNavigate} from "react-router-dom";
 import {MyUserContext} from "../../config/contexts/MyContext";
 import SignatureService from "../../services/signatureService";
-import CleanInput from "../../components/CleanInput";
+import CleanInput from "../../components/common/CleanInput";
 
+/**
+ * Trang chủ hiển thị danh sách đề cương theo từng chương trình đào tạo, hỗ trợ tìm kiếm, lọc, phê duyệt nhanh và xuất file Word.
+ */
 const Home = () => {
   const [user] = useContext(MyUserContext);
   const [exportingId, setExportingId] = useState(null);
@@ -46,47 +48,54 @@ const Home = () => {
 
   const nav = useNavigate();
 
+  /**
+   * Gọi API tải một trang đề cương của một chương trình đào tạo theo bộ lọc hiện tại.
+   * @param {string|number} tabId - ID chương trình đào tạo.
+   * @param {number} [pageToLoad=1] - Số trang cần tải.
+   */
+  const fetchSyllabusesPage = async (tabId, pageToLoad = 1) => {
+    let url = `${endpoints["syllabuses-programs"](tabId)}?page=${pageToLoad}`;
+    if (q && q.trim()) url += `&q=${encodeURIComponent(q.trim())}`;
+    if (facultyId) url += `&faculty=${facultyId}`;
+    if (subjectId) url += `&subject=${subjectId}`;
+
+    const res = await authApis().get(url);
+    if (res.status !== 200) {
+      throw new Error("Tải danh sách đề cương môn học thất bại");
+    }
+    const newData = res.data.results || res.data || [];
+    const total =
+      typeof res.data.count === "number" ? res.data.count : newData.length;
+    return {
+      items: newData,
+      total,
+      page: pageToLoad,
+      hasNext: res.data.next != null,
+      loading: false,
+    };
+  };
+
+  /**
+   * Tải danh sách đề cương cho một tab và cập nhật vào tabCache.
+   * @param {string|number} tabId - ID chương trình đào tạo đang chọn.
+   * @param {number} [pageToLoad=1] - Số trang cần tải.
+   */
   const loadSyllabuses = async (tabId, pageToLoad = 1) => {
+    const key = tabId.toString();
     setTabCache((prev) => ({
       ...prev,
-      [tabId]: {...prev[tabId], loading: true},
+      [key]: {...prev[key], loading: true},
     }));
 
     try {
-      let url = `${endpoints["syllabuses-programs"](tabId)}?page=${pageToLoad}`;
-
-      if (q && q.trim()) {
-        url += `&q=${encodeURIComponent(q.trim())}`;
-      }
-      if (facultyId) {
-        url += `&faculty=${facultyId}`;
-      }
-      if (subjectId) {
-        url += `&subject=${subjectId}`;
-      }
-      const res = await authApis().get(url);
-      if (res.status === 200) {
-        const newData = res.data.results || res.data || [];
-        const hasNext = res.data.next != null;
-        const total = res.data.count || newData.length;
-        setTabCache((prev) => ({
-          ...prev,
-          [tabId]: {
-            items: newData,
-            total: total,
-            page: pageToLoad,
-            hasNext: hasNext,
-            loading: false,
-          },
-        }));
-      } else {
-        message.error("Tải danh sách đề cương môn học thất bại");
-      }
+      const cacheEntry = await fetchSyllabusesPage(key, pageToLoad);
+      setTabCache((prev) => ({...prev, [key]: cacheEntry}));
     } catch (error) {
       console.error(error);
+      message.error("Tải danh sách đề cương môn học thất bại");
       setTabCache((prev) => ({
         ...prev,
-        [tabId]: {
+        [key]: {
           items: [],
           total: 0,
           page: pageToLoad,
@@ -97,25 +106,70 @@ const Home = () => {
     }
   };
 
+  /**
+   * Tải trước trang đầu và tổng số lượng đề cương cho toàn bộ danh sách tab CTĐT đang hiển thị.
+   * @param {Array<object>} programList - Danh sách chương trình đào tạo cần tải số lượng.
+   */
+  const prefetchPrograms = async (programList) => {
+    if (!programList || programList.length === 0) return;
+
+    setTabCache((prev) => {
+      const next = {...prev};
+      programList.forEach((prog) => {
+        const key = prog.id.toString();
+        next[key] = {...next[key], loading: true};
+      });
+      return next;
+    });
+
+    const settledList = await Promise.allSettled(
+      programList.map((prog) => fetchSyllabusesPage(prog.id.toString(), 1)),
+    );
+
+    setTabCache((prev) => {
+      const next = {...prev};
+      programList.forEach((prog, idx) => {
+        const key = prog.id.toString();
+        const settled = settledList[idx];
+        if (settled.status === "fulfilled") {
+          next[key] = settled.value;
+          return;
+        }
+        next[key] = {
+          items: [],
+          total: 0,
+          page: 1,
+          hasNext: false,
+          loading: false,
+        };
+      });
+      return next;
+    });
+  };
+
+  /**
+   * Tải danh sách chương trình đào tạo có phân trang và tải trước số lượng đề cương cho tất cả các tab.
+   * @param {number} page - Số trang chương trình đào tạo cần tải.
+   */
   const loadPrograms = async (page) => {
     try {
       const res = await authApis().get(
         `${endpoints["training-programs"]}?page=${page}`,
       );
 
-      const newPrograms = res.data.results;
+      const newPrograms = res.data.results || [];
       setHasMorePrograms(res.data.next != null);
       setProgramPage(page);
       if (page === 1) {
         setPrograms(newPrograms);
         if (newPrograms.length > 0) {
-          const firstTabId = newPrograms[0].id.toString();
-          setActiveTab(firstTabId);
-          loadSyllabuses(firstTabId, 1);
+          setActiveTab(newPrograms[0].id.toString());
+          prefetchPrograms(newPrograms);
         }
-      } else {
-        setPrograms((prev) => [...prev, ...newPrograms]);
+        return;
       }
+      setPrograms((prev) => [...prev, ...newPrograms]);
+      prefetchPrograms(newPrograms);
     } catch (error) {
       console.error("Lỗi tải chương trình", error);
     }
@@ -134,6 +188,10 @@ const Home = () => {
     }
   };
 
+  /**
+   * Xuất và tải xuống tệp Word (.docx) chính thức cho đề cương đã được phê duyệt.
+   * @param {object|number|string} itemOrId - Đối tượng đề cương hoặc ID của đề cương.
+   */
   const handleExportDocx = async (itemOrId) => {
     const syllabusId = typeof itemOrId === "object" ? itemOrId.id : itemOrId;
     const isApproved = typeof itemOrId === "object"
@@ -214,6 +272,9 @@ const Home = () => {
     setQuickApproveModal({open: true, item, loading: false});
   };
 
+  /**
+   * Xác nhận phê duyệt nhanh đề cương đang chọn và tải lại danh sách ở tab hiện tại.
+   */
   const handleConfirmQuickApprove = async () => {
     const item = quickApproveModal.item;
     if (!item) return;
@@ -241,17 +302,20 @@ const Home = () => {
   }, [user, nav]);
 
   useEffect(() => {
-    let timer = setTimeout(() => {
-      if (activeTab) {
-        setTabCache({});
-        loadSyllabuses(activeTab, 1);
-      }
-    }, 500);
+    if (programs.length === 0) return undefined;
+    const timer = setTimeout(() => {
+      prefetchPrograms(programs);
+    }, 400);
 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, facultyId, subjectId]);
 
+  /**
+   * Kiểm tra người dùng hiện tại có đủ quyền phê duyệt nhanh đề cương đã cho hay không.
+   * @param {object} item - Bản ghi đề cương cần kiểm tra.
+   * @returns {boolean} True nếu được phép phê duyệt.
+   */
   const canApproveItem = (item) => {
     if (!isFacultyLeader) return false;
     if (item.status !== "Submitted" || item.is_approved) return false;
@@ -269,72 +333,47 @@ const Home = () => {
 
   const columns = [
     {
-      title: "Mã môn",
+      title: "Mã HP",
       key: "subject_code",
-      width: 110,
+      width: 120,
       render: (_, record) => {
         const code = record.subject_code || record.subject?.code;
         return (
-          <div style={{minWidth: 80, whiteSpace: "nowrap"}}>
-            <Tag color="blue" style={{fontWeight: 600}}>
-              {code || "N/A"}
-            </Tag>
+          <span className="text-[#1890ff] font-semibold whitespace-nowrap">
+            {code || "N/A"}
+          </span>
+        );
+      },
+    },
+    {
+      title: "Tên Đề cương Môn học",
+      key: "name",
+      width: 340,
+      render: (_, record) => {
+        const subjectName = record.subject_name || record.subject?.name;
+        const showSubjectSubtitle =
+          subjectName && subjectName.trim() !== (record.name || "").trim();
+        return (
+          <div style={{minWidth: 240, wordBreak: "normal"}}>
+            <div
+              className="text-[#374151] font-medium"
+              onClick={() => nav(`/syllabuses/${record.id}`)}
+            >
+              {record.name}
+            </div>
+            {showSubjectSubtitle && (
+              <div className="text-[12px] text-[#6b7280] mt-0.5">
+                Học phần: {subjectName}
+              </div>
+            )}
           </div>
         );
       },
     },
     {
-      title: "Tên Đề cương / Học phần",
-      key: "name",
-      width: 320,
-      render: (_, record) => (
-        <div style={{minWidth: 260, wordBreak: "normal"}}>
-          <div
-            style={{
-              fontWeight: 600,
-              color: "#1f2937",
-              fontSize: 14,
-              cursor: "pointer",
-              wordBreak: "normal",
-              overflowWrap: "break-word",
-            }}
-            onClick={() => nav(`/syllabuses/${record.id}`)}
-          >
-            {record.name}
-          </div>
-          <div
-            style={{
-              fontSize: 12,
-              color: "#6b7280",
-              marginTop: 2,
-              wordBreak: "normal",
-              overflowWrap: "break-word",
-            }}
-          >
-            Học phần: {record.subject_name || record.subject?.name || "N/A"}
-          </div>
-          {record.training_programs && record.training_programs.length > 0 && (
-            <div
-              style={{marginTop: 4, display: "flex", flexWrap: "wrap", gap: 4}}
-            >
-              {record.training_programs.map((tp) => (
-                <Tag
-                  key={tp.id}
-                  color="purple"
-                  style={{fontSize: 11, margin: 0, whiteSpace: "nowrap"}}
-                >
-                  {tp.name}-{tp.academic_year}
-                </Tag>
-              ))}
-            </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      title: "Giảng viên biên soạn",
+      title: "Giảng viên",
       key: "lecturer",
-      width: 200,
+      width: 210,
       render: (_, record) => {
         const lecName =
           record.lecturer_name ||
@@ -343,9 +382,9 @@ const Home = () => {
             : "N/A");
         return (
           <div style={{minWidth: 150, wordBreak: "normal"}}>
-            <div style={{fontWeight: 500, color: "#374151"}}>{lecName}</div>
+            <div className="text-[#374151] font-medium">{lecName}</div>
             {record.created_date && (
-              <div style={{fontSize: 11, color: "#9ca3af", marginTop: 2}}>
+              <div className="text-[12px] text-[#9ca3af] mt-0.5">
                 Tạo: {new Date(record.created_date).toLocaleDateString("vi-VN")}
               </div>
             )}
@@ -356,7 +395,7 @@ const Home = () => {
     {
       title: "Trạng thái",
       key: "status",
-      width: 150,
+      width: 160,
       render: (_, record) => {
         const isApproved = Boolean(
           record.is_approved || record.status === "Approved",
@@ -370,48 +409,40 @@ const Home = () => {
                   : "Đề cương đã được phê duyệt"
               }
             >
-              <Tag color="success" icon={<CheckCircleOutlined />}>
-                Đã phê duyệt
-              </Tag>
+              <span>
+                <StatusTag status="approved" label="Đã phê duyệt" />
+              </span>
             </Tooltip>
           );
         }
         if (record.status === "Submitted") {
-          return (
-            <Tag color="warning" icon={<ClockCircleOutlined />}>
-              Chờ phê duyệt
-            </Tag>
-          );
+          return <StatusTag status="pending" label="Chờ phê duyệt" />;
         }
-        return (
-          <Tag color="default" icon={<ClockCircleOutlined />}>
-            Bản nháp
-          </Tag>
-        );
+        return <StatusTag status="draft" label="Bản nháp" />;
       },
     },
     {
       title: "Người phê duyệt",
       key: "approver",
-      width: 180,
+      width: 190,
       render: (_, record) => {
         const isApproved = Boolean(
           record.is_approved || record.status === "Approved",
         );
         if (!isApproved) {
           return (
-            <span style={{color: "#9ca3af", fontStyle: "italic"}}>
+            <span className="text-[#9ca3af] italic text-[13px]">
               Chưa phê duyệt
             </span>
           );
         }
         return (
           <div>
-            <div style={{fontWeight: 600, color: "#16a34a"}}>
+            <div className="text-[#374151] font-medium">
               {record.approved_by_name || "Lãnh đạo Khoa"}
             </div>
             {record.approved_date && (
-              <div style={{fontSize: 11, color: "#6b7280"}}>
+              <div className="text-[12px] text-[#6b7280]">
                 {record.approved_date}
               </div>
             )}
@@ -422,7 +453,7 @@ const Home = () => {
     {
       title: "Thao tác",
       key: "actions",
-      width: 250,
+      width: 280,
       fixed: "right",
       render: (_, item) => {
         const canApprove = canApproveItem(item);
@@ -437,6 +468,7 @@ const Home = () => {
                 icon={<EditOutlined />}
                 type="primary"
                 ghost
+                className="rounded-[6px] font-medium"
                 onClick={() => nav(`/syllabuses/${item.id}`)}
               >
                 Chỉnh sửa
@@ -448,6 +480,7 @@ const Home = () => {
                   size="small"
                   type="primary"
                   icon={<CheckCircleOutlined />}
+                  className="rounded-[6px] font-medium"
                   style={{backgroundColor: "#16a34a", borderColor: "#16a34a"}}
                   onClick={() => handleQuickApprove(item)}
                 >
@@ -462,15 +495,23 @@ const Home = () => {
                   : "Đề cương chưa được phê duyệt"
               }
             >
-              <Button
-                size="small"
-                icon={<DownloadOutlined />}
-                loading={exportingId === item.id}
-                style={{color: "#52c41a", borderColor: "#52c41a"}}
-                onClick={() => handleExportDocx(item)}
-              >
-                Xuất file
-              </Button>
+              <span>
+                <Button
+                  size="small"
+                  icon={<DownloadOutlined />}
+                  disabled={!isApproved}
+                  loading={exportingId === item.id}
+                  className="rounded-[6px] font-medium"
+                  style={
+                    isApproved
+                      ? {color: "#16a34a", borderColor: "#16a34a"}
+                      : undefined
+                  }
+                  onClick={() => handleExportDocx(item)}
+                >
+                  Xuất file
+                </Button>
+              </span>
             </Tooltip>
           </Space>
         );
@@ -481,57 +522,57 @@ const Home = () => {
   if (!user) return null;
 
   return (
-    <div style={{maxWidth: 1200, margin: "40px auto", padding: "0 20px"}}>
-      <Space direction="vertical" size="large" style={{width: "100%"}}>
-        <div
-          style={{
-            display: "flex",
-            gap: 12,
-            flexWrap: "wrap",
-            alignItems: "center",
-          }}
-        >
-          <div style={{flex: "1 1 250px", minWidth: 200}}>
-            <CleanInput
-              placeholder="Tìm kiếm đề cương..."
-              prefix={<SearchOutlined />}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              style={{width: "100%", borderRadius: 20}}
-              allowClear
-            />
-          </div>
-          <LazySelect
-            endpoint={endpoints["faculties"]}
-            placeholder="Chọn Khoa"
-            style={{flex: "1 1 180px", minWidth: 150}}
-            allowClear
-            value={facultyId}
-            onChange={setFacultyId}
-          />
-          <LazySelect
-            endpoint={endpoints["subjects"]}
-            placeholder="Chọn môn học"
-            style={{flex: "1 1 180px", minWidth: 150}}
-            allowClear
-            value={subjectId}
-            onChange={setSubjectId}
-          />
+    <div className="w-full pb-8">
+      <div className="mb-[20px]">
+        <h1 className="text-[22px] font-bold text-[#1f2937] m-0">
+          Quản lý Đề cương Môn học
+        </h1>
+        <p className="text-[13px] text-[#6b7280] mt-1 mb-0">
+          Tra cứu, biên soạn, phê duyệt và xuất file DOCX đề cương theo chương trình đào tạo
+        </p>
+      </div>
 
-          <Select
-            placeholder="Lọc trạng thái"
-            style={{flex: "1 1 160px", minWidth: 140}}
+      <div className="ms-home-filter-bar flex flex-wrap items-center gap-3 mb-[20px]">
+        <div className="flex-1 min-w-[260px]">
+          <CleanInput
+            placeholder="Tìm kiếm đề cương..."
+            prefix={<SearchOutlined className="text-[#9ca3af]" />}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
             allowClear
-            value={statusFilter}
-            onChange={(val) => setStatusFilter(val || "all")}
-          >
-            <Select.Option value="all">Tất cả trạng thái</Select.Option>
-            <Select.Option value="Approved">Đã phê duyệt</Select.Option>
-            <Select.Option value="Submitted">Chờ phê duyệt</Select.Option>
-            <Select.Option value="Draft">Bản nháp</Select.Option>
-          </Select>
+          />
         </div>
+        <LazySelect
+          endpoint={endpoints["faculties"]}
+          placeholder="Chọn Khoa"
+          style={{width: 210}}
+          allowClear
+          value={facultyId}
+          onChange={setFacultyId}
+        />
+        <LazySelect
+          endpoint={endpoints["subjects"]}
+          placeholder="Chọn môn học"
+          style={{width: 220}}
+          allowClear
+          value={subjectId}
+          onChange={setSubjectId}
+        />
+        <Select
+          placeholder="Tất cả trạng thái"
+          style={{width: 195}}
+          allowClear
+          value={statusFilter}
+          onChange={(val) => setStatusFilter(val || "all")}
+        >
+          <Select.Option value="all">Tất cả trạng thái</Select.Option>
+          <Select.Option value="Approved">Đã phê duyệt</Select.Option>
+          <Select.Option value="Submitted">Chờ phê duyệt</Select.Option>
+          <Select.Option value="Draft">Bản nháp</Select.Option>
+        </Select>
+      </div>
 
+      <div className="ms-home-card bg-white border border-[#e2e8f0] rounded-[12px] overflow-hidden">
         <Tabs
           activeKey={activeTab}
           onChange={handleTabChange}
@@ -544,10 +585,11 @@ const Home = () => {
             )
           }
           items={programs.map((prog) => {
-            const currentCache = tabCache[prog.id] || {};
+            const currentCache = tabCache[prog.id.toString()] || {};
             const items = currentCache.items || [];
             const isLoading = currentCache.loading;
             const isFirstLoad = isLoading && currentCache.page === 1;
+            const tabTotal = currentCache.total;
 
             const displayItems = items.filter((item) => {
               if (!statusFilter || statusFilter === "all") return true;
@@ -562,13 +604,20 @@ const Home = () => {
               return true;
             });
 
+            const tabLabel =
+              typeof tabTotal === "number"
+                ? `${prog.name} - ${prog.academic_year} (${tabTotal})`
+                : `${prog.name} - ${prog.academic_year}`;
+
             return {
-              label: prog.name + "-" + prog.academic_year,
+              label: tabLabel,
               key: prog.id.toString(),
               children: (
-                <div style={{minHeight: 300, marginTop: 16}}>
+                <div>
                   {isFirstLoad ? (
-                    <MySpinner />
+                    <div className="py-16">
+                      <MySpinner />
+                    </div>
                   ) : (
                     <Table
                       rowKey="id"
@@ -579,11 +628,14 @@ const Home = () => {
                         current: currentCache.page || 1,
                         pageSize: 10,
                         total: currentCache.total || displayItems.length,
-                        showTotal: (total) => `Tổng cộng ${total} đề cương`,
+                        showTotal: (total, range) =>
+                          total > 0
+                            ? `Hiển thị ${range[0]}–${range[1]} trong tổng số ${total} đề cương`
+                            : "Chưa có đề cương nào",
                         showSizeChanger: false,
                         onChange: (newPage) => loadSyllabuses(prog.id, newPage),
                       }}
-                      scroll={{x: 1240}}
+                      scroll={{x: 1180}}
                     />
                   )}
                 </div>
@@ -591,45 +643,45 @@ const Home = () => {
             };
           })}
         />
+      </div>
 
-        <Modal
-          title={<span>🛡️ Xác nhận Phê duyệt nhanh đề cương</span>}
-          open={quickApproveModal.open}
-          onCancel={() =>
-            setQuickApproveModal({open: false, item: null, loading: false})
-          }
-          onOk={handleConfirmQuickApprove}
-          confirmLoading={quickApproveModal.loading}
-          okText="Xác nhận duyệt"
-          cancelText="Đóng"
-        >
-          <div style={{lineHeight: 1.8}}>
-            <p style={{margin: "0 0 8px 0"}}>
-              Bạn có chắc muốn phê duyệt đề cương:{" "}
-              <strong>{quickApproveModal.item?.name}</strong>?
-            </p>
-            <p style={{margin: "0 0 12px 0", color: "#6b7280", fontSize: 13}}>
-              Giảng viên biên soạn:{" "}
-              <strong>{quickApproveModal.item?.lecturer_name}</strong> | Môn:{" "}
-              <strong>{quickApproveModal.item?.subject_name}</strong>
-            </p>
-            <div
-              style={{
-                background: "#f0fdf4",
-                border: "1px solid #bbf7d0",
-                padding: 12,
-                borderRadius: 8,
-                fontSize: 13,
-                color: "#166534",
-              }}
-            >
-              Chữ ký cá nhân trong hồ sơ của bạn ({user?.last_name}{" "}
-              {user?.first_name}) sẽ được tự động đóng dấu vào bảng chữ ký ở
-              chân trang khi xuất file Word.
-            </div>
+      <Modal
+        title={<span>🛡️ Xác nhận Phê duyệt nhanh đề cương</span>}
+        open={quickApproveModal.open}
+        onCancel={() =>
+          setQuickApproveModal({open: false, item: null, loading: false})
+        }
+        onOk={handleConfirmQuickApprove}
+        confirmLoading={quickApproveModal.loading}
+        okText="Xác nhận duyệt"
+        cancelText="Đóng"
+      >
+        <div style={{lineHeight: 1.8}}>
+          <p style={{margin: "0 0 8px 0"}}>
+            Bạn có chắc muốn phê duyệt đề cương:{" "}
+            <strong>{quickApproveModal.item?.name}</strong>?
+          </p>
+          <p style={{margin: "0 0 12px 0", color: "#6b7280", fontSize: 13}}>
+            Giảng viên biên soạn:{" "}
+            <strong>{quickApproveModal.item?.lecturer_name}</strong> | Môn:{" "}
+            <strong>{quickApproveModal.item?.subject_name}</strong>
+          </p>
+          <div
+            style={{
+              background: "#f0fdf4",
+              border: "1px solid #bbf7d0",
+              padding: 12,
+              borderRadius: 8,
+              fontSize: 13,
+              color: "#166534",
+            }}
+          >
+            Chữ ký cá nhân trong hồ sơ của bạn ({user?.last_name}{" "}
+            {user?.first_name}) sẽ được tự động đóng dấu vào bảng chữ ký ở
+            chân trang khi xuất file Word.
           </div>
-        </Modal>
-      </Space>
+        </div>
+      </Modal>
     </div>
   );
 };

@@ -369,7 +369,7 @@ class TemplateBlockStyleHelpersTestCase(TestCase):
         table = doc.tables[0]
         header_p = table.rows[0].cells[0].paragraphs[0]
         xml = header_p._p.xml
-        self.assertIn('w:ascii="Arial"', xml)
+        self.assertIn('w:ascii="Calibri"', xml)
         self.assertIn('<w:jc w:val="center"', xml)
         self.assertIn('<w:b', xml)
 
@@ -1946,7 +1946,7 @@ class SampleSyllabusPreviewTestCase(TestCase):
         self.template.save(update_fields=["is_active"])
 
         self.client.force_authenticate(user=self.admin_user)
-        with patch("syllabuses.views.NotifyService.notify_template_updated") as mock_notify, \
+        with patch("services.notify_service.NotifyService.notify_template_updated") as mock_notify, \
              patch("services.synchronize_service.TemplateSyncService.sync") as mock_sync:
             res = self.client.patch(
                 f"/templates/{self.template.id}/style-config/",
@@ -1968,7 +1968,7 @@ class SampleSyllabusPreviewTestCase(TestCase):
         self.template.save(update_fields=["is_active"])
 
         self.client.force_authenticate(user=self.admin_user)
-        with patch("syllabuses.views.NotifyService.notify_template_updated") as mock_notify, \
+        with patch("services.notify_service.NotifyService.notify_template_updated") as mock_notify, \
              patch("services.synchronize_service.TemplateSyncService.sync") as mock_sync:
             res = self.client.patch(
                 f"/templates/{self.template.id}/style-config/",

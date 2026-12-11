@@ -1,12 +1,9 @@
 import React, {useRef, useState, useEffect} from "react";
 import {
   Modal,
-  Tabs,
   Button,
-  Radio,
   Space,
   message,
-  Typography,
   Checkbox,
   Spin,
   Upload,
@@ -20,8 +17,10 @@ import {
 import SignatureService from "../../services/signatureService";
 import {resolveMediaUrl} from "../../utils/mediaUtils";
 
-const {Text} = Typography;
-
+/**
+ * Hộp thoại ký số hỗ trợ vẽ chữ ký trực tiếp trên canvas, tải ảnh chữ ký lên
+ * hoặc chọn chữ ký mẫu đã lưu trong hồ sơ cá nhân.
+ */
 const SignaturePadModal = ({
   visible,
   onCancel,
@@ -118,6 +117,9 @@ const SignaturePadModal = ({
     setHasDrawn(false);
   };
 
+  /**
+   * Kiểm tra định dạng PNG/JPG, giới hạn dung lượng 2MB và đọc tệp ảnh chữ ký sang Data URL.
+   */
   const handleFileProcess = (file) => {
     if (!file) return;
     const isImage =
@@ -140,6 +142,10 @@ const SignaturePadModal = ({
     reader.readAsDataURL(file);
   };
 
+  /**
+   * Xác thực điều kiện cam kết và dữ liệu chữ ký theo tab đang chọn,
+   * tùy chọn lưu làm chữ ký mẫu cá nhân rồi trả dữ liệu chữ ký qua onConfirm.
+   */
   const handleOk = async () => {
     if (!agreed) {
       message.warning("Vui lòng xác nhận cam kết trước khi ký.");
@@ -177,97 +183,18 @@ const SignaturePadModal = ({
     onConfirm(sigData);
   };
 
-  const tabItems = [
-    {
-      key: "draw",
-      label: (
-        <span>
-          <EditOutlined /> Vẽ trực tiếp
-        </span>
-      ),
-      children: (
-        <div>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              marginBottom: 8,
-            }}
-          >
-            <Space>
-              <Text style={{fontSize: 13}}>Mực:</Text>
-              <Radio.Group
-                size="small"
-                value={penColor}
-                onChange={(e) => setPenColor(e.target.value)}
-              >
-                <Radio.Button
-                  value="#002b80"
-                  style={{color: "#002b80", fontWeight: "bold"}}
-                >
-                  Xanh mực
-                </Radio.Button>
-                <Radio.Button
-                  value="#000000"
-                  style={{color: "#000000", fontWeight: "bold"}}
-                >
-                  Đen
-                </Radio.Button>
-              </Radio.Group>
-            </Space>
-            <Button
-              size="small"
-              icon={<DeleteOutlined />}
-              onClick={clearCanvas}
-            >
-              Xóa nét
-            </Button>
-          </div>
-          <div
-            style={{
-              border: "1.5px dashed #cbd5e1",
-              borderRadius: 8,
-              background: "#f8fafc",
-              touchAction: "none",
-              textAlign: "center",
-            }}
-          >
-            <canvas
-              ref={canvasRef}
-              width={460}
-              height={180}
-              onMouseDown={startDrawing}
-              onMouseMove={draw}
-              onMouseUp={stopDrawing}
-              onMouseLeave={stopDrawing}
-              onTouchStart={startDrawing}
-              onTouchMove={draw}
-              onTouchEnd={stopDrawing}
-              style={{cursor: "crosshair", display: "block", margin: "0 auto"}}
-            />
-          </div>
-          <div
-            style={{
-              color: "#94a3b8",
-              fontSize: 12,
-              marginTop: 4,
-              textAlign: "center",
-            }}
-          >
-            Ký bằng chuột, touchpad hoặc bút cảm ứng trên khung viền
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "upload",
-      label: (
-        <span>
-          <UploadOutlined /> Tải ảnh lên
-        </span>
-      ),
-      children: (
-        <div style={{padding: "8px 0"}}>
+  const tabOptions = [
+    {key: "draw", label: "Vẽ trực tiếp", icon: <EditOutlined />},
+    {key: "upload", label: "Tải ảnh lên", icon: <UploadOutlined />},
+    ...(mode !== "profile"
+      ? [{key: "profile", label: "Chữ ký cá nhân", icon: <UserOutlined />}]
+      : []),
+  ];
+
+  const renderActiveContent = () => {
+    if (activeTab === "upload") {
+      return (
+        <div className="py-2">
           {!uploadedImage ? (
             <Upload.Dragger
               accept="image/png,image/jpeg,image/jpg"
@@ -279,47 +206,27 @@ const SignaturePadModal = ({
               style={{
                 padding: "24px 0",
                 background: "#f8fafc",
-                borderRadius: 8,
+                borderRadius: 10,
                 border: "1.5px dashed #cbd5e1",
               }}
             >
-              <p style={{marginBottom: 8}}>
-                <UploadOutlined style={{fontSize: 36, color: "#1890ff"}} />
+              <p className="mb-2">
+                <UploadOutlined style={{fontSize: 32, color: "#1890ff"}} />
               </p>
-              <p
-                style={{
-                  fontSize: 14,
-                  fontWeight: 500,
-                  color: "#1f2937",
-                  margin: "0 0 4px 0",
-                }}
-              >
+              <p className="text-[14px] font-semibold text-[#1f2937] m-0 mb-1">
                 Nhấp chuột hoặc kéo thả ảnh chữ ký vào đây
               </p>
-              <p style={{color: "#94a3b8", fontSize: 12, margin: 0}}>
-                Hỗ trợ định dạng PNG, JPG (hệ thống sẽ tự động tách nền và xén
-                viền)
+              <p className="text-[12px] text-[#6b7280] m-0">
+                Hỗ trợ PNG, JPG tối đa 2MB (tự động tách nền và xén viền)
               </p>
             </Upload.Dragger>
           ) : (
-            <div style={{textAlign: "center"}}>
-              <div
-                style={{
-                  padding: 16,
-                  border: "1.5px dashed #10b981",
-                  borderRadius: 8,
-                  background: "#f0fdf4",
-                  marginBottom: 12,
-                }}
-              >
+            <div className="text-center">
+              <div className="p-4 border border-dashed border-[#16a34a] rounded-[10px] bg-[#f0fdf4] mb-3">
                 <img
                   src={uploadedImage}
                   alt="Signature Preview"
-                  style={{
-                    maxHeight: 130,
-                    maxWidth: "100%",
-                    objectFit: "contain",
-                  }}
+                  className="max-h-[130px] max-w-full object-contain mx-auto"
                 />
               </div>
               <Space>
@@ -331,12 +238,15 @@ const SignaturePadModal = ({
                     return false;
                   }}
                 >
-                  <Button icon={<UploadOutlined />}>Chọn ảnh khác</Button>
+                  <Button icon={<UploadOutlined />} className="h-9 rounded-[8px]">
+                    Chọn ảnh khác
+                  </Button>
                 </Upload>
                 <Button
                   danger
                   icon={<DeleteOutlined />}
                   onClick={() => setUploadedImage(null)}
+                  className="h-9 rounded-[8px]"
                 >
                   Xóa ảnh này
                 </Button>
@@ -344,97 +254,162 @@ const SignaturePadModal = ({
             </div>
           )}
         </div>
-      ),
-    },
-    ...(mode !== "profile"
-      ? [
-          {
-            key: "profile",
-            label: (
-              <span>
-                <UserOutlined /> Chữ ký cá nhân
-              </span>
-            ),
-            children: (
-              <div style={{textAlign: "center", padding: "16px 0"}}>
-                {loadingProfile ? (
-                  <Spin tip="Đang tải chữ ký mẫu..." />
-                ) : savedProfileSig && !profileImgError ? (
-                  <div
-                    style={{
-                      padding: 12,
-                      border: "1px dashed #22c55e",
-                      borderRadius: 8,
-                      background: "#f0fdf4",
-                    }}
-                  >
-                    <img
-                      src={resolveMediaUrl(savedProfileSig)}
-                      alt="Profile Sig"
-                      onError={() => setProfileImgError(true)}
-                      style={{
-                        maxHeight: 120,
-                        maxWidth: "100%",
-                        objectFit: "contain",
-                      }}
-                    />
-                    <div
-                      style={{
-                        color: "#16a34a",
-                        fontSize: 13,
-                        marginTop: 6,
-                        fontWeight: 500,
-                      }}
-                    >
-                      ✓ Đã tìm thấy mẫu chữ ký trong tài khoản của bạn
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{color: "#64748b", padding: 16}}>
-                    Bạn chưa lưu chữ ký mẫu trong hồ sơ cá nhân. Vui lòng vẽ
-                    hoặc tải ảnh ở hai tab bên cạnh.
-                  </div>
-                )}
+      );
+    }
+
+    if (activeTab === "profile") {
+      return (
+        <div className="text-center py-4">
+          {loadingProfile ? (
+            <Spin tip="Đang tải chữ ký mẫu..." />
+          ) : savedProfileSig && !profileImgError ? (
+            <div className="p-4 border border-dashed border-[#16a34a] rounded-[10px] bg-[#f0fdf4]">
+              <img
+                src={resolveMediaUrl(savedProfileSig)}
+                alt="Profile Sig"
+                onError={() => setProfileImgError(true)}
+                className="max-h-[120px] max-w-full object-contain mx-auto"
+              />
+              <div className="text-[#16a34a] text-[13px] mt-2 font-medium">
+                Đã tìm thấy mẫu chữ ký trong tài khoản của bạn
               </div>
-            ),
-          },
-        ]
-      : []),
-  ];
+            </div>
+          ) : (
+            <div className="text-[#6b7280] text-[13px] py-6 bg-[#f8fafc] rounded-[10px] border border-[#e2e8f0]">
+              Bạn chưa lưu chữ ký mẫu trong hồ sơ cá nhân. Vui lòng vẽ hoặc tải ảnh ở hai tab bên cạnh.
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div>
+        <div className="flex items-center justify-between gap-2 mb-2.5">
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] font-medium text-[#6b7280]">Màu mực:</span>
+            {[
+              {value: "#002b80", label: "Xanh mực"},
+              {value: "#000000", label: "Đen"},
+            ].map((opt) => {
+              const isSelected = penColor === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setPenColor(opt.value)}
+                  className={`px-3 py-1 text-[12px] rounded-[6px] transition-colors cursor-pointer select-none ${
+                    isSelected
+                      ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                      : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <Button
+            size="small"
+            icon={<DeleteOutlined />}
+            onClick={clearCanvas}
+            className="rounded-[6px] text-[12px]"
+          >
+            Xóa nét
+          </Button>
+        </div>
+        <div
+          className="border border-dashed border-[#cbd5e1] rounded-[10px] bg-[#f8fafc] text-center"
+          style={{touchAction: "none"}}
+        >
+          <canvas
+            ref={canvasRef}
+            width={460}
+            height={180}
+            onMouseDown={startDrawing}
+            onMouseMove={draw}
+            onMouseUp={stopDrawing}
+            onMouseLeave={stopDrawing}
+            onTouchStart={startDrawing}
+            onTouchMove={draw}
+            onTouchEnd={stopDrawing}
+            style={{cursor: "crosshair", display: "block", margin: "0 auto"}}
+          />
+        </div>
+        <div className="text-[#94a3b8] text-[12px] mt-1.5 text-center">
+          Ký bằng chuột, touchpad hoặc bút cảm ứng trên khung viền
+        </div>
+      </div>
+    );
+  };
 
   return (
     <Modal
-      title={<span>🖋️ {roleTitle}</span>}
+      title={
+        <span className="text-[18px] font-bold text-[#1f2937]">
+          {roleTitle}
+        </span>
+      }
       open={visible}
       onCancel={onCancel}
-      onOk={handleOk}
-      okText={mode === "profile" ? "Lưu chữ ký" : "Xác nhận ký"}
-      cancelText="Hủy"
-      width={520}
+      width={540}
       destroyOnClose
+      footer={
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <Button onClick={onCancel} className="h-9 px-4 rounded-[8px] font-medium">
+            Hủy
+          </Button>
+          <Button
+            type="primary"
+            onClick={handleOk}
+            className="h-9 px-4 rounded-[8px] font-medium"
+          >
+            {mode === "profile" ? "Lưu chữ ký" : "Xác nhận ký"}
+          </Button>
+        </div>
+      }
     >
-      <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
-
-      <div
-        style={{marginTop: 16, borderTop: "1px solid #f1f5f9", paddingTop: 12}}
-      >
-        {mode !== "profile" && activeTab !== "profile" && (
-          <div style={{marginBottom: 8}}>
-            <Checkbox
-              checked={saveAsProfile}
-              onChange={(e) => setSaveAsProfile(e.target.checked)}
+      <div className="flex flex-wrap items-center gap-2 mt-3 mb-4">
+        {tabOptions.map((tab) => {
+          const isSelected = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-3.5 py-1.5 text-[13px] rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer select-none ${
+                isSelected
+                  ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                  : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+              }`}
             >
-              Lưu chữ ký này làm mẫu cá nhân cho các lần sau
-            </Checkbox>
-          </div>
+              {tab.icon}
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {renderActiveContent()}
+
+      <div className="mt-4 pt-3 border-t border-[#e2e8f0] flex flex-col gap-2">
+        {mode !== "profile" && activeTab !== "profile" && (
+          <Checkbox
+            checked={saveAsProfile}
+            onChange={(e) => setSaveAsProfile(e.target.checked)}
+          >
+            Lưu chữ ký này làm mẫu cá nhân cho các lần sau
+          </Checkbox>
         )}
         <Checkbox
           checked={agreed}
           onChange={(e) => setAgreed(e.target.checked)}
         >
-          {mode === "profile"
-            ? "Tôi xác nhận đây là chữ ký cá nhân hợp lệ của tôi dùng cho việc phê duyệt/ban hành đề cương."
-            : "Tôi xác nhận đây là chữ ký hợp lệ của tôi và cam kết chịu trách nhiệm về nội dung đề cương."}
+          <span className="text-[12px] text-[#4b5563]">
+            {mode === "profile"
+              ? "Tôi xác nhận đây là chữ ký cá nhân hợp lệ của tôi dùng cho việc phê duyệt/ban hành đề cương."
+              : "Tôi xác nhận đây là chữ ký hợp lệ của tôi và cam kết chịu trách nhiệm về nội dung đề cương."}
+          </span>
         </Checkbox>
       </div>
     </Modal>

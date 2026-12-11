@@ -21,12 +21,51 @@ import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   SearchOutlined,
+  UndoOutlined,
+  RedoOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import LazySelect from "../../components/common/LazySelect";
+import useHistoryStack from "../../hooks/useHistoryStack";
 
 const {RangePicker} = DatePicker;
 
+const isRecordApproved = (record) =>
+  Boolean(
+    (record?.status === "Approved" || record?.is_approved) &&
+    record?.approved_by,
+  );
+
+const extractApiError = (error, fallback) => {
+  const data = error?.response?.data;
+  if (!data) return fallback;
+  if (typeof data === "string") return data;
+  if (Array.isArray(data.err_msg)) return data.err_msg[0] || fallback;
+  return data.err_msg || data.detail || fallback;
+};
+
+const validateEditionRange = (startD, endD, checkStartPast = true) => {
+  if (!startD || !endD) {
+    return "Vui lòng chọn đầy đủ cả thời gian bắt đầu và kết thúc!";
+  }
+  if (checkStartPast && startD.isBefore(dayjs().startOf("day"))) {
+    return "Ngày bắt đầu không được nằm trong quá khứ!";
+  }
+  if (endD.isBefore(dayjs())) {
+    return "Hạn kết thúc không được nằm trong quá khứ!";
+  }
+  if (!endD.isAfter(startD)) {
+    return "Hạn kết thúc phải sau thời gian bắt đầu!";
+  }
+  if (endD.diff(startD, "day") < 3) {
+    return "Thời hạn kết thúc phải cách thời gian bắt đầu tối thiểu 3 ngày theo quy định BR-03!";
+  }
+  return null;
+};
+
+/**
+ * Trang quản lý danh sách đề cương theo chương trình đào tạo, cho phép tạo mới, phân công giảng viên và cập nhật hạn biên soạn.
+ */
 const SyllabusesProgram = () => {
   const params = useParams();
   const nav = useNavigate();
@@ -38,6 +77,20 @@ const SyllabusesProgram = () => {
   const [total, setTotal] = useState(0);
   const [q, setQ] = useState("");
   const [editingData, setEditingData] = useState({});
+  const {
+    pushSnapshot,
+    undo,
+    redo,
+    reset: resetHistory,
+    canUndo,
+    canRedo,
+  } = useHistoryStack(40);
+  const editingDataRef = useRef(editingData);
+  editingDataRef.current = editingData;
+
+  useEffect(() => {
+    resetHistory({});
+  }, [resetHistory, programId, page]);
 
   const [lecturers, setLecturers] = useState([]);
   const [lecturerPage, setLecturerPage] = useState(1);
@@ -57,6 +110,9 @@ const SyllabusesProgram = () => {
   const [creating, setCreating] = useState(false);
   const [form] = Form.useForm();
 
+  /**
+   * Tải danh sách giảng viên có phân trang và tìm kiếm để hiển thị trong modal phân công.
+   */
   const loadLecturers = useCallback(async () => {
     try {
       setLoading(true);
@@ -76,23 +132,33 @@ const SyllabusesProgram = () => {
     }
   }, [lecturerPage, lecturerQ]);
 
-  const loadSyllabuses = useCallback(async (targetPage = page, query = q) => {
-    try {
-      setLoading(true);
-      let url = `${endpoints["syllabuses-programs"](programId)}?page=${targetPage}`;
-      if (query.trim()) url += `&q=${encodeURIComponent(query.trim())}`;
+  /**
+   * Tải danh sách đề cương thuộc chương trình đào tạo hiện tại theo trang và từ khóa tìm kiếm.
+   * @param {number} [targetPage=page] - Số trang cần tải.
+   * @param {string} [query=q] - Từ khóa lọc theo tên đề cương.
+   */
+  const loadSyllabuses = useCallback(
+    async (targetPage = page, query = q) => {
+      try {
+        setLoading(true);
+        let url = `${endpoints["syllabuses-programs"](programId)}?page=${targetPage}`;
+        if (query.trim()) url += `&q=${encodeURIComponent(query.trim())}`;
 
-      const res = await authApis().get(url);
-      if (res.status === 200) {
-        setSyllabuses(res.data.results || res.data || []);
-        setTotal(res.data.count || (res.data.results ? res.data.results.length : 0));
+        const res = await authApis().get(url);
+        if (res.status === 200) {
+          setSyllabuses(res.data.results || res.data || []);
+          setTotal(
+            res.data.count || (res.data.results ? res.data.results.length : 0),
+          );
+        }
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setLoading(false);
       }
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  }, [programId, page, q]);
+    },
+    [programId, page, q],
+  );
 
   useEffect(() => {
     let timer = setTimeout(() => {
@@ -116,23 +182,66 @@ const SyllabusesProgram = () => {
     setLecturerPage(1);
   }, [lecturerQ]);
 
-  const handleFieldChange = (id, field, value) => {
-    setEditingData((prev) => ({
-      ...prev,
-      [id]: {...prev[id], [field]: value},
-    }));
+  const commitEditingPatch = useCallback(
+    (id, patch) => {
+      const prev = editingDataRef.current;
+      const next = {
+        ...prev,
+        [id]: {...prev[id], ...patch},
+      };
+      setEditingData(next);
+      pushSnapshot(next);
+    },
+    [pushSnapshot],
+  );
+
+  const handleUndo = useCallback(() => {
+    const previous = undo(editingDataRef.current);
+    if (previous !== null) setEditingData(previous);
+  }, [undo]);
+
+  const handleRedo = useCallback(() => {
+    const next = redo(editingDataRef.current);
+    if (next !== null) setEditingData(next);
+  }, [redo]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = (e.target?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea") return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+        return;
+      }
+      if (key === "y" || (key === "z" && e.shiftKey)) {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleUndo, handleRedo]);
+
+  const handleDateFieldChange = (id, field, dateVal) => {
+    const formatted = dateVal ? dateVal.format("YYYY-MM-DDTHH:mm:ss") : null;
+    commitEditingPatch(id, {[field]: formatted});
   };
 
   const handleSelectLecturer = (lecturer) => {
-    handleFieldChange(activeSyllabusId, "lecturer_id", lecturer.id);
-    handleFieldChange(
-      activeSyllabusId,
-      "lecturer_name_temp",
-      `${lecturer.last_name} ${lecturer.first_name}`,
-    );
+    commitEditingPatch(activeSyllabusId, {
+      lecturer_id: lecturer.id,
+      lecturer_name_temp: `${lecturer.last_name} ${lecturer.first_name}`,
+    });
     setIsModalOpen(false);
   };
 
+  /**
+   * Kiểm tra ràng buộc thời hạn và lưu thay đổi phân công giảng viên hoặc deadline cho một đề cương.
+   * @param {object} record - Bản ghi đề cương cần lưu thay đổi.
+   */
   const handleSave = async (record) => {
     const changes = editingData[record.id];
     if (!changes) return message.info("Không có thay đổi nào để lưu");
@@ -140,21 +249,25 @@ const SyllabusesProgram = () => {
     try {
       const payload = {};
       if (changes.lecturer_id) payload.lecturer_id = changes.lecturer_id;
-      if (changes.dates && changes.dates.length === 2) {
-        if (changes.dates[1].isBefore(dayjs())) {
-          return message.error("Hạn kết thúc không được nằm trong quá khứ!");
-        }
-        if (changes.dates[1].diff(changes.dates[0], "day") < 3) {
-          return message.error(
-            "Thời hạn kết thúc phải cách thời gian bắt đầu tối thiểu 3 ngày theo quy định BR-03!",
-          );
-        }
-        payload.start_date_edition = changes.dates[0].format(
-          "YYYY-MM-DDTHH:mm:ss",
+
+      const hasDateChange = "start_date" in changes || "end_date" in changes;
+      if (hasDateChange) {
+        const startRaw =
+          "start_date" in changes
+            ? changes.start_date
+            : record.start_date_edition;
+        const endRaw =
+          "end_date" in changes ? changes.end_date : record.end_date_edition;
+        const startD = startRaw ? dayjs(startRaw) : null;
+        const endD = endRaw ? dayjs(endRaw) : null;
+        const dateErr = validateEditionRange(
+          startD,
+          endD,
+          "start_date" in changes,
         );
-        payload.end_date_edition = changes.dates[1].format(
-          "YYYY-MM-DDTHH:mm:ss",
-        );
+        if (dateErr) return message.error(dateErr);
+        payload.start_date_edition = startD.format("YYYY-MM-DDTHH:mm:ss");
+        payload.end_date_edition = endD.format("YYYY-MM-DDTHH:mm:ss");
       }
 
       await authApis().patch(
@@ -166,11 +279,12 @@ const SyllabusesProgram = () => {
       const newEditingData = {...editingData};
       delete newEditingData[record.id];
       setEditingData(newEditingData);
+      resetHistory(newEditingData);
 
       setPage(1);
       if (page === 1) loadSyllabuses();
     } catch (error) {
-      message.error("Lỗi khi lưu phân công");
+      message.error(extractApiError(error, "Lỗi khi lưu phân công"));
     }
   };
 
@@ -178,12 +292,20 @@ const SyllabusesProgram = () => {
     setIsCreateModalOpen(true);
   };
 
+  /**
+   * Kiểm tra trùng môn học, cảnh báo phân công liên khoa và tạo đề cương mới cho chương trình đào tạo.
+   * @param {object} values - Dữ liệu biểu mẫu tạo đề cương.
+   */
   const handleCreateSyllabus = async (values) => {
     const isSubjectDuplicate = syllabuses.some(
-      (s) => s.subject_id === values.subject_obj || s.subject?.id === values.subject_obj,
+      (s) =>
+        s.subject_id === values.subject_obj ||
+        s.subject?.id === values.subject_obj,
     );
     if (isSubjectDuplicate) {
-      return message.error("Môn học này đã có đề cương trong chương trình đào tạo hiện tại!");
+      return message.error(
+        "Môn học này đã có đề cương trong chương trình đào tạo hiện tại!",
+      );
     }
 
     const assignedLecturer = lecturers.find(
@@ -227,7 +349,14 @@ const SyllabusesProgram = () => {
   };
 
   const lecturerColumns = [
-    {title: "ID", dataIndex: "id", width: 60},
+    {
+      title: "STT",
+      key: "stt",
+      width: 70,
+      render: (_, __, index) => (
+        <span className="text-[#6b7280] font-medium">{index + 1}</span>
+      ),
+    },
     {
       title: "Giảng viên",
       render: (_, record) => (
@@ -259,19 +388,15 @@ const SyllabusesProgram = () => {
     },
   };
 
+  /**
+   * Áp dụng khoảng thời hạn biên soạn hàng loạt cho các đề cương đã chọn theo tùy chọn ghi đè.
+   */
   const handleApplyBulkDeadline = async () => {
     if (!bulkDates || bulkDates.length < 2)
       return message.warning("Vui lòng chọn ngày");
 
-    if (bulkDates[1].isBefore(dayjs())) {
-      return message.error("Hạn kết thúc không được nằm trong quá khứ!");
-    }
-
-    if (bulkDates[1].diff(bulkDates[0], "day") < 3) {
-      return message.error(
-        "Thời hạn kết thúc phải cách thời gian bắt đầu tối thiểu 3 ngày theo quy định BR-03!",
-      );
-    }
+    const bulkErr = validateEditionRange(bulkDates[0], bulkDates[1], true);
+    if (bulkErr) return message.error(bulkErr);
 
     let finalIds = selectedRowKeys;
     if (!overwrite) {
@@ -305,125 +430,217 @@ const SyllabusesProgram = () => {
       setSelectedRowKeys([]);
       setBulkDates(null);
     } catch (error) {
-      message.error("Lỗi cập nhật hàng loạt");
+      message.error(extractApiError(error, "Lỗi cập nhật hàng loạt"));
     }
   };
 
   const columns = [
-    {title: "ID", dataIndex: "id", width: 60},
     {
-      title: "Tên Đề Cương",
-      width: 260,
+      title: "STT",
+      key: "stt",
+      width: 52,
+      align: "center",
+      render: (_, __, index) => (
+        <span className="text-[#6b7280] font-medium tabular-nums">
+          {(page - 1) * 10 + index + 1}
+        </span>
+      ),
+    },
+    {
+      title: "Đề cương",
       render: (_, record) => (
-        <div>
-          <div className="font-semibold text-blue-600">{record.name}</div>
-          <div className="text-xs text-gray-500">{record.subject_name}</div>
+        <div className="min-w-[200px] flex flex-col gap-0.5">
+          <div className="font-semibold text-[#1890ff] leading-snug">
+            {record.name}
+          </div>
+          <div className="text-xs text-[#4b5563]">{record.subject_name}</div>
+          <Tooltip title={record.edit_date || "Chưa có thông tin cập nhật"}>
+            <span className="text-[11px] text-[#9ca3af] italic truncate max-w-[300px] block">
+              {record.edit_date || "Chưa có thông tin cập nhật"}
+            </span>
+          </Tooltip>
         </div>
       ),
     },
     {
       title: "Trạng thái",
       dataIndex: "status",
-      width: 150,
+      width: 128,
       render: (status, record) => {
-        const isApproved = (status === "Approved" || record?.is_approved) && record?.approved_by;
+        const isApproved =
+          (status === "Approved" || record?.is_approved) && record?.approved_by;
         if (isApproved) {
           const approverInfo = record?.approved_by_name
             ? `Được phê duyệt bởi ${record.approved_by_name}${record.approved_date ? ` lúc ${record.approved_date}` : ""}`
             : "Đề cương đã được phê duyệt";
           return (
             <Tooltip title={approverInfo}>
-              <Tag color="green" icon={<CheckCircleOutlined />}>
+              <Tag
+                color="green"
+                icon={<CheckCircleOutlined />}
+                className="m-0 whitespace-nowrap"
+              >
                 Đã phê duyệt
               </Tag>
             </Tooltip>
           );
         }
         if (status === "Submitted") {
-          return <Tag color="blue" icon={<ClockCircleOutlined />}>Chờ phê duyệt</Tag>;
+          return (
+            <Tag
+              color="blue"
+              icon={<ClockCircleOutlined />}
+              className="m-0 whitespace-nowrap"
+            >
+              Chờ phê duyệt
+            </Tag>
+          );
         }
-        return <Tag color="orange" icon={<ClockCircleOutlined />}>Bản nháp</Tag>;
+        return (
+          <Tag
+            color="orange"
+            icon={<ClockCircleOutlined />}
+            className="m-0 whitespace-nowrap"
+          >
+            Bản nháp
+          </Tag>
+        );
       },
     },
     {
       title: "Giảng viên phụ trách",
-      width: 250,
+      width: 220,
       render: (_, record) => {
+        const isApproved = isRecordApproved(record);
         const editData = editingData[record.id];
         const displayName =
           editData?.lecturer_name_temp ||
           record.lecturer_name ||
           "Chưa phân công";
+        const isUnassigned = displayName === "Chưa phân công";
 
         return (
-          <div className="flex items-center justify-between bg-gray-50 px-3 py-1.5 rounded border border-gray-200">
-            <span
-              className="text-[13px] font-medium truncate"
-              title={displayName}
+          <div className="flex items-center justify-between gap-2 bg-[#f8fafc] px-2.5 py-1 rounded-md border border-[#e2e8f0]">
+            <Tooltip title={displayName}>
+              <span
+                className={`text-[13px] min-w-0 flex-1 truncate ${
+                  isUnassigned
+                    ? "text-[#9ca3af] italic"
+                    : "font-medium text-[#1f2937]"
+                }`}
+              >
+                {displayName}
+              </span>
+            </Tooltip>
+            <Tooltip
+              title={
+                isApproved
+                  ? "Đề cương đã phê duyệt — cần hủy duyệt trước khi thay đổi"
+                  : undefined
+              }
             >
-              {displayName}
-            </span>
-            <Button
-              size="small"
-              onClick={() => {
-                setActiveSyllabusId(record.id);
-                setIsModalOpen(true);
-              }}
-            >
-              Phân công
-            </Button>
+              <Button
+                size="small"
+                disabled={isApproved}
+                className="shrink-0 text-xs"
+                onClick={() => {
+                  setActiveSyllabusId(record.id);
+                  setIsModalOpen(true);
+                }}
+              >
+                Phân công
+              </Button>
+            </Tooltip>
           </div>
         );
       },
     },
     {
-      title: "Thời hạn (Start - End)",
-      width: 320,
+      title: "Thời hạn biên soạn",
+      width: 248,
       render: (_, record) => {
-        const defaultDates =
-          record.start_date_edition && record.end_date_edition
-            ? [dayjs(record.start_date_edition), dayjs(record.end_date_edition)]
-            : null;
+        const isApproved = isRecordApproved(record);
+        const editRow = editingData[record.id];
+        const startRaw =
+          editRow && "start_date" in editRow
+            ? editRow.start_date
+            : record.start_date_edition;
+        const endRaw =
+          editRow && "end_date" in editRow
+            ? editRow.end_date
+            : record.end_date_edition;
+        const todayStart = dayjs().startOf("day");
+        const minEndDay = startRaw
+          ? dayjs(startRaw).startOf("day").isAfter(todayStart)
+            ? dayjs(startRaw).startOf("day")
+            : todayStart
+          : todayStart;
+
         return (
-          <RangePicker
-            className="w-full"
-            showTime
-            defaultValue={defaultDates}
-            onChange={(dates) => handleFieldChange(record.id, "dates", dates)}
-          />
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-medium text-[#6b7280] w-7 shrink-0">
+                Từ:
+              </span>
+              <DatePicker
+                size="small"
+                disabled={isApproved}
+                className="flex-1 min-w-0"
+                showTime={{format: "HH:mm"}}
+                format="DD/MM/YY HH:mm"
+                placeholder="Bắt đầu"
+                disabledDate={(current) => current && current < todayStart}
+                value={startRaw ? dayjs(startRaw) : null}
+                onChange={(val) =>
+                  handleDateFieldChange(record.id, "start_date", val)
+                }
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-medium text-[#6b7280] w-7 shrink-0">
+                Đến:
+              </span>
+              <DatePicker
+                size="small"
+                disabled={isApproved}
+                className="flex-1 min-w-0"
+                showTime={{format: "HH:mm"}}
+                format="DD/MM/YY HH:mm"
+                placeholder="Kết thúc"
+                disabledDate={(current) => current && current < minEndDay}
+                value={endRaw ? dayjs(endRaw) : null}
+                onChange={(val) =>
+                  handleDateFieldChange(record.id, "end_date", val)
+                }
+              />
+            </div>
+          </div>
         );
       },
     },
     {
-      title: "Lịch sử cập nhật",
-      dataIndex: "edit_date",
-      width: 250,
-      render: (text) => (
-        <span className="text-xs text-gray-500 italic block">
-          {text || "Chưa có thông tin"}
-        </span>
-      ),
-    },
-    {
       title: "Thao tác",
-      width: 100,
-      fixed: "right",
-      render: (_, record) => (
-        <Button
-          type="primary"
-          icon={<SaveOutlined />}
-          size="small"
-          disabled={!editingData[record.id]}
-          onClick={() => handleSave(record)}
-        >
-          Lưu
-        </Button>
-      ),
+      width: 84,
+      align: "center",
+      render: (_, record) => {
+        const isApproved = isRecordApproved(record);
+        return (
+          <Button
+            type="primary"
+            icon={<SaveOutlined />}
+            size="small"
+            disabled={isApproved || !editingData[record.id]}
+            onClick={() => handleSave(record)}
+          >
+            Lưu
+          </Button>
+        );
+      },
     },
   ];
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm min-h-screen">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-3">
           <Button
@@ -447,14 +664,40 @@ const SyllabusesProgram = () => {
         </Button>
       </div>
 
-      <div className="mb-4 max-w-md">
-        <Input
-          placeholder="Tìm kiếm theo tên đề cương..."
-          prefix={<SearchOutlined className="text-gray-400" />}
-          allowClear
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="w-full max-w-md">
+          <Input
+            placeholder="Tìm kiếm theo tên đề cương..."
+            prefix={<SearchOutlined className="text-gray-400" />}
+            allowClear
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Tooltip title="Hoàn tác (Ctrl+Z)">
+            <Button
+              size="small"
+              icon={<UndoOutlined />}
+              disabled={!canUndo}
+              onClick={handleUndo}
+              className="h-8 px-2.5 rounded-md"
+            >
+              Hoàn tác
+            </Button>
+          </Tooltip>
+          <Tooltip title="Làm lại (Ctrl+Y)">
+            <Button
+              size="small"
+              icon={<RedoOutlined />}
+              disabled={!canRedo}
+              onClick={handleRedo}
+              className="h-8 px-2.5 rounded-md"
+            >
+              Làm lại
+            </Button>
+          </Tooltip>
+        </div>
       </div>
 
       {selectedRowKeys.length > 0 && (
@@ -475,6 +718,7 @@ const SyllabusesProgram = () => {
       )}
 
       <Table
+        size="middle"
         rowSelection={rowSelection}
         columns={columns}
         dataSource={syllabuses}
@@ -491,8 +735,7 @@ const SyllabusesProgram = () => {
             loadSyllabuses(p, q);
           },
         }}
-        bordered
-        scroll={{x: "max-content"}}
+        scroll={{x: 960}}
       />
       <Modal
         title="Tạo đề cương mới"
@@ -588,7 +831,9 @@ const SyllabusesProgram = () => {
             <RangePicker
               className="w-full"
               showTime
-              disabledDate={(current) => current && current < dayjs().startOf("day")}
+              disabledDate={(current) =>
+                current && current < dayjs().startOf("day")
+              }
               onChange={(dates) => setBulkDates(dates)}
             />
           </div>

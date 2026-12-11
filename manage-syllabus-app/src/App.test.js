@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/react';
-import App from './App';
+import { endpoints } from './config/Apis';
 
-test('renders learn react link', () => {
-  render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+describe('Apis configuration', () => {
+  test('exposes core template and syllabus endpoints', () => {
+    expect(endpoints['template-style-config'](12)).toContain('/templates/12/');
+    expect(endpoints['template-blocks'](12)).toContain('/templates/12/');
+    expect(endpoints['template-custom-columns'](12)).toContain('/templates/12/');
+    expect(endpoints['template-header-footer'](12)).toContain('/templates/12/');
+  });
 });

@@ -1,5 +1,5 @@
 import React, {useContext, useState} from "react";
-import {Card, Form, Input, Button, Typography, message, Divider} from "antd";
+import {Form, Input, Button, Typography, message, Divider} from "antd";
 import {UserOutlined, LockOutlined, BookOutlined} from "@ant-design/icons";
 import {useNavigate, Link, useSearchParams} from "react-router-dom";
 import cookies from "react-cookies";
@@ -10,11 +10,14 @@ import Apis, {
   CLIENT_SECRET,
 } from "../../config/Apis";
 import {MyUserContext} from "../../config/contexts/MyContext";
-import CleanInput from "../../components/CleanInput";
+import CleanInput from "../../components/common/CleanInput";
 import {cleanWhitespace} from "../../utils/stringUtils";
 
-const {Title, Text} = Typography;
+const {Title} = Typography;
 
+/**
+ * Trang đăng nhập hệ thống quản lý đề cương bằng OAuth2 password grant và điều hướng theo vai trò.
+ */
 const Login = () => {
   const [loading, setLoading] = useState(false);
   const [, dispatch] = useContext(MyUserContext);
@@ -22,6 +25,11 @@ const Login = () => {
   const [params] = useSearchParams();
   const [form] = Form.useForm();
 
+  /**
+   * Chuẩn hóa và kiểm tra hợp lệ tên đăng nhập, mật khẩu trước khi gửi yêu cầu đăng nhập.
+   * @param {{username?: string, password?: string}} values - Giá trị người dùng nhập.
+   * @returns {{isValid: boolean, errors: object, cleanData: object}} Kết quả kiểm tra và dữ liệu đã chuẩn hóa.
+   */
   const validateLoginForm = (values) => {
     const errors = {};
     const cleanData = {};
@@ -53,6 +61,10 @@ const Login = () => {
     };
   };
 
+  /**
+   * Xử lý đăng nhập, lưu token vào cookie, tải hồ sơ người dùng và điều hướng sang trang phù hợp.
+   * @param {object} values - Dữ liệu biểu mẫu đăng nhập.
+   */
   const handleLogin = async (values) => {
     const {isValid, errors, cleanData} = validateLoginForm(values);
 
@@ -105,23 +117,27 @@ const Login = () => {
   };
 
   return (
-    <div
-      className="min-h-screen flex flex-col items-center justify-center px-4"
-      style={{background: "#f8fafb"}}
-    >
-      <div style={{width: "100%", maxWidth: 400}}>
-        <Card
-          bordered={false}
-          style={{
-            borderRadius: 12,
-            boxShadow:
-              "0 10px 30px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0,0,0,0.02)",
-            background: "#ffffff",
-          }}
-          bodyStyle={{padding: "40px 32px 32px 32px"}}
+    <div className="min-h-[78vh] flex items-center justify-center px-4 py-6">
+      <div className="w-full max-w-[920px] grid grid-cols-1 lg:grid-cols-12 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div
+          className="hidden lg:flex lg:col-span-5 flex-col justify-center p-10 text-white"
+          style={{background: "#1890ff"}}
         >
-          <div className="flex flex-col items-center mb-8 text-center">
+          <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center mb-5">
+            <BookOutlined style={{color: "#ffffff", fontSize: 24}} />
+          </div>
+          <h2 className="text-2xl font-bold text-white m-0 mb-3">
+            ManageSyllabus HCMOU
+          </h2>
+          <p className="text-sm text-blue-50 leading-relaxed m-0">
+            Hệ thống thiết kế biểu mẫu, biên soạn, phê duyệt và xuất file DOCX đề cương môn học chuẩn Đại học Mở TP.HCM.
+          </p>
+        </div>
+
+        <div className="lg:col-span-7 p-8 sm:p-10">
+          <div className="flex flex-col items-center lg:items-start mb-6 text-center lg:text-left">
             <div
+              className="lg:hidden"
               style={{
                 width: 48,
                 height: 48,
@@ -130,7 +146,7 @@ const Login = () => {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                marginBottom: 16,
+                marginBottom: 12,
               }}
             >
               <BookOutlined style={{color: "#ffffff", fontSize: 22}} />
@@ -140,12 +156,15 @@ const Login = () => {
               style={{
                 margin: 0,
                 fontWeight: 700,
-                color: "#1890ff",
+                color: "#1f2937",
                 fontSize: 22,
               }}
             >
-              Management Syllabus System
+              Đăng nhập hệ thống
             </Title>
+            <span className="text-xs text-gray-500 mt-1">
+              Sử dụng tài khoản Giảng viên, Chuyên viên hoặc Admin
+            </span>
           </div>
 
           <Form
@@ -248,19 +267,12 @@ const Login = () => {
           <div className="flex flex-col items-center gap-3">
             <Link
               to="/register"
-              style={{color: "#6b7280", fontSize: 13, fontWeight: 500}}
-              className="hover:text-blue-500 transition-colors"
+              style={{color: "#1890ff", fontSize: 13, fontWeight: 500}}
+              className="hover:text-blue-700 transition-colors"
             >
-              Đăng ký tài khoản
+              Chưa có tài khoản? Đăng ký ngay
             </Link>
           </div>
-        </Card>
-
-        <div className="text-center mt-8">
-          <Text style={{fontSize: 12, color: "#9ca3af"}}>
-            © {new Date().getFullYear()} Syllabus Management System. University
-            Faculty Administration Portal.
-          </Text>
         </div>
       </div>
     </div>

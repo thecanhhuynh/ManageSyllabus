@@ -8,7 +8,6 @@ import com.htc.pojo.SyllabusesAssessment;
 import com.htc.pojo.SyllabusesCourselearningoutcome;
 import java.util.HashMap;
 import java.util.Map;
-import lombok.Getter;
 
 /**
  *

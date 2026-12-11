@@ -29,6 +29,7 @@ class SyllabusFilter(django_filters.FilterSet):
         fields = ['faculty', 'subject', 'status', 'training_program', 'lecturer', 'lecturer_user', 'q']
 
     def custom_search(self, queryset, name, value):
+        """Tìm đề cương theo tên, môn học, mã môn hoặc giảng viên."""
         if not value:
             return queryset
         return queryset.filter(
@@ -47,7 +48,7 @@ class LecturerFilter(django_filters.FilterSet):
         fields = ['q']
 
     def custom_search(self, queryset, name, value):
-
+        """Tìm giảng viên theo họ tên, username hoặc email."""
         return queryset.annotate(
             full_name=Concat("user__last_name", Value(" "), "user__first_name", output_field=CharField())
         ).filter(
@@ -68,6 +69,7 @@ class UserFilter(django_filters.FilterSet):
         fields = ['q', 'user_role', 'is_active']
 
     def custom_search(self, queryset, name, value):
+        """Tìm người dùng theo họ tên, username hoặc email."""
         return queryset.annotate(
             full_name=Concat("first_name", Value(" "), "last_name")
         ).filter(
@@ -87,6 +89,7 @@ class SubjectFilter(django_filters.FilterSet):
         fields = ['q']
 
     def custom_search(self, queryset, name, value):
+        """Tìm môn học theo mã định danh hoặc tên môn."""
         return queryset.filter(
             Q(id__icontains=value) | Q(name__icontains=value)
         )
@@ -108,6 +111,7 @@ class FacultyFilter(django_filters.FilterSet):
         fields = ["q"]
 
     def custom_search(self, queryset, name, value):
+        """Tìm khoa theo tên."""
         if not value:
             return queryset
         return queryset.filter(name__icontains=value)
@@ -122,6 +126,7 @@ class MajorFilter(django_filters.FilterSet):
         fields = ["q", "faculty"]
 
     def custom_search(self, queryset, name, value):
+        """Tìm ngành đào tạo theo tên."""
         if not value:
             return queryset
         return queryset.filter(name__icontains=value)
@@ -136,6 +141,7 @@ class TrainingProgramFilter(django_filters.FilterSet):
         fields = ["q", "major"]
 
     def custom_search(self, queryset, name, value):
+        """Tìm chương trình đào tạo theo tên hoặc khóa học."""
         if not value:
             return queryset
         return queryset.filter(
@@ -151,6 +157,7 @@ class ProgrammeLearningOutcomeFilter(django_filters.FilterSet):
         fields = ["q"]
 
     def custom_search(self, queryset, name, value):
+        """Tìm chuẩn đầu ra chương trình theo tên hoặc mô tả."""
         if not value:
             return queryset
         return queryset.filter(
@@ -166,6 +173,7 @@ class TemplateFilter(django_filters.FilterSet):
         fields = ["q"]
 
     def custom_search(self, queryset, name, value):
+        """Tìm biểu mẫu đề cương theo tên hoặc phiên bản."""
         if not value:
             return queryset
         return queryset.filter(

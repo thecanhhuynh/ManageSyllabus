@@ -1,9 +1,7 @@
-import React, { useContext } from "react";
+import React from "react";
 import {
   Layout,
-  Button,
   Avatar,
-  Space,
   Dropdown,
   Typography,
   message,
@@ -16,16 +14,38 @@ import {
   SettingOutlined,
   CheckSquareOutlined,
 } from "@ant-design/icons";
-import { Link, useNavigate } from "react-router-dom";
-import { MyUserContext } from "../../config/contexts/MyContext";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../../config/contexts/MyContext";
+import NotificationBell from "./NotificationBell";
 
 const { Header } = Layout;
 const { Text } = Typography;
 
-export const AppHeader = () => {
-  const [user, dispatch] = useContext(MyUserContext);
-  const nav = useNavigate();
+/**
+ * Lấy tối đa 2 chữ cái viết tắt từ họ tên hoặc tên đăng nhập để hiển thị trên avatar.
+ */
+const getUserInitials = (user) => {
+  const displayName = (user?.name || user?.username || "").trim();
+  if (!displayName) return "";
+  const parts = displayName.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+};
 
+/**
+ * Thanh điều hướng đầu trang hiển thị logo, liên kết điều hướng theo vai trò, chuông thông báo và menu tài khoản.
+ */
+export const AppHeader = () => {
+  const { user, dispatch, isFacultyLeader, homeRoute } = useAuth();
+  const nav = useNavigate();
+  const { pathname } = useLocation();
+  const isLoginPage = pathname === "/login";
+  const isRegisterPage = pathname === "/register";
+  const isApprovalsPage = pathname === "/approvals";
+
+  /**
+   * Đăng xuất tài khoản hiện tại và điều hướng người dùng về trang đăng nhập.
+   */
   const logout = async () => {
     try {
       dispatch({ type: "logout" });
@@ -36,24 +56,20 @@ export const AppHeader = () => {
     }
   };
 
-  const isFacultyLeader = Boolean(
-    user?.lecturer?.is_leader ||
-    user?.is_superuser ||
-    user?.user_role === "admin"
-  );
-
   const userMenuItems = [
     {
       key: "profile",
       icon: <SettingOutlined />,
-      label: <Link to="/profile">Hồ sơ cá nhân</Link>,
+      label: "Hồ sơ cá nhân",
+      onClick: () => nav("/profile"),
     },
     ...(isFacultyLeader
       ? [
           {
             key: "approvals",
             icon: <CheckSquareOutlined />,
-            label: <Link to="/approvals">Phê duyệt đề cương Khoa</Link>,
+            label: "Phê duyệt đề cương Khoa",
+            onClick: () => nav("/approvals"),
           },
         ]
       : []),
@@ -64,15 +80,12 @@ export const AppHeader = () => {
       key: "logout",
       icon: <LogoutOutlined />,
       danger: true,
-      label: <span onClick={() => logout()}>Đăng xuất</span>,
+      label: "Đăng xuất",
+      onClick: () => logout(),
     },
   ];
 
-  const homeRoute =
-    {
-      admin: "/admin",
-      specialist: "/specialist",
-    }[user?.user_role] || "/";
+  const userInitials = getUserInitials(user);
 
   return (
     <Header
@@ -82,8 +95,8 @@ export const AppHeader = () => {
         padding: "0 32px",
         height: "76px",
         lineHeight: "normal",
-        boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
-        borderBottom: "1px solid #f0f0f0",
+        boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+        borderBottom: "1px solid #e2e8f0",
         position: "sticky",
         top: 0,
         zIndex: 1000,
@@ -92,70 +105,73 @@ export const AppHeader = () => {
       <div className="flex items-center">
         <Link
           to={homeRoute}
-          className="flex items-center gap-3 transition-opacity hover:opacity-80"
+          className="flex items-center gap-3 transition-opacity hover:opacity-85"
           style={{ textDecoration: "none" }}
         >
           <div
-            className="flex items-center justify-center shadow-sm"
+            className="flex items-center justify-center shrink-0"
             style={{
               width: 42,
               height: 42,
               backgroundColor: "#1890ff",
               borderRadius: 10,
-              color: "#fff",
-              fontWeight: 800,
+              color: "#ffffff",
+              fontWeight: 700,
               fontSize: 22,
             }}
           >
             H
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-0.5">
             <Text
               strong
               style={{
-                color: "#1890ff",
-                fontSize: 20,
-                letterSpacing: "0.5px",
+                color: "#1f2937",
+                fontSize: 16,
                 lineHeight: 1.2,
               }}
             >
-              HCMOU
+              ManageSyllabus
             </Text>
             <Text
               style={{
-                fontSize: 13,
-                color: "#8c8c8c",
-                fontWeight: 500,
+                fontSize: 11,
+                color: "#6b7280",
+                fontWeight: 400,
                 lineHeight: 1.2,
               }}
             >
-              Syllabus System
+              Hệ thống Quản lý Đề cương HCMOU
             </Text>
           </div>
         </Link>
 
         {user && (
           <div className="hidden md:flex items-center gap-2 ml-8">
-            <Link to={homeRoute}>
-              <Button type="text" style={{ fontWeight: 500 }}>
-                Trang chủ
-              </Button>
-            </Link>
+            <button
+              type="button"
+              onClick={() => nav(homeRoute)}
+              className={`inline-flex items-center h-9 px-3.5 rounded-[8px] text-[13px] transition-colors cursor-pointer select-none ${
+                pathname === homeRoute
+                  ? "bg-[#eff6ff] text-[#1890ff] font-semibold border border-[#91caff]"
+                  : "bg-transparent text-[#4b5563] font-medium border border-transparent hover:bg-[#f8fafc] hover:text-[#1890ff]"
+              }`}
+            >
+              Trang chủ
+            </button>
             {isFacultyLeader && (
-              <Link to="/approvals">
-                <Button
-                  type="text"
-                  icon={<CheckSquareOutlined />}
-                  style={{
-                    fontWeight: 600,
-                    color: "#16a34a",
-                    backgroundColor: "#f0fdf4",
-                    borderRadius: 6,
-                  }}
-                >
-                  Phê duyệt đề cương
-                </Button>
-              </Link>
+              <button
+                type="button"
+                onClick={() => nav("/approvals")}
+                className={`inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[8px] text-[13px] font-semibold transition-colors cursor-pointer select-none ${
+                  isApprovalsPage
+                    ? "bg-[#16a34a] text-white border border-[#16a34a]"
+                    : "bg-[#f0fdf4] text-[#16a34a] border border-[#bbf7d0] hover:bg-[#dcfce7] hover:border-[#16a34a]"
+                }`}
+              >
+                <CheckSquareOutlined className="text-[14px]" />
+                <span>Phê duyệt đề cương</span>
+              </button>
             )}
           </div>
         )}
@@ -163,62 +179,81 @@ export const AppHeader = () => {
 
       <div className="flex items-center">
         {user === null ? (
-          <Space size="large">
-            <Link to="/login">
-              <Button
-                type="default"
-                size="large"
-                icon={<LoginOutlined />}
-                style={{ fontWeight: 500, borderRadius: 6 }}
-              >
-                Đăng nhập
-              </Button>
-            </Link>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => nav("/login")}
+              className={`inline-flex items-center gap-2 h-9 px-4 rounded-[8px] text-[13px] transition-colors cursor-pointer select-none ${
+                isLoginPage
+                  ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                  : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+              }`}
+            >
+              <LoginOutlined className="text-[14px]" />
+              <span>Đăng nhập</span>
+            </button>
 
-            <Link to="/register">
-              <Button
-                type="primary"
-                size="large"
-                icon={<UserAddOutlined />}
-                style={{
-                  fontWeight: 500,
-                  borderRadius: 6,
-                  boxShadow: "0 2px 0 rgba(24, 144, 255, 0.2)",
-                }}
-              >
-                Đăng ký
-              </Button>
-            </Link>
-          </Space>
+            <button
+              type="button"
+              onClick={() => nav("/register")}
+              className={`inline-flex items-center gap-2 h-9 px-4 rounded-[8px] text-[13px] transition-colors cursor-pointer select-none ${
+                isRegisterPage || !isLoginPage
+                  ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff] hover:bg-[#096dd9]"
+                  : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+              }`}
+            >
+              <UserAddOutlined className="text-[14px]" />
+              <span>Đăng ký</span>
+            </button>
+          </div>
         ) : (
-          <Dropdown
-            menu={{ items: userMenuItems }}
-            trigger={["click"]}
-            placement="bottomRight"
-          >
-            <div className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 px-3 py-2 rounded-lg transition-colors border border-transparent hover:border-gray-200">
-              <div className="hidden md:flex flex-col text-right">
+          <div className="flex items-center gap-4">
+            <NotificationBell user={user} />
+            <Dropdown
+              menu={{ items: userMenuItems }}
+              trigger={["click"]}
+              placement="bottomRight"
+            >
+              <div
+                className="flex items-center gap-2.5 cursor-pointer transition-colors bg-[#f1f5f9] hover:bg-slate-200/80 rounded-full"
+                style={{ padding: "6px 14px 6px 8px" }}
+              >
+                {user?.avatar ? (
+                  <Avatar
+                    src={user.avatar}
+                    size={30}
+                    style={{ flexShrink: 0 }}
+                  />
+                ) : (
+                  <div
+                    className="flex items-center justify-center rounded-full shrink-0"
+                    style={{
+                      width: 30,
+                      height: 30,
+                      backgroundColor: "#1890ff",
+                      color: "#ffffff",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      lineHeight: 1,
+                    }}
+                  >
+                    {userInitials || <UserOutlined />}
+                  </div>
+                )}
                 <Text
-                  strong
-                  style={{ fontSize: 15, lineHeight: "1.2", color: "#262626" }}
+                  className="hidden sm:inline"
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 500,
+                    color: "#1f2937",
+                    lineHeight: 1.2,
+                  }}
                 >
                   {user?.name || user?.username || "Giảng viên"}
                 </Text>
-                <Text style={{ fontSize: 13, color: "#8c8c8c" }}>
-                  {user?.email || "Manage Syllabus"}
-                </Text>
               </div>
-              <Avatar
-                src={user?.avatar}
-                icon={<UserOutlined />}
-                size={44}
-                style={{
-                  backgroundColor: "#1890ff",
-                  border: "2px solid #e6f7ff",
-                }}
-              />
-            </div>
-          </Dropdown>
+            </Dropdown>
+          </div>
         )}
       </div>
     </Header>

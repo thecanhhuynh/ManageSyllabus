@@ -25,6 +25,7 @@ class BlockProcessor:
 
     @staticmethod
     def _fallback_block_custom_columns(block: TemplateBlock, table_code: str) -> list[dict]:
+        """Tải danh sách cột tùy biến đang kích hoạt từ DB làm dự phòng."""
         if not block or not block.template_id or not table_code:
             return []
         return list(
@@ -48,6 +49,7 @@ class BlockProcessor:
 
     @staticmethod
     def _substitute_variables(text: str, data: dict) -> str:
+        """Thay thế các biến {{key}} bằng dữ liệu và xóa placeholder dư."""
         if not text:
             return ""
         result = text
@@ -63,6 +65,7 @@ class BlockProcessor:
 
     @staticmethod
     def _apply_label_overrides(text: str, label_overrides: dict) -> str:
+        """Thay thế các thẻ {{LABEL:...}} bằng nhãn ghi đè tương ứng."""
         if not text or not label_overrides:
             return text
         result = text
@@ -167,6 +170,7 @@ class BlockProcessor:
         syllabus: Syllabus | None = None,
         sub_position: int | None = None,
     ) -> None:
+        """Render block dạng reference kèm tiêu đề, bảng, cột tùy biến."""
         code = (block.config or {}).get("code") or block.code
         resolved_table_code = table_code or (block.config or {}).get("table_code") or code
         raw_sub = sub_sections_map.get(code)
@@ -181,12 +185,9 @@ class BlockProcessor:
         title_style, content_style = _extract_styles(block.style_config)
 
         if content_style:
-            if content_style.get("space_before_pt") is not None:
-                title_style["space_before_pt"] = content_style["space_before_pt"]
-            if content_style.get("space_after_pt") is not None:
-                title_style["space_after_pt"] = content_style["space_after_pt"]
-            if content_style.get("line_spacing") is not None:
-                title_style["line_spacing"] = content_style["line_spacing"]
+            for spacing_key in ("space_before_pt", "space_after_pt", "line_spacing"):
+                if title_style.get(spacing_key) is None and content_style.get(spacing_key) is not None:
+                    title_style[spacing_key] = content_style[spacing_key]
 
         use_landscape = cls._should_use_landscape(
             block,
@@ -256,6 +257,7 @@ class BlockProcessor:
         resolved_code: str,
         col_count: int | None = None,
     ) -> bool:
+        """Xác định block có cần xoay trang ngang (landscape) hay không."""
         orientation = str((block.config or {}).get("page_orientation") or "auto").strip().lower()
         if orientation == "landscape":
             return True
@@ -271,6 +273,7 @@ class BlockProcessor:
         resolved_code: str,
         custom_columns: list[dict] | None = None,
     ) -> int:
+        """Ước lượng tổng số cột của bảng reference để chọn khổ giấy."""
         if resolved_code == "credit":
             grid_cols, _ = TableManager._split_credit_custom_columns(custom_columns)
             return 4 + len(grid_cols)
@@ -293,6 +296,7 @@ class BlockProcessor:
 
     @staticmethod
     def _get_current_printable_width(doc: Document) -> int | None:
+        """Tính bề rộng vùng in khả dụng của section cuối trong tài liệu."""
         if not getattr(doc, "sections", None):
             return None
         sec = doc.sections[-1]
@@ -303,6 +307,7 @@ class BlockProcessor:
 
     @staticmethod
     def _add_landscape_section(doc: Document) -> None:
+        """Thêm section trang mới định dạng khổ ngang A4 (landscape)."""
         sec = doc.add_section(WD_SECTION.NEW_PAGE)
         sec.orientation = WD_ORIENT.LANDSCAPE
         sec.page_width = Mm(297)
@@ -314,6 +319,7 @@ class BlockProcessor:
 
     @staticmethod
     def _restore_portrait_section(doc: Document) -> None:
+        """Thêm section trang mới khôi phục khổ dọc A4 (portrait)."""
         sec = doc.add_section(WD_SECTION.NEW_PAGE)
         sec.orientation = WD_ORIENT.PORTRAIT
         sec.page_width = Mm(210)
@@ -338,6 +344,7 @@ class BlockProcessor:
         syllabus: Syllabus | None = None,
         sub_position: int | None = None,
     ) -> None:
+        """Render block dạng bảng động từ table_schema hoặc XML dự phòng."""
         code = (block.config or {}).get("code") or block.code
         resolved_table_code = table_code or (block.config or {}).get("table_code") or code
         schema = cls._resolve_table_schema(block, resolved_table_code, sub_sections_map, syllabus)
@@ -407,6 +414,7 @@ class BlockProcessor:
         sub_sections_map: dict,
         syllabus: Syllabus | None = None,
     ) -> dict | None:
+        """Tìm table_schema theo thứ tự ưu tiên từ đề cương, mẫu hoặc mặc định."""
         sub = sub_sections_map.get(table_code)
         if sub and sub.get("table_schema"):
             return sub.get("table_schema")
@@ -443,6 +451,28 @@ class BlockProcessor:
 
         return None
 
+    @staticmethod
+    def _unwrap_table_overrides(label_overrides: dict | None, table_code: str | None) -> dict:
+        """Trích xuất dict nhãn ghi đè cho đúng table_code (xử lý lồng khóa trùng)."""
+        if not label_overrides or not table_code:
+            return {}
+        target = table_code.lower()
+        overrides = (
+            label_overrides.get(table_code)
+            or label_overrides.get(target)
+            or label_overrides.get(table_code.upper())
+            or {}
+        )
+        while isinstance(overrides, dict):
+            nested = next(
+                (v for k, v in overrides.items() if isinstance(k, str) and k.lower() == target and isinstance(v, dict)),
+                None,
+            )
+            if nested is None:
+                break
+            overrides = nested
+        return overrides if isinstance(overrides, dict) else {}
+
     @classmethod
     def _create_dynamic_table(
         cls,
@@ -452,6 +482,9 @@ class BlockProcessor:
         label_overrides: dict | None = None,
         table_code: str | None = None,
     ):
+        """Tạo bảng DOCX từ schema, áp dụng nhãn ghi đè và điền dữ liệu."""
+        from handlers.docx_utils import set_cell_bold_text
+
         raw_columns = list(schema.get("columns", []))
         first_col_header = schema.get("firstColumnHeader")
         rows = schema.get("rows", [])
@@ -469,25 +502,13 @@ class BlockProcessor:
 
         table = doc.add_table(rows=len(rows) + 1, cols=len(columns))
         table.style = "Table Grid"
-
-        tbl_overrides = {}
-        if label_overrides and table_code:
-            tbl_overrides = label_overrides.get(table_code) or label_overrides.get(table_code.lower()) or label_overrides.get(table_code.upper()) or {}
-            while any(isinstance(k, str) and k.lower() == table_code.lower() for k in tbl_overrides.keys()):
-                for k in list(tbl_overrides.keys()):
-                    if isinstance(k, str) and k.lower() == table_code.lower() and isinstance(tbl_overrides[k], dict):
-                        tbl_overrides = tbl_overrides[k]
-                        break
+        tbl_overrides = cls._unwrap_table_overrides(label_overrides, table_code)
 
         for c_idx, col in enumerate(columns):
             f_name = col.get("field") or col.get("id") or f"c_{c_idx + 1}"
             override_val = tbl_overrides.get(f_name) or tbl_overrides.get(f"col_{c_idx}")
             h_text = str(override_val or col.get("headerName") or col.get("name") or f"Cột {c_idx + 1}")
-            cell = table.rows[0].cells[c_idx]
-            cell.text = h_text
-            for p in cell.paragraphs:
-                for r in p.runs:
-                    r.font.bold = True
+            set_cell_bold_text(table.rows[0].cells[c_idx], h_text)
 
         for r_idx, row_data in enumerate(rows):
             row_cells = table.rows[r_idx + 1].cells

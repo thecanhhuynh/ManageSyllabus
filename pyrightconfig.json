@@ -1,0 +1,8 @@
+{
+  "venvPath": "syllabusapis/syllabusapp",
+  "venv": ".venv",
+  "extraPaths": [
+    "syllabusapis/syllabusapp"
+  ],
+  "typeCheckingMode": "off"
+}

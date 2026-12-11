@@ -9,9 +9,12 @@ import {
 } from "@ant-design/icons";
 import {authApis, endpoints} from "../../config/Apis";
 import {useNavigate} from "react-router-dom";
-import CleanInput from "../../components/CleanInput";
+import CleanInput from "../../components/common/CleanInput";
 import {cleanFormData} from "../../utils/stringUtils";
 
+/**
+ * Trang quản lý danh mục các Khoa trong trường, hỗ trợ tìm kiếm, thêm và chỉnh sửa.
+ */
 const FacultyManagement = () => {
   const [faculties, setFaculties] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -22,6 +25,11 @@ const FacultyManagement = () => {
   const [form] = Form.useForm();
   const nav = useNavigate();
 
+  /**
+   * Tải danh sách Khoa có phân trang và hỗ trợ tìm kiếm theo tên.
+   * @param {number} [currentPage=1] - Số trang cần tải.
+   * @param {string} [query=""] - Từ khóa tìm kiếm.
+   */
   const loadFaculties = async (currentPage = 1, query = "") => {
     setLoading(true);
     try {
@@ -47,6 +55,10 @@ const FacultyManagement = () => {
     return () => clearTimeout(timer);
   }, [searchText]);
 
+  /**
+   * Chuẩn hóa dữ liệu và gửi yêu cầu tạo mới hoặc cập nhật thông tin Khoa.
+   * @param {object} rawValues - Dữ liệu thô từ biểu mẫu Khoa.
+   */
   const handleSave = async (rawValues) => {
     const values = cleanFormData(rawValues);
     try {
@@ -75,38 +87,61 @@ const FacultyManagement = () => {
   };
 
   const columns = [
-    {title: "ID", dataIndex: "id", key: "id", width: 80},
-    {title: "Tên Khoa", dataIndex: "name", key: "name", width: 280},
+    {
+      title: "STT",
+      key: "stt",
+      width: 80,
+      render: (_, __, index) => (
+        <span className="text-[#6b7280] font-medium">
+          {(page - 1) * 10 + index + 1}
+        </span>
+      ),
+    },
+    {
+      title: "Tên Khoa",
+      dataIndex: "name",
+      key: "name",
+      render: (name) => (
+        <span>{name}</span>
+      ),
+    },
     {
       title: "Hành động",
       key: "action",
-      width: 150,
+      width: 180,
       fixed: "right",
       render: (_, record) => (
-        <Space>
+        <Space size="small">
           <Button
             type="text"
-            className="text-blue-500"
+            size="small"
             icon={<EditOutlined />}
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-blue-50 font-medium"
             onClick={() => {
               form.setFieldsValue(record);
               setIsModalVisible(true);
             }}
-          />
+          >
+            Sửa
+          </Button>
           <Button
             type="text"
+            size="small"
             disabled
             danger
             icon={<DeleteOutlined />}
+            className="font-medium"
             onClick={() => handleDelete(record.id)}
-          />
+          >
+            Xóa
+          </Button>
         </Space>
       ),
     },
   ];
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-3">
           <Button
@@ -115,7 +150,9 @@ const FacultyManagement = () => {
             onClick={() => nav("/admin")}
             className="text-gray-500 hover:text-blue-600 hover:bg-blue-50"
           />
-          <h2 className="text-xl font-bold text-gray-700 m-0">Quản lý Khoa</h2>
+          <h2 className="text-xl font-bold text-gray-700 m-0">
+            Quản lý Khoa
+          </h2>
         </div>
 
         <Button

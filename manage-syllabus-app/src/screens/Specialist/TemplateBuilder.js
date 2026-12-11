@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Modal, message, Spin, Empty } from "antd";
 import {
   DndContext,
@@ -15,10 +15,12 @@ import TemplateStyleService from "../../services/templateStyleService";
 import BlockService from "../../services/blockService";
 import CustomColumnService from "../../services/customColumnService";
 
-import BlockFormatDrawer from "../../components/BlockFormatDrawer";
-import MainSectionFormatDrawer from "../../components/MainSectionFormatDrawer";
-import HeaderFooterEditor from "../../components/HeaderFooterEditor";
-import BulkSpacingModal from "../../components/BulkSpacingModal";
+import {
+  BlockFormatDrawer,
+  MainSectionFormatDrawer,
+  BulkStyleModal as BulkSpacingModal,
+} from "../../components/block_styler";
+import HeaderFooterEditor from "../../components/header_footer/HeaderFooterEditor";
 
 import DocxPreviewModal from "./template_builder/DocxPreviewModal";
 import AddMainSectionModal from "./template_builder/AddMainSectionModal";
@@ -28,7 +30,11 @@ import TemplateStudioHeader from "./template_builder/TemplateStudioHeader";
 import { DEFAULT_BLOCK_LAYOUT } from "./template_builder/constants";
 import useTemplateSections from "./template_builder/hooks/useTemplateSections";
 import useTemplateDocxPreview from "./template_builder/hooks/useTemplateDocxPreview";
+import useHistoryStack from "../../hooks/useHistoryStack";
 
+/**
+ * Chuẩn hóa thông tin tiểu mục thành đối tượng phẳng để tạo snapshot so sánh thay đổi.
+ */
 const normalizeSubForSnapshot = (sub) => ({
   id: sub?.id ?? null,
   name: sub?.name || "",
@@ -41,6 +47,10 @@ const normalizeSubForSnapshot = (sub) => ({
   attribute_group_id: sub?.attribute_group_id ?? null,
 });
 
+// [Kỹ thuật: Snapshot Dirty-State Tracking với useMemo]
+// Chuẩn hóa state biểu mẫu thành chuỗi JSON xác định (snapshot) để so sánh
+// với bản đã lưu (savedSnapshot). Kết hợp useMemo giúp chỉ tính lại khi
+// templateMeta hoặc sections thay đổi, tránh gửi request PUT thừa lên server.
 const buildTemplateSnapshot = (meta, sectionList) =>
   JSON.stringify({
     name: meta?.name || "",
@@ -54,9 +64,13 @@ const buildTemplateSnapshot = (meta, sectionList) =>
     })),
   });
 
+/**
+ * Màn hình Studio thiết kế cấu trúc, định dạng block, header/footer và ban hành đề cương mẫu.
+ */
 const TemplateBuilder = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -76,7 +90,9 @@ const TemplateBuilder = () => {
   const [attributeGroups, setAttributeGroups] = useState([]);
   const [blockLayout, setBlockLayout] = useState(DEFAULT_BLOCK_LAYOUT);
   const [publishedAt, setPublishedAt] = useState(null);
-  const [canRollback, setCanRollback] = useState(false);
+  const bulkUndoHistory = useHistoryStack(15, {
+    storageKey: id ? `ms_bulk_undo_v1_${id}` : null,
+  });
 
   const [blockDrawerOpen, setBlockDrawerOpen] = useState(false);
   const [selectedBlock, setSelectedBlock] = useState(null);
@@ -85,6 +101,7 @@ const TemplateBuilder = () => {
 
   const [headerFooterModalOpen, setHeaderFooterModalOpen] = useState(false);
   const [bulkSpacingModalOpen, setBulkSpacingModalOpen] = useState(false);
+  const [restoredBulkConfig, setRestoredBulkConfig] = useState(null);
   const [addMainModalOpen, setAddMainModalOpen] = useState(false);
   const [addSubModalOpen, setAddSubModalOpen] = useState(false);
   const [activeSectionIdForSub, setActiveSectionIdForSub] = useState(null);
@@ -97,13 +114,24 @@ const TemplateBuilder = () => {
     if (!id) return;
     try {
       setLoading(true);
-      const [tplRes, styleData, blockList, colList, attrRes] = await Promise.all([
-        authApis().get(`${endpoints["templates"]}${id}/`),
-        TemplateStyleService.getStyleConfig(id),
-        BlockService.getBlocks(id),
-        CustomColumnService.getCustomColumns(id),
-        authApis().get(endpoints["attribute-groups"]),
-      ]);
+      const [tplSettled, styleSettled, blocksSettled, colsSettled, attrSettled] =
+        await Promise.allSettled([
+          authApis().get(`${endpoints["templates"]}${id}/`),
+          TemplateStyleService.getStyleConfig(id),
+          BlockService.getBlocks(id),
+          CustomColumnService.getCustomColumns(id),
+          authApis().get(endpoints["attribute-groups"]),
+        ]);
+
+      if (tplSettled.status !== "fulfilled") {
+        throw tplSettled.reason;
+      }
+
+      const tplRes = tplSettled.value;
+      const styleData = styleSettled.status === "fulfilled" ? styleSettled.value : null;
+      const blockList = blocksSettled.status === "fulfilled" ? blocksSettled.value : [];
+      const colList = colsSettled.status === "fulfilled" ? colsSettled.value : [];
+      const attrRes = attrSettled.status === "fulfilled" ? attrSettled.value : null;
 
       const loadedMeta = {
         name: tplRes.data?.name || "",
@@ -124,13 +152,17 @@ const TemplateBuilder = () => {
         setBlockLayout({ ...DEFAULT_BLOCK_LAYOUT, ...styleData.block_layout });
       }
 
-      const layout = styleData?.block_layout || tplRes.data?.block_layout || {};
-      setCanRollback(Boolean(layout.bulk_spacing_backup));
       setPublishedAt(styleData?.layout_published_at || tplRes.data?.layout_published_at || null);
-      setBlocks(Array.isArray(blockList) ? blockList : []);
-      setCustomColumns(Array.isArray(colList) ? colList : []);
-      setAttributeGroups(attrRes.data?.results || attrRes.data || []);
-    } catch {
+      const normalizedBlocks = Array.isArray(blockList)
+        ? blockList
+        : blockList?.results || [];
+      setBlocks(normalizedBlocks);
+      setCustomColumns(
+        Array.isArray(colList) ? colList : colList?.results || [],
+      );
+      setAttributeGroups(attrRes?.data?.results || attrRes?.data || []);
+    } catch (err) {
+      console.error("Lỗi khi tải TemplateBuilder:", err);
       message.error("Lỗi khi tải dữ liệu đề cương mẫu.");
     } finally {
       setLoading(false);
@@ -141,9 +173,18 @@ const TemplateBuilder = () => {
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (searchParams.get("openHeaderFooter") === "1") {
+      setHeaderFooterModalOpen(true);
+      searchParams.delete("openHeaderFooter");
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
   const blockMap = useMemo(() => {
     const map = {};
     (blocks || []).forEach((b) => {
+      if (b.sub_section) map[`sub_${b.sub_section}`] = b;
       if (b.config?.code) map[b.config.code] = b;
       if (b.config?.table_code) map[b.config.table_code] = b;
       if (b.code) map[b.code] = b;
@@ -201,9 +242,11 @@ const TemplateBuilder = () => {
         setBlocks(refreshedBlocks);
       }
       return true;
-    } catch {
+    } catch (err) {
+      console.error("Save template sections error:", err?.response?.data || err);
       setSyncStatus("error");
-      message.error("Lỗi khi lưu cấu trúc đề cương mẫu!");
+      const detail = err?.response?.data?.detail || err?.response?.data?.error;
+      message.error(detail || "Lỗi khi lưu cấu trúc đề cương mẫu!");
       return false;
     }
   };
@@ -234,7 +277,7 @@ const TemplateBuilder = () => {
     handlePreviewFromDrawer,
     handlePreviewFromMainDrawer,
     handleDownloadDocx,
-  } = useTemplateDocxPreview(id, blocks, blockLayout, setActionLoading);
+  } = useTemplateDocxPreview(id, blocks, blockLayout, setActionLoading, sections);
 
   const selectedBlockCustomColumns = useMemo(() => {
     const tCode = selectedBlock?.config?.table_code || selectedBlock?.code?.toLowerCase();
@@ -242,14 +285,70 @@ const TemplateBuilder = () => {
     return (customColumns || []).filter((c) => c.table_code === tCode);
   }, [customColumns, selectedBlock]);
 
-  const handleOpenSubStyleDrawer = (block, sub) => {
-    const isPersistedBlock = (blocks || []).some((b) => b.id === block?.id);
-    if (!isPersistedBlock) {
-      message.warning("Vui lòng bấm \"Lưu thay đổi\" để lưu tiểu mục mới trước khi định dạng.");
+  const handleOpenSubStyleDrawer = async (block, sub) => {
+    const existingBlock = (blocks || []).find(
+      (b) =>
+        b.id === block?.id ||
+        (sub?.id && Number(b.sub_section) === Number(sub.id)) ||
+        (sub?.code && (b.code === sub.code || b.config?.code === sub.code)),
+    );
+
+    if (existingBlock) {
+      setSelectedBlock(existingBlock);
+      setBlockDrawerOpen(true);
       return;
     }
-    setSelectedBlock(block);
-    setBlockDrawerOpen(true);
+
+    const isTempSub = typeof sub?.id !== "number";
+    if (isTempSub) {
+      message.warning(
+        "Vui lòng bấm \"Lưu thay đổi\" để lưu tiểu mục mới trước khi định dạng.",
+      );
+      return;
+    }
+
+    try {
+      setActionLoading(true);
+      const refreshed = await BlockService.getBlocks(id);
+      const freshList = Array.isArray(refreshed)
+        ? refreshed
+        : refreshed?.results || [];
+      const foundAfterRefresh = freshList.find(
+        (b) =>
+          Number(b.sub_section) === Number(sub.id) ||
+          (sub?.code && (b.code === sub.code || b.config?.code === sub.code)),
+      );
+
+      if (foundAfterRefresh) {
+        setBlocks(freshList);
+        setSelectedBlock(foundAfterRefresh);
+        setBlockDrawerOpen(true);
+        return;
+      }
+
+      const created = await BlockService.createBlock(id, {
+        sub_section: sub.id,
+        block_type: (sub.type || "text").toLowerCase(),
+        code: sub.code || "",
+        name: sub.name || "",
+        config: {
+          code: sub.code || "",
+          table_code: sub.type === "reference" ? sub.code || "" : undefined,
+        },
+      });
+      if (!created) {
+        message.error("Không thể khởi tạo cấu hình định dạng cho tiểu mục này.");
+        return;
+      }
+      setBlocks([...freshList, created]);
+      setSelectedBlock(created);
+      setBlockDrawerOpen(true);
+    } catch (err) {
+      console.error("Open sub style drawer error:", err);
+      message.error("Không thể mở định dạng cho tiểu mục này.");
+    } finally {
+      setActionLoading(false);
+    }
   };
 
   const handleSaveBlockDrawer = async (updatedBlock) => {
@@ -343,24 +442,25 @@ const TemplateBuilder = () => {
     setSyncStatus("unsaved");
   };
 
-  const handleBulkSpacingApplied = async (result) => {
-    setCanRollback(Boolean(result?.can_rollback));
+  const handleBulkSpacingApplied = async (result, undoEntry = null) => {
+    if (result?.updated_count > 0 && undoEntry && Object.keys(undoEntry).length > 0) {
+      bulkUndoHistory.pushEntry(undoEntry);
+    }
+    setRestoredBulkConfig(null);
     await loadData();
     setHasPendingTemplateNotify(true);
     setSyncStatus("unsaved");
   };
 
-  const handleRollbackBulkSpacing = async () => {
-    try {
-      const res = await BlockService.rollbackBulkSpacing(id);
-      message.success(`Đã hoàn tác định dạng cho ${res?.restored_count ?? 0} tiểu mục.`);
-      setCanRollback(false);
-      await loadData();
-      setHasPendingTemplateNotify(true);
-      setSyncStatus("unsaved");
-    } catch {
-      message.error("Hoàn tác định dạng thất bại.");
+  const handleRollbackBulkSpacing = () => {
+    const previousConfig = bulkUndoHistory.undo();
+    if (!previousConfig) {
+      message.info("Không còn bước định dạng hàng loạt nào để hoàn tác.");
+      return;
     }
+    setRestoredBulkConfig(previousConfig);
+    setBulkSpacingModalOpen(true);
+    message.info("Đã hoàn tác cấu hình cũ lên popup định dạng hàng loạt (chưa áp dụng vào dữ liệu).");
   };
 
   const handlePublish = async () => {
@@ -392,6 +492,10 @@ const TemplateBuilder = () => {
     }
   };
 
+  const isPublished = Boolean(
+    templateMeta.status === "Published" || templateMeta.is_active || publishedAt,
+  );
+
   const handleSaveManual = async () => {
     if (!hasUnsavedChanges && syncStatus !== "error") {
       message.info("Không có thay đổi nào cần lưu.");
@@ -405,13 +509,17 @@ const TemplateBuilder = () => {
       }
       if (id && blockLayout) {
         await TemplateStyleService.saveDraftStyle(id, blockLayout, {
-          notify: true,
-          sync_syllabuses: !hasStructureChanges,
+          notify: isPublished,
+          sync_syllabuses: isPublished && !hasStructureChanges,
         });
       }
       setHasPendingTemplateNotify(false);
       setSyncStatus("synced");
-      message.success("Đã lưu và gửi thông báo cập nhật đề cương thành công!");
+      message.success(
+        isPublished
+          ? "Đã lưu và gửi thông báo cập nhật đề cương thành công!"
+          : "Đã lưu bản nháp đề cương mẫu thành công!",
+      );
     } catch {
       setSyncStatus("error");
       message.error("Lỗi khi lưu thay đổi đề cương mẫu.");
@@ -430,10 +538,6 @@ const TemplateBuilder = () => {
     );
   }, [blockLayout?.main_sections_style, selectedMainSection]);
 
-  const isPublished = Boolean(
-    templateMeta.status === "Published" || templateMeta.is_active || publishedAt,
-  );
-
   if (loading) {
     return (
       <div className="flex justify-center items-center min-h-screen">
@@ -443,7 +547,7 @@ const TemplateBuilder = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6">
+    <div className="w-full pb-10">
       <TemplateStudioHeader
         templateName={templateMeta.name}
         version={templateMeta.version}
@@ -452,20 +556,24 @@ const TemplateBuilder = () => {
         syncStatus={effectiveSyncStatus}
         hasUnsavedChanges={hasUnsavedChanges}
         actionLoading={actionLoading}
-        canRollback={canRollback}
+        canRollback={bulkUndoHistory.canUndo}
+        undoCount={bulkUndoHistory.undoCount}
         onBack={() => navigate("/specialist/templates")}
         onReload={loadData}
         onSaveManual={handleSaveManual}
         onUpdateTemplateName={handleUpdateTemplateName}
         onOpenAddMainModal={() => setAddMainModalOpen(true)}
         onOpenHeaderFooterModal={() => setHeaderFooterModalOpen(true)}
-        onOpenBulkSpacingModal={() => setBulkSpacingModalOpen(true)}
+        onOpenBulkSpacingModal={() => {
+          setRestoredBulkConfig(null);
+          setBulkSpacingModalOpen(true);
+        }}
         onRollbackBulkSpacing={handleRollbackBulkSpacing}
         onOpenDocxPreview={handleOpenDocxPreviewModal}
         onPublish={handlePublish}
       />
 
-      <div className="max-w-5xl mx-auto">
+      <div className="w-full">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
             {sections.length === 0 ? (
@@ -482,6 +590,7 @@ const TemplateBuilder = () => {
                     {}
                   }
                   blockMap={blockMap}
+                  activeSubId={blockDrawerOpen ? selectedBlock?.sub_section : null}
                   onUpdateSectionName={handleUpdateSectionName}
                   onRemoveSection={handleRemoveMainSection}
                   onOpenSectionStyleDrawer={handleOpenSectionStyleDrawer}
@@ -530,8 +639,8 @@ const TemplateBuilder = () => {
         footer={null}
         width={1320}
         style={{ top: 16 }}
-        bodyStyle={{ padding: 0, borderRadius: "12px", overflow: "hidden" }}
-        destroyOnClose
+        styles={{ body: { padding: 0, borderRadius: "12px", overflow: "hidden" } }}
+        destroyOnHidden
       >
         <HeaderFooterEditor
           templateId={id}
@@ -545,13 +654,20 @@ const TemplateBuilder = () => {
         templateId={id}
         mainSections={sections}
         blocks={blocks}
+        blockLayout={blockLayout}
+        restoredConfig={restoredBulkConfig}
         onApplied={handleBulkSpacingApplied}
-        onClose={() => setBulkSpacingModalOpen(false)}
+        onClose={() => {
+          setBulkSpacingModalOpen(false);
+          setRestoredBulkConfig(null);
+        }}
       />
 
       <DocxPreviewModal
         open={docxPreviewModalOpen}
         onClose={() => setDocxPreviewModalOpen(false)}
+        templateName={templateMeta?.name}
+        templateVersion={templateMeta?.version}
         previewUrl={previewUrl}
         hasRendered={hasDocxRendered}
         actionLoading={actionLoading}

@@ -5,10 +5,12 @@ import {
   FileTextOutlined,
   BankOutlined,
   EditOutlined,
-  CheckCircleOutlined,
 } from "@ant-design/icons";
-import {getMediaUrl} from "./headerFooterDefaults";
+import {getMediaUrl} from "./config/headerFooterDefaults";
 
+/**
+ * Quy đổi cấu hình style đầu/cuối trang sang đối tượng CSS inline để xem trước sát khổ Word.
+ */
 const buildInlineStyle = (
   style = {},
   defaultAlign = "CENTER",
@@ -29,6 +31,9 @@ const buildInlineStyle = (
   };
 };
 
+/**
+ * Thay thế các macro ngày tháng ({DD}, {MM}, {YYYY}) bằng ngày hiện tại để hiển thị bản xem trước.
+ */
 const formatPreviewDate = (rawText) => {
   if (!rawText) {
     return {
@@ -43,9 +48,15 @@ const formatPreviewDate = (rawText) => {
 
   let result = rawText;
   const macroMap = {
-    "{DD}": dd, "{MM}": mm, "{YYYY}": yyyy,
-    "{dd}": dd, "{mm}": mm, "{yyyy}": yyyy,
-    "{day}": dd, "{month}": mm, "{year}": yyyy,
+    "{DD}": dd,
+    "{MM}": mm,
+    "{YYYY}": yyyy,
+    "{dd}": dd,
+    "{mm}": mm,
+    "{yyyy}": yyyy,
+    "{day}": dd,
+    "{month}": mm,
+    "{year}": yyyy,
   };
 
   let hasMacro = false;
@@ -69,71 +80,6 @@ const formatPreviewDate = (rawText) => {
 
   return {text: result, hasMacro};
 };
-
-const getColRoleTag = (roleKey) => {
-  if (roleKey === "faculty_dean") {
-    return (
-      <Tag color="blue" className="text-[10px] mb-1.5 whitespace-nowrap">
-        Lãnh đạo Khoa
-      </Tag>
-    );
-  }
-  if (roleKey === "lecturer") {
-    return (
-      <Tag color="green" className="text-[10px] mb-1.5 whitespace-nowrap">
-        Giảng viên
-      </Tag>
-    );
-  }
-  if (roleKey === "head_of_dept") {
-    return (
-      <Tag color="orange" className="text-[10px] mb-1.5 whitespace-nowrap">
-        Trưởng bộ môn
-      </Tag>
-    );
-  }
-  return (
-    <Tag color="default" className="text-[10px] mb-1.5 whitespace-nowrap">
-      Tùy biến
-    </Tag>
-  );
-};
-
-const DigitalSignatureBox = ({name}) => (
-  <div
-    style={{
-      height: "64px",
-      display: "flex",
-      flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "center",
-      border: "1px dashed #3b82f6",
-      backgroundColor: "#eff6ff",
-      borderRadius: "4px",
-      margin: "6px auto",
-      padding: "4px 8px",
-      maxWidth: "155px",
-    }}
-  >
-    <div className="flex items-center gap-1 text-[10.5px] text-blue-700 font-bold">
-      <CheckCircleOutlined className="text-blue-600" />
-      <span>ĐÃ KÝ ĐIỆN TỬ</span>
-    </div>
-    <span
-      style={{
-        fontSize: "9.5px",
-        color: "#1e3a8a",
-        fontWeight: "600",
-        marginTop: "2px",
-      }}
-    >
-      {name || "Chữ ký số"}
-    </span>
-    <span style={{fontSize: "8px", color: "#64748b", fontStyle: "italic"}}>
-      Hệ thống QLĐC HCMOU
-    </span>
-  </div>
-);
 
 const HeaderFooterPreview = ({
   header,
@@ -271,11 +217,6 @@ const HeaderFooterPreview = ({
           <p style={buildInlineStyle(dateLine.style, "RIGHT", 12)}>
             {formattedDate.text || "\u00A0"}
           </p>
-          {formattedDate.hasMacro && (
-            <span className="text-[10.5px] text-emerald-600 font-medium italic block mt-0.5">
-              (Mô phỏng ngày duyệt tự động: Hôm nay)
-            </span>
-          )}
         </div>
 
         {/* Signature Table */}
@@ -308,8 +249,6 @@ const HeaderFooterPreview = ({
                       borderRadius: isFocused ? "4px" : "0px",
                     }}
                   >
-                    {getColRoleTag(col.role_key)}
-
                     {(col.title_lines || []).map((tl, tIdx) => (
                       <p
                         key={tIdx}
@@ -333,8 +272,25 @@ const HeaderFooterPreview = ({
                       </p>
                     )}
 
-                    {/* Always Digital Signature Box (100% digitalized) */}
-                    <DigitalSignatureBox name={col.name} />
+                    <div
+                      style={{
+                        height: "56px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontFamily: "Times New Roman, serif",
+                          fontSize: "10pt",
+                          fontStyle: "italic",
+                          color: "#94a3b8",
+                        }}
+                      >
+                        [ Chữ ký ]
+                      </span>
+                    </div>
 
                     <p style={buildInlineStyle(col.name_style, "CENTER", 12)}>
                       {col.name || "\u00A0"}
@@ -359,60 +315,38 @@ const HeaderFooterPreview = ({
             Bản xem trước văn bản
           </span>
           <Tag color="blue">
-            {viewMode === "all" ? "Mẫu A4 toàn trang" : viewMode === "header" ? "Khung Header" : "Khung Footer"}
+            {viewMode === "all"
+              ? "Mẫu A4 toàn trang"
+              : viewMode === "header"
+                ? "Khung Header"
+                : "Khung Footer"}
           </Tag>
         </div>
 
-        {/* Synchronized View Mode Tabs matching exact segmented UI specs */}
-        <div className="inline-flex p-1 bg-[#f0f2f5] rounded-lg border border-[#d9d9d9] gap-1">
-          <button
-            type="button"
-            onClick={() => setViewMode("header")}
-            className={`px-3 py-1 text-xs rounded-[6px] font-medium transition-all flex items-center gap-1.5 cursor-pointer select-none ${
-              viewMode === "header"
-                ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs"
-                : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff]"
-            }`}
-          >
-            <BankOutlined
-              className={
-                viewMode === "header" ? "text-[#1677ff]" : "text-[#595959]"
-              }
-            />
-            <span>Header</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("footer")}
-            className={`px-3 py-1 text-xs rounded-[6px] font-medium transition-all flex items-center gap-1.5 cursor-pointer select-none ${
-              viewMode === "footer"
-                ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs"
-                : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff]"
-            }`}
-          >
-            <EditOutlined
-              className={
-                viewMode === "footer" ? "text-[#1677ff]" : "text-[#595959]"
-              }
-            />
-            <span>Footer</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("all")}
-            className={`px-3 py-1 text-xs rounded-[6px] font-medium transition-all flex items-center gap-1.5 cursor-pointer select-none ${
-              viewMode === "all"
-                ? "bg-white text-[#1677ff] border border-[#d9d9d9] shadow-xs"
-                : "bg-transparent text-[#595959] border border-transparent hover:text-[#1677ff]"
-            }`}
-          >
-            <FileTextOutlined
-              className={
-                viewMode === "all" ? "text-[#1677ff]" : "text-[#595959]"
-              }
-            />
-            <span>Toàn bộ trang</span>
-          </button>
+        {/* View Mode Switcher matching Header/Footer Editor pill buttons */}
+        <div className="flex items-center gap-2">
+          {[
+            {key: "header", label: "Header", icon: <BankOutlined />},
+            {key: "footer", label: "Footer", icon: <EditOutlined />},
+            {key: "all", label: "Toàn bộ trang", icon: <FileTextOutlined />},
+          ].map((tab) => {
+            const isActive = viewMode === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setViewMode(tab.key)}
+                className={`px-3 py-1.5 text-[13px] rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer select-none ${
+                  isActive
+                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
+                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
+                }`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

@@ -4,45 +4,46 @@ import { Layout, Typography } from "antd";
 const { Footer } = Layout;
 const { Text } = Typography;
 
+/**
+ * Chân trang toàn cục đồng bộ hệ thống màu ManageSyllabus (surface trắng, viền slate-200, nhận diện HCMOU).
+ */
 export const AppFooter = () => (
   <Footer
-    className="flex flex-col items-center justify-center"
     style={{
-      background: "#fafafa",
-      borderTop: "1px solid #f0f0f0",
-      padding: "24px 20px",
-      textAlign: "center",
+      background: "#ffffff",
+      borderTop: "1px solid #e2e8f0",
+      padding: "20px 32px",
       marginTop: "auto",
     }}
   >
-    <Text
-      strong
-      style={{
-        color: "#595959",
-        fontSize: 14,
-        letterSpacing: "0.5px",
-        textTransform: "uppercase",
-      }}
-    >
-      Hệ thống quản lý đề cương môn học
-    </Text>
+    <div className="max-w-[1600px] mx-auto w-full flex flex-col md:flex-row items-center justify-between gap-3">
+      <div className="flex items-center gap-2.5">
+        <div
+          className="flex items-center justify-center shrink-0"
+          style={{
+            width: 28,
+            height: 28,
+            backgroundColor: "#1890ff",
+            borderRadius: 7,
+            color: "#ffffff",
+            fontWeight: 700,
+            fontSize: 14,
+          }}
+        >
+          H
+        </div>
+        <div className="flex flex-col text-left">
+          <Text strong style={{ color: "#1f2937", fontSize: 13, lineHeight: 1.25 }}>
+            ManageSyllabus
+          </Text>
+          <Text style={{ color: "#64748b", fontSize: 12, lineHeight: 1.25 }}>
+            Hệ thống Quản lý Đề cương Môn học · Trường Đại học Mở TP. Hồ Chí Minh
+          </Text>
+        </div>
+      </div>
 
-    <div
-      style={{
-        width: "40px",
-        height: "2px",
-        backgroundColor: "#1890ff",
-        margin: "12px 0",
-        borderRadius: "2px",
-      }}
-    />
-
-    <div className="flex flex-col gap-1">
-      <Text style={{ color: "#8c8c8c", fontSize: 13 }}>
-        Trường Đại học Mở Thành phố Hồ Chí Minh
-      </Text>
-      <Text style={{ color: "#bfbfbf", fontSize: 12 }}>
-        © {new Date().getFullYear()} - Bản quyền thuộc về Tôi Syllabus
+      <Text style={{ color: "#94a3b8", fontSize: 12 }}>
+        © {new Date().getFullYear()} ManageSyllabus · HCMOU
       </Text>
     </div>
   </Footer>

@@ -16,3 +16,5 @@ from .signature.test_signature_positive import *
 from .signature.test_signature_negative import *
 from .teaching_activity.test_teaching_activity_positive import *
 from .teaching_activity.test_teaching_activity_negative import *
+from .notifications.test_notifications_positive import *
+from .notifications.test_notifications_negative import *

@@ -12,12 +12,14 @@ class ObjectiveSubRenderer(BaseSubRenderer):
     """Điền danh sách Mục tiêu môn học CO1, CO2... kèm PLOs vào Table 2."""
 
     def can_render(self, sub_section: dict) -> bool:
+        """Kiểm tra tiểu mục có phải mục tiêu môn học không."""
         if not isinstance(sub_section, dict):
             return False
         code = (sub_section.get("code") or "").strip().lower()
         return code in {"objective_outcomes", "objectives_and_outcomes"}
 
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
+        """Render bảng mục tiêu môn học (CO) vào tài liệu."""
         table = self._find_objectives_table(doc)
         if not table:
             table = self._create_table(doc)
@@ -30,6 +32,7 @@ class ObjectiveSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _create_table(doc: Document):
+        """Tạo bảng mục tiêu môn học mặc định 3 cột."""
         table = doc.add_table(rows=1, cols=3)
         table.style = "Table Grid"
         headers = ["Mục tiêu/Objective", "Mô tả/Content", "CĐR CTĐT (PLO)"]
@@ -42,6 +45,7 @@ class ObjectiveSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _find_objectives_table(doc: Document):
+        """Tìm bảng mục tiêu môn học có sẵn trong tài liệu."""
         for table in doc.tables:
             if not table.rows:
                 continue
@@ -52,6 +56,7 @@ class ObjectiveSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _render_items(table, items: list) -> None:
+        """Xóa dòng cũ và điền danh sách CO kèm PLO vào bảng."""
         while len(table.rows) > 1:
             tr = table.rows[-1]._tr
             tr.getparent().remove(tr)

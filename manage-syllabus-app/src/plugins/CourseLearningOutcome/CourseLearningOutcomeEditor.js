@@ -13,6 +13,9 @@ const {TextArea} = Input;
 
 const EMPTY_ARRAY = [];
 
+/**
+ * Hàng hiển thị và chỉnh sửa nội dung cùng các cột tùy biến của một chuẩn đầu ra học phần (CLO).
+ */
 const CloItemRow = ({
   clo,
   coIdx,
@@ -28,7 +31,7 @@ const CloItemRow = ({
   return (
     <div className="flex flex-col gap-2 p-4 border border-gray-100 bg-gray-50/50 rounded-xl group transition-colors hover:border-blue-200">
       <div className="flex gap-4 items-start w-full">
-        <div className="bg-blue-50 text-blue-600 font-bold px-3 py-1 rounded-md text-sm shrink-0 mt-1">
+        <div className="bg-[#eff6ff] text-[#1890ff] border border-[#bfdbfe] font-bold px-3 py-1 rounded-md text-sm shrink-0 mt-1">
           CLO{coIdx + 1}.{cloIdx + 1}
         </div>
         <TextArea
@@ -37,16 +40,19 @@ const CloItemRow = ({
           placeholder="Thêm nội dung chuẩn đầu ra..."
           value={clo.content ?? ""}
           onChange={(e) => onContentChange(e.target.value)}
-          className="p-0 text-sm font-normal text-gray-700 bg-transparent resize-none focus:bg-white focus:p-2 focus:rounded-md transition-all flex-1"
+          className="p-0 text-sm font-normal text-[#1f2937] bg-transparent resize-none focus:bg-white focus:p-2 focus:rounded-md transition-all flex-1"
         />
-        <div className="flex flex-col items-center gap-2 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 shrink-0">
           <Button
             type="text"
             danger
             icon={<DeleteOutlined />}
             onClick={onRemove}
             size="small"
-          />
+            className="hover:bg-red-50 font-medium"
+          >
+            Xóa
+          </Button>
           <InfoCircleOutlined className="text-gray-400" />
         </div>
       </div>
@@ -77,6 +83,9 @@ const CloItemRow = ({
   );
 };
 
+/**
+ * Bảng ma trận ánh xạ và nhập trọng số (1–5) giữa các CLO với các chuẩn đầu ra chương trình (PLO) đã gán cho CO.
+ */
 const CloPloMatrix = ({
   cloReferenceData,
   coReferenceData,
@@ -194,13 +203,12 @@ const CloPloMatrix = ({
   ];
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-6 mt-8">
-      <div className="text-[12px] font-bold text-gray-500 uppercase tracking-wider mb-2">
-        Ma trận chuẩn đầu ra
+    <div className="bg-white border border-[#e2e8f0] rounded-[10px] p-4 mt-6">
+      <div className="text-[14px] font-bold text-[#1f2937] mb-1">
+        Ma trận chuẩn đầu ra (CLO - PLO)
       </div>
-      <div className="text-xs text-gray-400 flex items-center gap-1 mb-4">
-        <InfoCircleOutlined /> Trọng số: 1 (Tác động ít) đến 5 (Tác động nhiều).
-        Ô chưa đánh giá trị "-".
+      <div className="text-[12px] text-[#6b7280] flex items-center gap-1.5 mb-3">
+        <InfoCircleOutlined /> Chọn trực tiếp mức độ đóng góp (1–5) trên từng ô ma trận. Ô chưa gán hiển thị "-".
       </div>
       <Table
         dataSource={matrixData}
@@ -214,6 +222,10 @@ const CloPloMatrix = ({
   );
 };
 
+/**
+ * Trình chỉnh sửa chuẩn đầu ra học phần (CLO) phân theo từng mục tiêu (CO),
+ * tự đồng bộ danh sách CO từ store và hiển thị ma trận CLO–PLO.
+ */
 const CourseLearningOutcomeEditor = ({item, basePath}) => {
   const [ploOptions, setPloOptions] = useState([]);
 
@@ -355,16 +367,17 @@ const CourseLearningOutcomeEditor = ({item, basePath}) => {
       </div>
     ),
     children: (
-      <div className="p-6 border-2 border-indigo-100 rounded-xl bg-white mt-1">
-        <div className="flex justify-between items-center mb-6">
-          <h4 className="m-0 font-bold text-gray-800 text-base">
+      <div className="p-4 border border-[#e2e8f0] rounded-[10px] bg-white mt-1">
+        <div className="flex justify-between items-center mb-4">
+          <h4 className="m-0 font-bold text-[#1f2937] text-[15px]">
             Chuẩn đầu ra {coIdx + 1}
           </h4>
           <Button
+            type="primary"
             size="small"
             onClick={() => handleAddClo(coIdx)}
             icon={<PlusOutlined />}
-            className="rounded-md font-medium"
+            className="h-8 px-3 rounded-lg font-medium"
           >
             Thêm CLO
           </Button>

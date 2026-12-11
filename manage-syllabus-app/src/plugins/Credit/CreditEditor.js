@@ -32,6 +32,10 @@ const STANDARD_FIELDS = [
 const EMPTY_OBJECT = {};
 const EMPTY_ARRAY = [];
 
+/**
+ * Trình chỉnh sửa thông tin tín chỉ học phần (tự tính tổng tín chỉ từ lý thuyết và thực hành),
+ * hỗ trợ cột tùy biến và cảnh báo khi tổng số tín chỉ không lớn hơn 0.
+ */
 const CreditEditor = ({item}) => {
   const creditData = useSyllabusStore(
     (state) => state.localBlocks[item.code]?.data?.reference_data || EMPTY_OBJECT,

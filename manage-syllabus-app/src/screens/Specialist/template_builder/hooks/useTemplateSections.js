@@ -1,6 +1,9 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import { message } from "antd";
 
+/**
+ * Hook quản lý danh sách mục lớn/tiểu mục trong Template Builder (kéo thả, đổi tên, thêm/xóa có bảo vệ block hệ thống).
+ */
 export const useTemplateSections = (
   sections,
   setSections,
@@ -66,7 +69,20 @@ export const useTemplateSections = (
     message.success(`Đã thêm Phần lớn: ${newSection.name}`);
   };
 
+  const PROTECTED_SYSTEM_CODES = new Set(["subject_name_vi", "subject_code"]);
+
+  const isProtectedSub = (sub) => {
+    if (!sub) return false;
+    if (String(sub.type || "").toLowerCase() === "reference") return true;
+    return PROTECTED_SYSTEM_CODES.has(String(sub.code || "").trim());
+  };
+
   const handleRemoveMainSection = (sectionId) => {
+    const target = sections.find((s) => s.id === sectionId);
+    if ((target?.sub_sections || []).some(isProtectedSub)) {
+      message.warning("Không thể xóa Phần lớn có chứa mục hệ thống.");
+      return;
+    }
     const nextSections = sections
       .filter((s) => s.id !== sectionId)
       .map((s, idx) => ({ ...s, position: idx + 1 }));
@@ -96,6 +112,12 @@ export const useTemplateSections = (
   };
 
   const handleRemoveSubSection = (sectionId, subId) => {
+    const targetSec = sections.find((sec) => sec.id === sectionId);
+    const targetSub = (targetSec?.sub_sections || []).find((sub) => sub.id === subId);
+    if (isProtectedSub(targetSub)) {
+      message.warning("Không thể xóa mục hệ thống.");
+      return;
+    }
     const nextSections = sections.map((sec) => {
       if (sec.id !== sectionId) return sec;
       const filtered = (sec.sub_sections || []).filter((sub) => sub.id !== subId);

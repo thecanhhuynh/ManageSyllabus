@@ -1,51 +1,31 @@
-import React, { useState, useEffect } from "react";
-import { Button, Input, Tag, Popconfirm, Tooltip } from "antd";
-import {
-  DragOutlined,
-  DeleteOutlined,
-  FormatPainterOutlined,
-} from "@ant-design/icons";
-import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import React, {useState, useEffect} from "react";
+import {Button, Input, Popconfirm, Tooltip} from "antd";
+import {DragOutlined, DeleteOutlined} from "@ant-design/icons";
+import {useSortable} from "@dnd-kit/sortable";
+import {CSS} from "@dnd-kit/utilities";
 
-const TYPE_COLORS = {
-  table: "cyan",
-  reference: "purple",
-  selection: "orange",
-  text: "blue",
-};
+const CUSTOM_DELETABLE_TYPES = new Set(["text", "selection", "table"]);
+const PROTECTED_SYSTEM_CODES = new Set(["subject_name_vi", "subject_code"]);
 
-const hasStyleEntries = (styleObj) =>
-  Boolean(
-    styleObj &&
-      typeof styleObj === "object" &&
-      Object.values(styleObj).some((v) => v !== undefined && v !== null && v !== ""),
-  );
-
-const hasCustomBlockFormat = (block) => {
-  const styleCfg = block?.style_config || {};
-  if (hasStyleEntries(styleCfg.title_style) || hasStyleEntries(styleCfg.content_style)) {
-    return true;
+/**
+ * Kiểm tra tiểu mục có được phép xóa trong Template Builder hay không
+ * (chặn xóa các block reference và các mã liên kết Subject như subject_name_vi, subject_code).
+ */
+const isCustomDeletableBlock = (resolvedType, code) => {
+  if (PROTECTED_SYSTEM_CODES.has(String(code || "").trim())) {
+    return false;
   }
-  const flatKeys = Object.entries(styleCfg).filter(
-    ([k]) => k !== "title_style" && k !== "content_style",
-  );
-  if (flatKeys.some(([, v]) => v !== undefined && v !== null && v !== "")) {
-    return true;
-  }
-  const cfg = block?.config || {};
-  if (cfg.display_type && cfg.display_type !== "TABLE") return true;
-  if (cfg.page_orientation && cfg.page_orientation !== "auto") return true;
-  if (cfg.column_widths_formula && String(cfg.column_widths_formula).trim()) return true;
-  return hasStyleEntries(cfg.cell_alignments);
+  return CUSTOM_DELETABLE_TYPES.has((resolvedType || "").toLowerCase());
 };
 
 const buildSubTitleStyle = (block) => {
   const titleStyle = block?.style_config?.title_style || {};
   const style = {};
   if (titleStyle.font_name) style.fontFamily = titleStyle.font_name;
-  if (titleStyle.bold !== undefined) style.fontWeight = titleStyle.bold ? "bold" : "normal";
-  if (titleStyle.italic !== undefined) style.fontStyle = titleStyle.italic ? "italic" : "normal";
+  if (titleStyle.bold !== undefined)
+    style.fontWeight = titleStyle.bold ? "bold" : "normal";
+  if (titleStyle.italic !== undefined)
+    style.fontStyle = titleStyle.italic ? "italic" : "normal";
   if (titleStyle.underline !== undefined) {
     style.textDecoration = titleStyle.underline ? "underline" : "none";
   }
@@ -57,13 +37,14 @@ const SortableSubSectionRow = ({
   sub,
   sectionId,
   block,
+  isActive = false,
   onUpdateName,
   onOpenStyleDrawer,
   onRemove,
 }) => {
   const [localName, setLocalName] = useState(sub.name || "");
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: sub.id });
+  const {attributes, listeners, setNodeRef, transform, transition, isDragging} =
+    useSortable({id: sub.id});
 
   useEffect(() => {
     setLocalName(sub.name || "");
@@ -96,29 +77,38 @@ const SortableSubSectionRow = ({
   };
 
   const resolvedType = block?.block_type || sub.type || "text";
-  const tagColor = TYPE_COLORS[resolvedType] || "default";
+  const resolvedCode = sub.code || block?.config?.code || block?.code || "";
+  const canDeleteBlock = isCustomDeletableBlock(resolvedType, resolvedCode);
   const isPersistedBlock = typeof block?.id === "number";
-  const isFormatted = hasCustomBlockFormat(block);
   const titlePreviewStyle = buildSubTitleStyle(block);
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      className="p-3 bg-white border border-gray-200 rounded-lg shadow-2xs hover:border-blue-400 hover:shadow-xs transition-all flex items-center justify-between gap-3 group"
+      className={`px-3.5 py-2.5 rounded-[8px] border transition-colors flex items-center justify-between gap-3 ${
+        isActive
+          ? "bg-[#eff6ff] border-[#1890ff]"
+          : "bg-[#f8fafc] hover:bg-white border-[#e2e8f0] hover:border-[#93c5fd]"
+      }`}
     >
-      <div className="flex items-center gap-3 flex-1 min-w-0">
-        <div
-          {...attributes}
-          {...listeners}
-          className="cursor-grab p-1 text-gray-400 hover:text-blue-500 transition-colors"
-          title="Kéo thả đổi vị trí"
-        >
-          <DragOutlined />
-        </div>
+      <div className="flex items-center gap-2.5 flex-1 min-w-0">
+        <Tooltip title="Kéo thả đổi vị trí">
+          <div
+            {...attributes}
+            {...listeners}
+            className="cursor-grab p-1 text-[#9ca3af] hover:text-[#1890ff] transition-colors shrink-0"
+          >
+            <DragOutlined />
+          </div>
+        </Tooltip>
 
-        <span className="text-xs font-semibold text-gray-500 w-12 shrink-0">
-          Mục {sub.position}.
+        <span
+          className={`text-[13px] font-semibold w-6 text-right shrink-0 tabular-nums ${
+            isActive ? "text-[#1890ff]" : "text-[#1f2937]"
+          }`}
+        >
+          {sub.position}.
         </span>
 
         <Input
@@ -126,20 +116,13 @@ const SortableSubSectionRow = ({
           onChange={handleChange}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
+          variant="borderless"
           style={titlePreviewStyle}
-          className="font-medium text-gray-800 flex-1 max-w-md bg-transparent hover:bg-gray-50 focus:bg-white"
+          className={`font-medium flex-1 min-w-0 bg-transparent hover:bg-white/80 focus:bg-white rounded px-1.5 py-0.5 text-[14px] ${
+            isActive ? "text-[#1890ff]" : "text-[#1f2937]"
+          }`}
           placeholder="Nhập tên tiêu đề hiển thị..."
         />
-
-        <Tag color={tagColor} className="uppercase text-xs shrink-0">
-          {resolvedType}
-        </Tag>
-
-        {isFormatted && (
-          <Tag color="blue" className="text-[10px] m-0 shrink-0">
-            Đã định dạng
-          </Tag>
-        )}
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
@@ -152,30 +135,35 @@ const SortableSubSectionRow = ({
         >
           <Button
             size="small"
-            type="primary"
-            className="bg-blue-600 hover:bg-blue-700 flex items-center gap-1"
-            icon={<FormatPainterOutlined />}
+            type="text"
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-[#eff6ff] font-semibold min-w-[96px]"
             onClick={() => onOpenStyleDrawer(block, sub)}
           >
-            Định dạng
+            {isActive ? "Đang chỉnh sửa →" : "Định dạng"}
           </Button>
         </Tooltip>
 
-        <Popconfirm
-          title="Ẩn/Xóa mục này?"
-          description="Khối này sẽ bị xóa khỏi danh sách mục của đề cương."
-          okText="Xóa"
-          cancelText="Hủy"
-          onConfirm={() => onRemove(sectionId, sub.id)}
-        >
-          <Button
-            size="small"
-            danger
-            type="text"
-            icon={<DeleteOutlined />}
-            title="Xóa mục"
-          />
-        </Popconfirm>
+        <div className="w-7 flex items-center justify-center shrink-0">
+          {canDeleteBlock && (
+            <Popconfirm
+              title="Ẩn/Xóa mục này?"
+              description="Khối này sẽ bị xóa khỏi danh sách mục của đề cương."
+              okText="Xóa"
+              cancelText="Hủy"
+              onConfirm={() => onRemove(sectionId, sub.id)}
+            >
+              <Tooltip title="Xóa mục">
+                <Button
+                  size="small"
+                  danger
+                  type="text"
+                  icon={<DeleteOutlined />}
+                  className="hover:bg-red-50"
+                />
+              </Tooltip>
+            </Popconfirm>
+          )}
+        </div>
       </div>
     </div>
   );

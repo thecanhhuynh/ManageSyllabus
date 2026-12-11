@@ -11,12 +11,14 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
     """Điền ma trận đối sánh mức độ đóng góp của CLOs vào các PLOs (Table 4)."""
 
     def can_render(self, sub_section: dict) -> bool:
+        """Kiểm tra tiểu mục có phải chuẩn đầu ra môn học không."""
         if not isinstance(sub_section, dict):
             return False
         code = (sub_section.get("code") or "").strip().lower()
         return code == "course_learning_outcomes"
 
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
+        """Render ma trận đối sánh CLO-PLO và bảng chú thích."""
         ref_data = sub_section.get("reference_data")
         if not ref_data or not isinstance(ref_data, list):
             return
@@ -31,6 +33,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _ensure_matrix_title(doc: Document):
+        """Đảm bảo tiêu đề bảng ma trận tích hợp tồn tại."""
         title_text = "Ma trận tích hợp giữa chuẩn đầu ra của môn học và chuẩn đầu ra của chương trình đào tạo"
         for p in doc.paragraphs:
             if "ma trận tích hợp" in p.text.lower():
@@ -45,15 +48,24 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
         run.font.name = "Times New Roman"
         return p
 
+    # [Kỹ thuật: Set Comprehension + Extract Method] Thu thập plo_id duy nhất
+    # bằng set comprehension giúp loại bỏ 3 vòng for lồng nhau trong _create_matrix_table.
+    @staticmethod
+    def _collect_sorted_plo_ids(groups: list) -> list:
+        """Trích xuất danh sách plo_id duy nhất đã sắp xếp từ các nhóm CLO."""
+        plo_ids = {
+            p["plo_id"]
+            for g in groups
+            for c in (g.get("clos") or [])
+            for p in (c.get("plos") or [])
+            if p.get("plo_id") is not None
+        }
+        return sorted(plo_ids) or [1, 2, 3]
+
     @classmethod
     def _create_matrix_table(cls, doc: Document, groups: list):
-        plo_ids = set()
-        for g in groups:
-            for c in (g.get("clos") or []):
-                for p in (c.get("plos") or []):
-                    if p.get("plo_id") is not None:
-                        plo_ids.add(p["plo_id"])
-        sorted_plos = sorted(list(plo_ids)) or [1, 2, 3]
+        """Tạo bảng ma trận CLO-PLO mới dựa trên danh sách PLO."""
+        sorted_plos = cls._collect_sorted_plo_ids(groups)
         table = doc.add_table(rows=1, cols=len(sorted_plos) + 1)
         table.style = "Table Grid"
         table.autofit = False
@@ -66,6 +78,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _format_header_cell(cell, text: str) -> None:
+        """Định dạng ô tiêu đề in đậm và căn giữa."""
         cell.text = text
         if not cell.paragraphs:
             return
@@ -77,6 +90,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _find_matrix_table(doc: Document):
+        """Tìm bảng ma trận CLO-PLO có sẵn trong tài liệu."""
         for table in doc.tables:
             if not table.rows:
                 continue
@@ -86,6 +100,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
         return None
 
     def _render_matrix(self, table, groups: list) -> None:
+        """Xóa dòng cũ và điền mức độ đóng góp CLO vào PLO."""
         plo_col_map = self._extract_plo_columns(table.rows[0].cells)
         while len(table.rows) > 1:
             tr = table.rows[-1]._tr
@@ -102,6 +117,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _apply_column_widths(cls, table) -> None:
+        """Áp dụng độ rộng chuẩn cho cột CLO và các cột PLO."""
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
         clo_col_width = Cm(1.6)
         plo_col_width = Cm(1.7)
@@ -116,6 +132,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _format_clo_cell(cell, text: str) -> None:
+        """Định dạng ô số thứ tự CLO in đậm và căn giữa."""
         cell.text = text
         if not cell.paragraphs:
             return
@@ -127,6 +144,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _extract_plo_columns(header_cells) -> dict:
+        """Ánh xạ mã số PLO sang chỉ số cột tương ứng."""
         mapping = {}
         for col_idx, cell in enumerate(header_cells[1:], start=1):
             nums = re.findall(r'\d+', cell.text)
@@ -136,6 +154,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _fill_plo_ratings(row, plos: list, plo_col_map: dict) -> None:
+        """Điền điểm đánh giá mức độ đóng góp vào các cột PLO."""
         for col_idx in range(1, len(row.cells)):
             if row.cells[col_idx].paragraphs:
                 row.cells[col_idx].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -155,6 +174,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _ensure_matrix_legend(cls, doc: Document):
+        """Đảm bảo bảng chú thích thang điểm ma trận tồn tại."""
         for t in doc.tables:
             if t.rows and "không đáp ứng" in t.rows[0].cells[0].text.lower():
                 cls._format_legend_table(t)
@@ -175,6 +195,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _format_legend_table(cls, tbl) -> None:
+        """Định dạng căn giữa và độ rộng XML cho bảng chú thích."""
         w_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
         tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
         col_width = Cm(5.0)
@@ -197,6 +218,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _format_legend_cell(cell, text: str) -> None:
+        """Định dạng văn bản in nghiêng cho ô bảng chú thích."""
         cell.text = text
         if not text.strip():
             return

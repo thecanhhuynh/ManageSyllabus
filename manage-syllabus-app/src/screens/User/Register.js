@@ -6,11 +6,19 @@ import Apis, {endpoints} from "../../config/Apis";
 
 const {Title, Text} = Typography;
 
+/**
+ * Trang đăng ký tài khoản người dùng mới cho hệ thống quản lý đề cương.
+ */
 const Register = () => {
   const [loading, setLoading] = useState(false);
   const [form] = Form.useForm();
   const navigate = useNavigate();
 
+  /**
+   * Kiểm tra hợp lệ thông tin đăng ký (tên đăng nhập, email, độ mạnh mật khẩu và xác nhận mật khẩu).
+   * @param {object} values - Dữ liệu biểu mẫu đăng ký.
+   * @returns {boolean} True nếu toàn bộ trường đều hợp lệ.
+   */
   const validateInputs = (values) => {
     if (!values.username || !values.username.trim()) {
       message.error("Vui lòng nhập tên đăng nhập!");
@@ -51,6 +59,10 @@ const Register = () => {
     return true;
   };
 
+  /**
+   * Gửi yêu cầu đăng ký tài khoản mới lên máy chủ và chuyển hướng về trang đăng nhập khi thành công.
+   * @param {object} values - Dữ liệu biểu mẫu đăng ký.
+   */
   const handleRegister = async (values) => {
     if (!validateInputs(values)) return;
 

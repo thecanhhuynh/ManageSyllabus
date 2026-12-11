@@ -32,7 +32,33 @@ const syncRenderedPageNumbers = (container) => {
   });
 };
 
-export const useTemplateDocxPreview = (id, blocks, blockLayout, setActionLoading) => {
+/**
+ * Chuẩn hóa danh sách sections hiện tại trên UI thành payload preview_sections để xem trước DOCX ngay cả khi chưa lưu.
+ */
+const buildPreviewSectionsPayload = (sections) => {
+  if (!Array.isArray(sections)) return undefined;
+  return sections.map((sec, idx) => ({
+    id: sec?.id ?? null,
+    code: sec?.code || "",
+    name: sec?.name || "",
+    position: sec?.position ?? idx + 1,
+    sub_sections: (sec?.sub_sections || []).map((sub, subIdx) => ({
+      id: sub?.id ?? null,
+      code: sub?.code || "",
+      name: sub?.name || "",
+      type: sub?.type || "text",
+      position: sub?.position ?? subIdx + 1,
+    })),
+  }));
+};
+
+export const useTemplateDocxPreview = (
+  id,
+  blocks,
+  blockLayout,
+  setActionLoading,
+  sections = null,
+) => {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [hasDocxRendered, setHasDocxRendered] = useState(false);
   const [docxPreviewModalOpen, setDocxPreviewModalOpen] = useState(false);
@@ -53,11 +79,13 @@ export const useTemplateDocxPreview = (id, blocks, blockLayout, setActionLoading
       }, {});
       const mergedBlockConfigs = { ...baseBlockConfigs, ...(overrides?.block_configs || {}) };
 
+      const previewSections = buildPreviewSectionsPayload(sections);
       const payloadLayout = {
         ...blockLayout,
         ...(overrides?.block_layout || {}),
         block_styles: mergedBlockStyles,
         block_configs: mergedBlockConfigs,
+        ...(previewSections !== undefined ? { preview_sections: previewSections } : {}),
       };
 
       const res = await TemplateStyleService.previewStyle(id, payloadLayout);
@@ -67,7 +95,7 @@ export const useTemplateDocxPreview = (id, blocks, blockLayout, setActionLoading
       }
       setPreviewUrl(res.preview_url);
 
-      const response = await fetch(res.preview_url);
+      const response = await fetch(res.preview_url, { cache: "no-store" });
       if (!response.ok) throw new Error("Không thể tải file xem trước.");
       const blob = await response.blob();
 

@@ -1,5 +1,5 @@
 import React, {useState, useEffect, memo} from "react";
-import {Button, Input, message} from "antd";
+import {Button, Input, Tooltip, message} from "antd";
 import {PlusOutlined, BookOutlined, CloseOutlined} from "@ant-design/icons";
 import {AppServices} from "../../services/AppServices";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
@@ -8,6 +8,9 @@ import LazySelect from "../../components/common/LazySelect";
 
 const EMPTY_ARRAY = [];
 
+/**
+ * Nhãn hiển thị mã và tên một môn học điều kiện kèm nút xóa.
+ */
 const SubjectBadge = ({item, onRemove}) => {
   const displayText =
     item.subject_code && item.subject_name
@@ -17,11 +20,11 @@ const SubjectBadge = ({item, onRemove}) => {
   return (
     <div className="group flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-700 px-3 py-1 rounded-full text-[13px] font-medium transition-all hover:bg-blue-100 h-8">
       <BookOutlined className="text-blue-500" />
-      <span className="max-w-[200px] truncate" title={displayText}>
-        {displayText}
-      </span>
+      <Tooltip title={displayText}>
+        <span className="max-w-[200px] truncate">{displayText}</span>
+      </Tooltip>
       <span
-        className="cursor-pointer p-0.5 rounded-full hover:bg-blue-200 flex items-center justify-center text-blue-400 hover:text-red-500 ml-1 transition-colors"
+        className="cursor-pointer p-0.5 rounded-full hover:bg-red-50 flex items-center justify-center text-red-500 hover:text-red-600 ml-1 transition-colors"
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -34,6 +37,9 @@ const SubjectBadge = ({item, onRemove}) => {
   );
 };
 
+/**
+ * Ô tìm kiếm môn học dạng thẻ dùng LazySelect để chọn thêm môn điều kiện.
+ */
 const SubjectSearchTag = ({onSelect, onCancel}) => {
   return (
     <div className="flex items-center bg-white border border-blue-400 rounded-full pl-3 pr-1 h-8 shadow-sm">
@@ -68,6 +74,9 @@ const SubjectSearchTag = ({onSelect, onCancel}) => {
   );
 };
 
+/**
+ * Thẻ hiển thị nhóm môn học theo một loại điều kiện và thao tác thêm hoặc xóa môn.
+ */
 const RequirementGroupCard = ({
   reqType,
   items,
@@ -120,6 +129,10 @@ const RequirementGroupCard = ({
   );
 };
 
+/**
+ * Trình chỉnh sửa danh sách môn học điều kiện phân nhóm theo loại điều kiện,
+ * chặn trùng lặp hoặc tự tham chiếu môn hiện tại và hỗ trợ cột tùy biến.
+ */
 const RequirementSubjectEditor = ({item, basePath}) => {
   const [reqTypeRawData, setReqTypeRawData] = useState([]);
 

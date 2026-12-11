@@ -5,7 +5,7 @@ import {AgGridReact} from "ag-grid-react";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
 import "./styles.css";
-import {cleanWhitespace, formatTypingWhitespace} from "../../utils/stringUtils";
+import {cleanWhitespace} from "../../utils/stringUtils";
 
 const NO_ROWS_TEMPLATE = `
   <div style="padding: 24px 16px 42px 16px; text-align: center; color: #64748b; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%;">
@@ -17,6 +17,9 @@ const NO_ROWS_TEMPLATE = `
   </div>
 `;
 
+/**
+ * Tiêu đề cột tùy chỉnh cho AG Grid cho phép đổi tên cột trực tiếp và xóa cột.
+ */
 const CustomHeader = (props) => {
   return (
     <div className="flex justify-between items-center w-full group pr-1">
@@ -24,10 +27,7 @@ const CustomHeader = (props) => {
         variant="borderless"
         value={props.displayName}
         onChange={(e) =>
-          props.onNameChange(
-            props.column.getColDef().field,
-            formatTypingWhitespace(e.target.value)
-          )
+          props.onNameChange(props.column.getColDef().field, e.target.value)
         }
         onBlur={(e) =>
           props.onNameChange(
@@ -52,20 +52,19 @@ const CustomHeader = (props) => {
   );
 };
 
+/**
+ * Ô nhập liệu đa dòng cho AG Grid hỗ trợ kéo thả mép dưới để thay đổi chiều cao hàng.
+ */
 const CustomCell = (props) => {
   const handleChange = (e) => {
-    props.onCellChange(
-      props.data.id,
-      props.colDef.field,
-      formatTypingWhitespace(e.target.value, true)
-    );
+    props.onCellChange(props.data.id, props.colDef.field, e.target.value);
   };
 
   const handleBlur = (e) => {
     props.onCellChange(
       props.data.id,
       props.colDef.field,
-      cleanWhitespace(e.target.value, true)
+      cleanWhitespace(e.target.value)
     );
   };
 
@@ -133,18 +132,22 @@ const CustomCell = (props) => {
         className="w-full rounded-none focus:bg-white transition-colors"
         placeholder={isRowTitle ? "Tên hàng..." : "Nội dung mẫu (tùy chọn)..."}
       />
-      <div
-        className="absolute bottom-0 left-0 w-full h-[6px] cursor-row-resize flex items-end justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20"
-        style={{bottom: 0}}
-        onMouseDown={handleMouseDown}
-        title="Kéo mép dưới này để thay đổi chiều cao hàng"
-      >
-        <div className="w-full h-[2px] bg-blue-500 hover:bg-blue-600 transition-colors pointer-events-none" />
-      </div>
+      <Tooltip title="Kéo mép dưới này để thay đổi chiều cao hàng">
+        <div
+          className="absolute bottom-0 left-0 w-full h-[6px] cursor-row-resize flex items-end justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20"
+          style={{bottom: 0}}
+          onMouseDown={handleMouseDown}
+        >
+          <div className="w-full h-[2px] bg-blue-500 hover:bg-blue-600 transition-colors pointer-events-none" />
+        </div>
+      </Tooltip>
     </div>
   );
 };
 
+/**
+ * Trình thiết kế cấu trúc bảng mẫu động (thêm/xóa cột, thêm/xóa/kéo sắp xếp hàng và chỉnh chiều cao hàng).
+ */
 const TableSchemaBuilder = ({value, onChange}) => {
   const gridApiRef = useRef(null);
 

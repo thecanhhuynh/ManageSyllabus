@@ -13,20 +13,18 @@ class SelectionSubRenderer(BaseSubRenderer):
     """Render các tiểu mục selection vào tài liệu DOCX."""
 
     def can_render(self, sub_section: dict) -> bool:
+        """Kiểm tra tiểu mục có phải dạng lựa chọn (selection) không."""
         if not isinstance(sub_section, dict):
             return False
         return sub_section.get("type") == "selection"
 
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
+        """Render giá trị lựa chọn vào đoạn văn bản."""
         if not doc or not sub_section or not context:
             return
 
         val_str = self._extract_display_value(sub_section)
         if not val_str:
-            return
-
-        code = (sub_section.get("code") or "").strip().lower()
-        if code == "teaching_methods" and self._try_render_teaching_checkboxes(doc, sub_section):
             return
 
         if self._update_existing_paragraph(doc, sub_section, val_str):
@@ -36,6 +34,7 @@ class SelectionSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _extract_display_value(sub_section: dict) -> str:
+        """Trích xuất chuỗi hiển thị từ các giá trị đã chọn."""
         selected = sub_section.get("selected_values") or []
         names = [
             s.get("name_value", "").strip()
@@ -47,33 +46,8 @@ class SelectionSubRenderer(BaseSubRenderer):
         return (sub_section.get("content") or "").strip()
 
     @staticmethod
-    def _try_render_teaching_checkboxes(doc: Document, sub_section: dict) -> bool:
-        selected = sub_section.get("selected_values") or []
-        names = [
-            s.get("name_value", "").strip()
-            for s in selected
-            if isinstance(s, dict) and s.get("name_value")
-        ]
-        is_ftf = any("trực tiếp" in n.lower() or "face-to-face" in n.lower() for n in names)
-        is_online = any("trực tuyến" in n.lower() or "online" in n.lower() for n in names)
-        is_blended = any("kết hợp" in n.lower() or "blended" in n.lower() for n in names)
-
-        for idx, p in enumerate(doc.paragraphs[:30]):
-            t = p.text
-            if "Phương thức giảng dạy" not in t and "Mode of delivery" not in t:
-                continue
-            if idx + 1 < len(doc.paragraphs):
-                m_ftf = "x" if is_ftf else "☐"
-                m_on = "x" if is_online else "☐"
-                m_bl = "x" if is_blended else "☐"
-                doc.paragraphs[idx + 1].text = (
-                    f"{m_ftf}\tTrực tiếp/FTF\t        {m_on}\tTrực tuyến/Online\t{m_bl}\tKết hợp/Blended"
-                )
-                return True
-        return False
-
-    @staticmethod
     def _get_match_targets(sub_section: dict) -> list[str]:
+        """Tạo danh sách tên và placeholder để dò tìm đoạn văn."""
         name = (sub_section.get("name") or "").strip()
         code = (sub_section.get("code") or "").strip()
         targets = []
@@ -85,6 +59,7 @@ class SelectionSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _matches_paragraph(p_text: str, targets: list[str]) -> bool:
+        """Kiểm tra đoạn văn có khớp với đích tìm kiếm nào không."""
         clean_text = p_text.strip().lower()
         for target in targets:
             if target.lower() in clean_text:
@@ -93,6 +68,7 @@ class SelectionSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _apply_content_to_paragraph(p, sub_section: dict, content: str) -> None:
+        """Thay thế placeholder hoặc chèn giá trị sau dấu hai chấm."""
         code = (sub_section.get("code") or "").strip()
         if code:
             for ph in (f"{{{{{code}}}}}", f"{{{{{code.lower()}}}}}", f"{{{{{code.upper()}}}}}"):
@@ -111,6 +87,7 @@ class SelectionSubRenderer(BaseSubRenderer):
     def _update_existing_paragraph(
         self, doc: Document, sub_section: dict, content: str
     ) -> bool:
+        """Tìm và cập nhật nội dung vào đoạn văn khớp có sẵn."""
         targets = self._get_match_targets(sub_section)
         if not targets:
             return False
@@ -125,6 +102,7 @@ class SelectionSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _append_new_paragraph(doc: Document, sub_section: dict, content: str) -> None:
+        """Thêm đoạn văn mới với tiêu đề in đậm và nội dung."""
         name = (sub_section.get("name") or "").strip()
         position = sub_section.get("position")
 

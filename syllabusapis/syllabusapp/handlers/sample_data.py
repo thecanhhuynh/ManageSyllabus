@@ -20,6 +20,7 @@ _TEMPLATE_VAR_RE = re.compile(r"\{\{\s*([^}:]+?)\s*\}\}")
 
 @lru_cache(maxsize=1)
 def _read_sample_json_cached() -> dict:
+    """Đọc và cache nội dung tệp JSON đề cương mẫu."""
     with SAMPLE_JSON_PATH.open("r", encoding="utf-8") as f:
         return json.load(f)
 
@@ -47,6 +48,7 @@ def extract_sample_sub_sections_map(sample_json: dict) -> dict[str, dict]:
 
 
 def _resolve_selection_sample_text(block, sample_defaults: dict) -> str:
+    """Lấy chuỗi giá trị mẫu cho block kiểu lựa chọn (selection)."""
     cfg = getattr(block, "config", None) or {}
     group_id = cfg.get("attribute_group_id")
     if group_id:
@@ -68,6 +70,7 @@ def _resolve_selection_sample_text(block, sample_defaults: dict) -> str:
 
 
 def _assign_placeholder_keys(block, data_ctx: dict, sample_value: str) -> None:
+    """Gán giá trị mẫu mặc định cho các khóa placeholder của block."""
     cfg = getattr(block, "config", None) or {}
     raw_code = (cfg.get("code") or getattr(block, "code", "") or "").strip()
     if raw_code:
@@ -89,6 +92,7 @@ def _apply_block_sample_fallback(
     sub_sections_map: dict,
     sample_defaults: dict,
 ) -> None:
+    """Bổ sung dữ liệu mẫu dự phòng cho block text hoặc selection."""
     if not block:
         return
     block_type = (getattr(block, "block_type", "") or "").strip().lower()

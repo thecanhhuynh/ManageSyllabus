@@ -1,5 +1,8 @@
 import axios from "axios";
 import cookies from "react-cookies";
+/**
+ * Tập hợp các đường dẫn endpoint API của hệ thống (Django và Spring Boot).
+ */
 export const endpoints = {
   login: "/o/token/",
   register: "/api/auth/register/",
@@ -64,6 +67,9 @@ export const endpoints = {
   "syllabus-validation-status": (id) => `/syllabuses/${id}/validation-status/`,
   "syllabus-approve": (id) => `/syllabuses/${id}/approve/`,
   "syllabus-unapprove": (id) => `/syllabuses/${id}/unapprove/`,
+  notifications: "/notifications/",
+  "notification-read": (id) => `/notifications/${id}/read/`,
+  "notifications-read-all": "/notifications/read-all/",
 };
 const CLIENT_ID = process.env.REACT_APP_CLIENT_ID;
 const CLIENT_SECRET = process.env.REACT_APP_CLIENT_SECRET;
@@ -73,12 +79,18 @@ export default axios.create({
 
 let refreshPromise = null;
 
+/**
+ * Xóa toàn bộ cookie lưu access token và refresh token.
+ */
 const clearAuthCookies = () => {
   cookies.remove("token", {path: "/"});
   cookies.remove("refresh_token", {path: "/"});
   cookies.remove("refreshToken", {path: "/"});
 };
 
+/**
+ * Xóa cookie xác thực và chuyển hướng trình duyệt về trang đăng nhập.
+ */
 const redirectToLogin = () => {
   clearAuthCookies();
   if (window.location.pathname !== "/login") {
@@ -86,6 +98,12 @@ const redirectToLogin = () => {
   }
 };
 
+/**
+ * Gửi refresh token lên endpoint OAuth2 để cấp mới access token và cập nhật cookie.
+ *
+ * @param {string} refreshToken - Refresh token hiện tại.
+ * @returns {Promise<string>} Access token mới nhận được từ server.
+ */
 const requestNewAccessToken = async (refreshToken) => {
   const res = await axios.post(
     `${process.env.REACT_APP_BASE_URL}/o/token/`,
@@ -115,6 +133,12 @@ const requestNewAccessToken = async (refreshToken) => {
   return newToken;
 };
 
+/**
+ * Tạo axios instance gọi backend Django có đính kèm Bearer token và interceptor
+ * tự động làm mới token khi nhận phản hồi 401.
+ *
+ * @returns {import("axios").AxiosInstance} Axios instance đã cấu hình xác thực.
+ */
 export const authApis = () => {
   const token = cookies.load("token");
   const headers = {};
@@ -168,6 +192,11 @@ export const authApis = () => {
 };
 export {CLIENT_ID, CLIENT_SECRET};
 
+/**
+ * Tạo axios instance gọi dịch vụ Spring Boot kèm interceptor tự động gắn Bearer token.
+ *
+ * @returns {import("axios").AxiosInstance} Axios instance kết nối Spring API.
+ */
 export const springApi = () => {
   const instance = axios.create({
     baseURL: process.env.REACT_APP_SPRING_API_URL,

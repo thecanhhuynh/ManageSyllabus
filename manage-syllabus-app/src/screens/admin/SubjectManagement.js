@@ -18,9 +18,12 @@ import {
 } from "@ant-design/icons";
 import {authApis, endpoints} from "../../config/Apis";
 import {useNavigate} from "react-router-dom";
-import CleanInput from "../../components/CleanInput";
+import CleanInput from "../../components/common/CleanInput";
 import {cleanFormData} from "../../utils/stringUtils";
 
+/**
+ * Trang quản lý danh mục môn học và cấu hình số tín chỉ (lý thuyết, thực hành, giờ tự học).
+ */
 const SubjectManagement = () => {
   const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -31,6 +34,11 @@ const SubjectManagement = () => {
   const [form] = Form.useForm();
   const nav = useNavigate();
 
+  /**
+   * Tải danh sách môn học có phân trang và hỗ trợ tìm kiếm theo mã hoặc tên.
+   * @param {number} [currentPage=1] - Số trang cần tải.
+   * @param {string} [query=""] - Từ khóa tìm kiếm.
+   */
   const loadSubjects = async (currentPage = 1, query = "") => {
     setLoading(true);
     try {
@@ -56,6 +64,11 @@ const SubjectManagement = () => {
     return () => clearTimeout(timer);
   }, [searchText]);
 
+  /**
+   * Tự động tính lại số giờ tự học (30 giờ/TC lý thuyết + 15 giờ/TC thực hành) khi tín chỉ thay đổi.
+   * @param {object} changedValues - Các trường vừa thay đổi trong biểu mẫu.
+   * @param {object} allValues - Toàn bộ giá trị hiện tại của biểu mẫu.
+   */
   const handleCreditChange = (changedValues, allValues) => {
     if (!changedValues.credit) return;
     if (
@@ -73,6 +86,10 @@ const SubjectManagement = () => {
     });
   };
 
+  /**
+   * Kiểm tra tổng số tín chỉ hợp lệ và tạo mới hoặc cập nhật thông tin môn học.
+   * @param {object} rawValues - Dữ liệu thô từ biểu mẫu môn học.
+   */
   const handleSave = async (rawValues) => {
     const values = cleanFormData(rawValues);
     const theory = Number(values?.credit?.number_theory || 0);
@@ -114,33 +131,40 @@ const SubjectManagement = () => {
     {
       title: "Hành động",
       key: "action",
-      width: 120,
+      width: 180,
       fixed: "right",
       render: (_, record) => (
-        <Space>
+        <Space size="small">
           <Button
             type="text"
-            className="text-blue-500"
+            size="small"
             icon={<EditOutlined />}
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-blue-50 font-medium"
             onClick={() => {
               form.setFieldsValue(record);
               setIsModalVisible(true);
             }}
-          />
+          >
+            Sửa
+          </Button>
           <Button
             type="text"
+            size="small"
             disabled
             danger
             icon={<DeleteOutlined />}
+            className="font-medium"
             onClick={() => handleDelete(record.id)}
-          />
+          >
+            Xóa
+          </Button>
         </Space>
       ),
     },
   ];
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-3">
           <Button

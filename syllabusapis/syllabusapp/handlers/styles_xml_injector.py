@@ -36,6 +36,7 @@ import zipfile
 from lxml import etree
 
 W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+from handlers.docx_utils import W_NS, wtag as _wtag
 
 ALIGNMENT_MAP: dict = {
     'LEFT':    'left',
@@ -80,6 +81,9 @@ class StylesXmlInjector:
         if not named_styles:
             return _wrap_bytes(docx_bytes)
 
+        # File .docx thực chất là gói nén ZIP chứa nhiều file XML.
+        # Giải nén vào RAM -> sửa trực tiếp word/styles.xml bằng lxml -> nén
+        # lại ZIP giúp cập nhật style toàn cục mà không làm hỏng document.xml.
         file_map = cls._read_zip_contents(docx_bytes)
         cls._validate_styles_present(file_map)
 

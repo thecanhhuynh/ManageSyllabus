@@ -43,11 +43,7 @@ from dataclasses import dataclass
 
 from lxml import etree
 
-W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
-
-def _wtag(name: str) -> str:
-    """Tạo qualified tag name theo namespace Word."""
-    return f'{{{W_NS}}}{name}'
+from handlers.docx_utils import W_NS, wtag as _wtag
 
 _STRIP_FROM_RPR: frozenset = frozenset([
     _wtag('sz'),
@@ -72,12 +68,14 @@ class CleanReport:
 
     @property
     def total_stripped(self) -> int:
+        """Tính tổng số thuộc tính thẩm mỹ đã bị xóa."""
         return (
             self.sz_stripped + self.sz_cs_stripped + self.lang_stripped
             + self.spacing_stripped + self.jc_stripped
         )
 
     def summary(self) -> str:
+        """Trả về chuỗi tóm tắt các thuộc tính đã làm sạch."""
         return (
             f"Tổng số thuộc tính đã xóa: {self.total_stripped} | "
             f"sz={self.sz_stripped}, szCs={self.sz_cs_stripped}, "

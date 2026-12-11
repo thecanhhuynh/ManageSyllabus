@@ -10,10 +10,13 @@ import {
 } from "@ant-design/icons";
 import {authApis, endpoints} from "../../config/Apis";
 import {useNavigate} from "react-router-dom";
-import CleanInput from "../../components/CleanInput";
+import CleanInput from "../../components/common/CleanInput";
 import {cleanFormData} from "../../utils/stringUtils";
 import LazySelect from "../../components/common/LazySelect";
 
+/**
+ * Trang quản lý Chương trình đào tạo (CTĐT), hỗ trợ tìm kiếm, lọc theo chuyên ngành, thêm/sửa/xóa và kế thừa đề cương.
+ */
 const TrainingProgramManagement = () => {
   const [programs, setPrograms] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -36,6 +39,12 @@ const TrainingProgramManagement = () => {
     }
   };
 
+  /**
+   * Tải danh sách chương trình đào tạo theo trang, từ khóa tìm kiếm và bộ lọc chuyên ngành.
+   * @param {number} [currentPage=1] - Số trang cần tải.
+   * @param {string} [query=""] - Từ khóa tìm kiếm.
+   * @param {number|string|null} [major=null] - ID chuyên ngành cần lọc.
+   */
   const loadPrograms = async (currentPage = 1, query = "", major = null) => {
     setLoading(true);
     try {
@@ -68,6 +77,10 @@ const TrainingProgramManagement = () => {
     return () => clearTimeout(timer);
   }, [searchText, majorFilter]);
 
+  /**
+   * Kiểm tra trùng chuyên ngành/năm học và tạo mới hoặc cập nhật chương trình đào tạo.
+   * @param {object} rawValues - Dữ liệu thô từ biểu mẫu CTĐT.
+   */
   const handleSave = async (rawValues) => {
     const values = cleanFormData(rawValues);
     const isDuplicate = programs.some(
@@ -121,7 +134,16 @@ const TrainingProgramManagement = () => {
   };
 
   const columns = [
-    {title: "ID", dataIndex: "id", key: "id", width: 70},
+    {
+      title: "STT",
+      key: "stt",
+      width: 80,
+      render: (_, __, index) => (
+        <span className="text-[#6b7280] font-medium">
+          {(page - 1) * 10 + index + 1}
+        </span>
+      ),
+    },
     {title: "Tên chương trình", dataIndex: "name", key: "name", width: 240},
     {title: "Năm học", dataIndex: "academic_year", key: "academic_year", width: 110},
     {
@@ -141,22 +163,26 @@ const TrainingProgramManagement = () => {
     {
       title: "Hành động",
       key: "action",
-      width: 130,
+      width: 240,
       fixed: "right",
       render: (_, record) => (
-        <Space>
+        <Space size="small">
           <Button
+            type="text"
+            size="small"
+            icon={<InfoOutlined />}
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-blue-50 font-medium"
             onClick={() =>
               nav(`/admin/training-programs/${record.id}/syllabuses`)
             }
-            type="text"
-            className="text-blue-500"
-            icon={<InfoOutlined />}
-          />
+          >
+            Chi tiết
+          </Button>
           <Button
             type="text"
-            className="text-blue-500"
+            size="small"
             icon={<EditOutlined />}
+            className="text-[#1890ff] hover:text-blue-700 hover:bg-blue-50 font-medium"
             onClick={() => {
               form.setFieldsValue({
                 ...record,
@@ -164,20 +190,26 @@ const TrainingProgramManagement = () => {
               });
               setIsModalVisible(true);
             }}
-          />
+          >
+            Sửa
+          </Button>
           <Button
             type="text"
+            size="small"
             danger
             icon={<DeleteOutlined />}
+            className="hover:bg-red-50 font-medium"
             onClick={() => handleDelete(record.id)}
-          />
+          >
+            Xóa
+          </Button>
         </Space>
       ),
     },
   ];
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-3">
           <Button

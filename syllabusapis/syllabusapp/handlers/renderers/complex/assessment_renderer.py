@@ -7,12 +7,14 @@ from handlers.renderers.base_sub_renderer import BaseSubRenderer
 
 class AssessmentSubRenderer(BaseSubRenderer):
     def can_render(self, sub_section: dict) -> bool:
+        """Kiểm tra tiểu mục có phải phương pháp đánh giá không."""
         if not isinstance(sub_section, dict):
             return False
         code = (sub_section.get("code") or "").strip().lower()
         return code in {"assessment_method", "assessment_methods"}
 
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
+        """Render bảng phương pháp đánh giá vào tài liệu DOCX."""
         table = self._find_assessment_table(doc)
         if not table:
             table = self._create_table(doc)
@@ -26,6 +28,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _create_table(doc: Document):
+        """Tạo bảng phương pháp đánh giá mặc định 5 cột."""
         table = doc.add_table(rows=1, cols=5)
         table.style = "Table Grid"
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -50,6 +53,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _find_assessment_table(doc: Document):
+        """Tìm bảng phương pháp đánh giá có sẵn trong tài liệu."""
         for table in doc.tables:
             if not table.rows:
                 continue
@@ -60,6 +64,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _render_items(cls, table, ref_data: list) -> None:
+        """Xóa dòng cũ và điền các nhóm đánh giá vào bảng."""
         while len(table.rows) > 1:
             tr = table.rows[-1]._tr
             tr.getparent().remove(tr)
@@ -70,6 +75,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _render_group(cls, table, g_idx: int, group: dict) -> None:
+        """Điền một nhóm đánh giá, dòng tổng và gộp ô tên nhóm."""
         type_obj = group.get("type_assessment") or {}
         raw_type_name = type_obj.get("name", "") if isinstance(type_obj, dict) else str(type_obj)
         group_label = cls._format_group_name(g_idx, raw_type_name)
@@ -93,6 +99,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _extract_weight(raw_weight) -> float | None:
+        """Trích xuất giá trị tỷ trọng số thực từ dữ liệu thô."""
         if raw_weight is None or raw_weight == "":
             return None
         clean_str = str(raw_weight).replace("%", "").strip()
@@ -103,6 +110,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _fill_method_row(cls, row, g_idx: int, m_idx: int, group_label: str, method: dict) -> None:
+        """Điền thông tin một bài đánh giá vào dòng của bảng."""
         m_name = cls._format_method_name(g_idx, m_idx, method.get("name", ""))
         clo_str = cls._format_clos(method)
         w_val = cls._extract_weight(method.get("weight"))
@@ -116,6 +124,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _add_summary_row(cls, table, group_weight: float) -> None:
+        """Thêm dòng tổng cộng tỷ trọng cho nhóm đánh giá."""
         row = table.add_row()
         w_str = f"{int(group_weight) if group_weight.is_integer() else group_weight}%" if group_weight > 0 else ""
         cls._set_cell(row.cells[0], "", WD_ALIGN_PARAGRAPH.LEFT)
@@ -126,6 +135,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _merge_group_cells(cls, table, start_row: int, end_row: int, group_label: str) -> None:
+        """Gộp các ô cột đầu cho cùng một nhóm đánh giá."""
         if start_row >= end_row:
             return
         start_cell = table.cell(start_row, 0)
@@ -142,6 +152,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _apply_column_widths(cls, table) -> None:
+        """Áp dụng độ rộng cố định cho 5 cột bảng đánh giá."""
         widths = [Cm(3.9), Cm(4.0), Cm(3.5), Cm(3.0), Cm(1.6)]
         for row in table.rows:
             for idx, w in enumerate(widths):
@@ -153,6 +164,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _normalize_groups(cls, ref_data: list) -> list:
+        """Chuẩn hóa dữ liệu đầu vào thành danh sách nhóm đánh giá."""
         if not ref_data or not isinstance(ref_data, list):
             return []
         if isinstance(ref_data[0], dict) and ("type_assessment" in ref_data[0] or "assessment_methods" in ref_data[0]):
@@ -181,6 +193,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _format_group_name(g_idx: int, raw_name: str) -> str:
+        """Định dạng tên nhóm đánh giá kèm tiền tố A1, A2."""
         name = (raw_name or "").strip()
         prefix = f"A{g_idx}."
         if not name:
@@ -191,6 +204,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _format_method_name(g_idx: int, m_idx: int, raw_name: str) -> str:
+        """Định dạng tên bài đánh giá kèm tiền tố A.x.y."""
         name = (raw_name or "").strip()
         prefix = f"A.{g_idx}.{m_idx}"
         if not name:
@@ -203,6 +217,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _format_clos(method: dict) -> str:
+        """Định dạng danh sách mã CLO liên kết với bài đánh giá."""
         clos = method.get("course_learning_outcomes") or []
         if clos:
             return ", ".join(f"CLO{c.get('position', idx + 1)}" for idx, c in enumerate(clos))
@@ -210,6 +225,7 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _set_cell(cell, text: str, align=WD_ALIGN_PARAGRAPH.LEFT) -> None:
+        """Gán văn bản, căn lề và phông chữ cho ô bảng."""
         cell.text = text
         if not cell.paragraphs:
             return

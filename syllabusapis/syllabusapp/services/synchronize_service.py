@@ -12,12 +12,14 @@ from syllabuses.models import (
 class SubSectionSyncStrategy:
     """Base Strategy xử lý khởi tạo và cập nhật SubSection mặc định"""
     def create(self, main_sec, tpl_sub):
+        """Tạo mới tiểu mục SubSection từ cấu hình tiểu mục mẫu."""
         return SubSection.objects.create(
             main_section=main_sec, code=tpl_sub.code, type=tpl_sub.type,
             name=tpl_sub.name, position=tpl_sub.position, requires_update=True
         )
 
     def update(self, sub_sec, tpl_sub):
+        """Cập nhật tên và vị trí của tiểu mục theo tiểu mục mẫu."""
         sub_sec.name = tpl_sub.name
         sub_sec.position = tpl_sub.position
         sub_sec.save()
@@ -25,6 +27,7 @@ class SubSectionSyncStrategy:
 
 class TextSyncStrategy(SubSectionSyncStrategy):
     def create(self, main_sec, tpl_sub):
+        """Tạo mới TextSubSection với display_mode và placeholder từ mẫu."""
         display_mode = (
             (tpl_sub.templatetextsubsection.display_mode or 'textarea')
             if hasattr(tpl_sub, 'templatetextsubsection')
@@ -38,6 +41,7 @@ class TextSyncStrategy(SubSectionSyncStrategy):
         )
 
     def update(self, sub_sec, tpl_sub):
+        """Cập nhật TextSubSection đồng bộ display_mode và placeholder."""
         super().update(sub_sec, tpl_sub)
         if not hasattr(sub_sec, 'textsubsection') or not hasattr(tpl_sub, 'templatetextsubsection'):
             return sub_sec
@@ -49,6 +53,7 @@ class TextSyncStrategy(SubSectionSyncStrategy):
 
 class SelectionSyncStrategy(SubSectionSyncStrategy):
     def create(self, main_sec, tpl_sub):
+        """Tạo mới SelectionSubSection gắn nhóm thuộc tính từ tiểu mục mẫu."""
         attr_group_id = tpl_sub.templateselectionsubsection.attribute_group_id if hasattr(tpl_sub, 'templateselectionsubsection') else None
         return SelectionSubSection.objects.create(
             main_section=main_sec, code=tpl_sub.code, type=tpl_sub.type,
@@ -56,6 +61,7 @@ class SelectionSyncStrategy(SubSectionSyncStrategy):
         )
 
     def update(self, sub_sec, tpl_sub):
+        """Cập nhật SelectionSubSection đồng bộ attribute_group từ mẫu."""
         super().update(sub_sec, tpl_sub)
         if hasattr(sub_sec, 'selectionsubsection'):
             attr_group_id = tpl_sub.templateselectionsubsection.attribute_group_id if hasattr(tpl_sub, 'templateselectionsubsection') else None
@@ -65,6 +71,7 @@ class SelectionSyncStrategy(SubSectionSyncStrategy):
 
 class TableSyncStrategy(SubSectionSyncStrategy):
     def create(self, main_sec, tpl_sub):
+        """Tạo mới TableSubSection với cấu trúc bảng khởi tạo từ mẫu."""
         schema = self._get_template_schema(tpl_sub)
         return TableSubSection.objects.create(
             main_section=main_sec,
@@ -77,6 +84,7 @@ class TableSyncStrategy(SubSectionSyncStrategy):
         )
 
     def _get_template_schema(self, tpl_sub):
+        """Trích xuất và chuẩn hóa JSON schema bảng từ tiểu mục mẫu."""
         raw_schema = None
         if hasattr(tpl_sub, 'table_schema'):
             raw_schema = tpl_sub.table_schema
@@ -106,6 +114,7 @@ redis_client = redis.StrictRedis(host='localhost', port=6379, db=0)
 class TemplateSyncService:
     @classmethod
     def _sync_main_sections(cls, syllabus, tpl_mains):
+        """Đồng bộ danh sách mục chính của đề cương theo template."""
         valid_main_codes = [m.code for m in tpl_mains]
         main_upsert_list = [
             MainSection(
@@ -122,6 +131,7 @@ class TemplateSyncService:
 
     @classmethod
     def _sync_sub_sections_for_main(cls, target_main, tpl_main, tpl_subs):
+        """Đồng bộ các tiểu mục thuộc một mục chính theo chiến lược loại."""
         subs_in_main = [s for s in tpl_subs if s.main_section_id == tpl_main.id]
         valid_codes = [s.code for s in subs_in_main]
 
@@ -137,6 +147,7 @@ class TemplateSyncService:
 
     @classmethod
     def _sync_single_syllabus(cls, syllabus, tpl_mains, tpl_subs):
+        """Tăng revision và đồng bộ mục chính, tiểu mục cho một đề cương."""
         syllabus.revision += 1
         syllabus.save(update_fields=['revision'])
         cls._sync_main_sections(syllabus, tpl_mains)
@@ -150,6 +161,7 @@ class TemplateSyncService:
 
     @classmethod
     def sync(cls, template_instance):
+        """Đồng bộ toàn bộ đề cương dùng template và phát event Redis."""
         print(f"--- Start sync Template ID: {template_instance.id} ---")
         syllabuses = Syllabus.objects.filter(template=template_instance)
         tpl_mains = list(TemplateMainSection.objects.filter(template=template_instance))
@@ -159,7 +171,10 @@ class TemplateSyncService:
             cls._sync_single_syllabus(syllabus, tpl_mains, tpl_subs)
 
         print("--- Sync completed ---")
-        redis_client.publish('syllabus_sync_channel', json.dumps({
-            'action': 'sync_completed',
-            'template_id': template_instance.id
-        }))
+        try:
+            redis_client.publish('syllabus_sync_channel', json.dumps({
+                'action': 'sync_completed',
+                'template_id': template_instance.id
+            }))
+        except Exception as err:
+            print(f"Redis publish warning (template {template_instance.id}): {err}")

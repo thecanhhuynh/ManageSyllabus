@@ -372,16 +372,17 @@ class DigitalSignatureTestCase(TestCase):
         cell_leader = sig_tbl.rows[0].cells[0]
         cell_lec = sig_tbl.rows[0].cells[1]
 
-        # Leader cell must have Trương Hoàng Vinh, PHÓ TRƯỞNG KHOA CÔNG NGHỆ THÔNG TIN, and a picture
+        # Leader cell keeps custom title, binds real signer name and digital signature image
         self.assertIn("Trương Hoàng Vinh", cell_leader.text)
         self.assertNotIn("Dummy Specialist 1", cell_leader.text)
-        self.assertIn("PHÓ TRƯỞNG KHOA CÔNG NGHỆ THÔNG TIN", cell_leader.text)
+        self.assertIn("OLD TITLE 1", cell_leader.text)
         leader_pics = [r for p in cell_leader.paragraphs for r in p.runs if r._r.xpath('.//a:blip/@r:embed')]
         self.assertTrue(len(leader_pics) >= 1)
 
-        # Lecturer cell must have Dương Hữu Thành and a picture
+        # Lecturer cell keeps custom title, binds real lecturer name and digital signature image
         self.assertIn("Dương Hữu Thành", cell_lec.text)
         self.assertNotIn("Dummy Specialist 2", cell_lec.text)
+        self.assertIn("OLD TITLE 2", cell_lec.text)
         lec_pics = [r for p in cell_lec.paragraphs for r in p.runs if r._r.xpath('.//a:blip/@r:embed')]
         self.assertTrue(len(lec_pics) >= 1)
 
@@ -762,8 +763,16 @@ class HeaderFooterSignatureIntegrationTestCase(TestCase):
                 "date_line": {"text": "TP.HCM, ngày 01 tháng 01 năm 2026"},
                 "signature_table": {
                     "columns": [
-                        {"role_key": "faculty_dean", "title_lines": [{"text": "LÃNH ĐẠO KHOA"}], "name": "Dean Mẫu"},
-                        {"role_key": "lecturer", "title_lines": [{"text": "GIẢNG VIÊN"}], "name": "GV Mẫu"},
+                        {
+                            "role_key": "faculty_dean",
+                            "title_lines": [{"text": "LÃNH ĐẠO KHOA"}, {"text": "DEPUTY DEAN"}],
+                            "name": "Dean Mẫu",
+                        },
+                        {
+                            "role_key": "lecturer",
+                            "title_lines": [{"text": "GIẢNG VIÊN"}, {"text": ""}],
+                            "name": "GV Mẫu",
+                        },
                         {"role_key": "custom", "title_lines": [{"text": "NGƯỜI LẬP"}], "name": "Tùy Biến Cố Định"},
                     ]
                 }
@@ -775,8 +784,13 @@ class HeaderFooterSignatureIntegrationTestCase(TestCase):
         row = tables[0].rows[0]
         self.assertEqual(len(row.cells), 3)
 
+        self.assertIn("LÃNH ĐẠO KHOA", row.cells[0].text)
+        self.assertIn("DEPUTY DEAN", row.cells[0].text)
         self.assertIn("Trương Hoàng Vinh", row.cells[0].text)
+        self.assertIn("GIẢNG VIÊN", row.cells[1].text)
+        self.assertNotIn("ACADEMIC", row.cells[1].text)
         self.assertIn("Dương Hữu Thành", row.cells[1].text)
+        self.assertIn("NGƯỜI LẬP", row.cells[2].text)
         self.assertIn("Tùy Biến Cố Định", row.cells[2].text)
 
     def test_signature_snapshot_priority(self):

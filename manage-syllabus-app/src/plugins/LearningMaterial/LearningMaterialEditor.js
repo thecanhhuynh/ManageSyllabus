@@ -1,12 +1,16 @@
 import React, {useState, useRef, useEffect, memo} from "react";
-import {AutoComplete, Button, message} from "antd";
+import {AutoComplete, Button, Tooltip, message} from "antd";
 import {PlusOutlined, BookOutlined, CloseOutlined} from "@ant-design/icons";
 import {authApis, endpoints} from "../../config/Apis";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
-import MySpinner from "../../components/MySpinner";
+import MySpinner from "../../components/common/LoadingSpinner";
 
 const EMPTY_ARRAY = [];
 
+/**
+ * Thẻ hiển thị hoặc ô nhập AutoComplete cho một tài liệu học tập,
+ * hỗ trợ chọn tài liệu có sẵn hoặc gõ tên mới và xóa khi để trống.
+ */
 const MaterialTagItem = ({
   material,
   materialOptions,
@@ -51,15 +55,16 @@ const MaterialTagItem = ({
     return (
       <div className="group flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-700 px-3 py-1 rounded-full text-[13px] font-medium transition-all hover:bg-blue-100 h-8">
         <BookOutlined className="text-blue-500" />
-        <span
-          className="max-w-[250px] truncate cursor-pointer hover:underline"
-          title={material.name}
-          onClick={() => setIsEditing(true)}
-        >
-          {material.name}
-        </span>
+        <Tooltip title={material.name}>
+          <span
+            className="max-w-[250px] truncate cursor-pointer hover:underline"
+            onClick={() => setIsEditing(true)}
+          >
+            {material.name}
+          </span>
+        </Tooltip>
         <CloseOutlined
-          className="cursor-pointer text-blue-400 hover:text-red-500 ml-1 opacity-60 group-hover:opacity-100 transition-opacity"
+          className="cursor-pointer text-red-500 hover:text-red-600 ml-1 transition-colors"
           onClick={(e) => {
             e.stopPropagation();
             onRemove();
@@ -146,6 +151,10 @@ const MaterialTagItem = ({
   );
 };
 
+/**
+ * Trình chỉnh sửa tài liệu học tập phân nhóm theo loại tài liệu,
+ * hỗ trợ tìm kiếm có debounce và tải thêm phân trang khi cuộn.
+ */
 const LearningMaterialEditor = ({item, basePath}) => {
   const referenceData = useSyllabusStore(
     (state) =>
