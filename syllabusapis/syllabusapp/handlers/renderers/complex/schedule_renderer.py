@@ -8,6 +8,7 @@ from handlers.activity_utils import (
     resolve_template_schedule_activities,
 )
 from handlers.renderers.base_sub_renderer import BaseSubRenderer
+from handlers.renderers.complex.material_renderer import MaterialSubRenderer
 from handlers.renderers.complex.schedule import (
     ScheduleHeaderBuilder,
     ScheduleRowBuilder,
@@ -69,6 +70,7 @@ class ScheduleSubRenderer(BaseSubRenderer):
             return
 
         activity_specs = self._resolve_activity_specs(sub_section, context)
+        material_index_map = self._resolve_material_index_map(context)
         expected_cols = 5 + 2 * len(activity_specs)
         flat_items = self._flatten_items(ref_data)
         grouped = self._group_by_schedule(flat_items)
@@ -80,8 +82,23 @@ class ScheduleSubRenderer(BaseSubRenderer):
             target_table = self._ensure_compatible_table(
                 doc, tables_map.get(group_key), group_key, activity_specs, expected_cols
             )
-            ScheduleRowBuilder.populate_schedule_table(target_table, items, activity_specs)
+            ScheduleRowBuilder.populate_schedule_table(
+                target_table, items, activity_specs, material_index_map=material_index_map
+            )
             ScheduleHeaderBuilder.apply_column_widths(target_table, activity_specs)
+
+    @staticmethod
+    def _resolve_material_index_map(context: dict | None) -> dict[str, int]:
+        """Lấy bảng ánh xạ số thứ tự học liệu từ ngữ cảnh render."""
+        if not isinstance(context, dict):
+            return {}
+        cached = context.get("_material_index_map")
+        if isinstance(cached, dict) and cached:
+            return cached
+        raw_mats = context.get("learning_material") or context.get("learning_materials")
+        if isinstance(raw_mats, list):
+            return MaterialSubRenderer.build_material_index_map(raw_mats)
+        return {}
 
     @classmethod
     def _ensure_compatible_table(

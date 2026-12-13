@@ -25,6 +25,7 @@ import MainSectionForm from "./MainSectionForm";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
 import CustomColumnService from "../../services/customColumnService";
 import SignatureService from "../../services/signatureService";
+import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
 import SignaturePadModal from "../../components/signature/SignaturePadModal";
 import {resolveMediaUrl} from "../../utils/mediaUtils";
 
@@ -120,18 +121,18 @@ const SyllabusEdit = () => {
   const handleConfirmSignAndSubmit = async (sigData) => {
     try {
       setSigning(true);
-      await SignatureService.signSyllabus(syllabusId, {
+      const res = await SignatureService.signSyllabus(syllabusId, {
         role: "lecturer",
         signature_image: sigData,
       });
-      message.success("Ký xác nhận và nộp duyệt đề cương thành công!");
+      message.success(
+        getApiSuccessMessage(res, "Ký xác nhận và nộp duyệt đề cương thành công!"),
+      );
       setSignModalOpen(false);
       await loadSyllabusDetail(syllabusId);
     } catch (err) {
       console.error(err);
-      message.error(
-        err?.response?.data?.error || "Lỗi khi ký và nộp duyệt đề cương!",
-      );
+      message.error(getApiErrorMessage(err, "Lỗi khi ký và nộp duyệt đề cương!"));
     } finally {
       setSigning(false);
     }
@@ -153,15 +154,15 @@ const SyllabusEdit = () => {
   const handleApproveSyllabus = async () => {
     try {
       setApproving(true);
-      await SignatureService.approveSyllabus(syllabusId);
-      message.success("Phê duyệt đề cương thành công!");
+      const res = await SignatureService.approveSyllabus(syllabusId);
+      message.success(
+        getApiSuccessMessage(res, "Phê duyệt đề cương thành công!"),
+      );
       setApproveModalOpen(false);
       await loadSyllabusDetail(syllabusId);
     } catch (err) {
       console.error(err);
-      message.error(
-        err?.response?.data?.error || "Lỗi khi phê duyệt đề cương!",
-      );
+      message.error(getApiErrorMessage(err, "Lỗi khi phê duyệt đề cương!"));
     } finally {
       setApproving(false);
     }
@@ -177,21 +178,22 @@ const SyllabusEdit = () => {
     }
     try {
       setUnapproving(true);
-      await SignatureService.unapproveSyllabus(
+      const res = await SignatureService.unapproveSyllabus(
         syllabusId,
         unapproveReason.trim(),
       );
       message.success(
-        "Đã hủy phê duyệt, đề cương đã chuyển về Bản nháp để chỉnh sửa.",
+        getApiSuccessMessage(
+          res,
+          "Đã hủy phê duyệt, đề cương đã chuyển về Bản nháp để chỉnh sửa.",
+        ),
       );
       setUnapproveModalOpen(false);
       setUnapproveReason("");
       await loadSyllabusDetail(syllabusId);
     } catch (err) {
       console.error(err);
-      message.error(
-        err?.response?.data?.error || "Lỗi khi hủy phê duyệt đề cương!",
-      );
+      message.error(getApiErrorMessage(err, "Lỗi khi hủy phê duyệt đề cương!"));
     } finally {
       setUnapproving(false);
     }

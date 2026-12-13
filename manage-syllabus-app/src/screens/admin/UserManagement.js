@@ -1,5 +1,6 @@
 import React, {useContext, useEffect, useState, useRef} from "react";
 import {useNavigate} from "react-router-dom";
+import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
 import {
   Table,
   Select,
@@ -302,7 +303,7 @@ const UserManagement = () => {
     }
 
     try {
-      await UserService.deactivateUser(userRecord.id);
+      const res = await UserService.deactivateUser(userRecord.id);
 
       setUsers((prevUsers) => prevUsers.filter((u) => u.id !== userRecord.id));
 
@@ -311,10 +312,13 @@ const UserManagement = () => {
         total: Math.max(0, prev.total - 1),
       }));
 
-      message.success("Vô hiệu hóa tài khoản thành công!");
+      message.success(
+        getApiSuccessMessage(res, "Vô hiệu hóa tài khoản thành công!"),
+      );
     } catch (error) {
-      const errMsg = error.response?.data?.error || "Vô hiệu hóa tài khoản thất bại!";
-      message.error(errMsg);
+      message.error(
+        getApiErrorMessage(error, "Vô hiệu hóa tài khoản thất bại!"),
+      );
     }
   };
 
@@ -326,17 +330,20 @@ const UserManagement = () => {
     if (!userRecord) return;
 
     try {
-      await UserService.activateUser(userRecord.id);
+      const res = await UserService.activateUser(userRecord.id);
 
       setUsers((prevUsers) =>
         prevUsers.map((u) => (u.id === userRecord.id ? {...u, is_active: true, active: true} : u))
       );
 
-      message.success("Kích hoạt lại tài khoản thành công!");
+      message.success(
+        getApiSuccessMessage(res, "Kích hoạt lại tài khoản thành công!"),
+      );
       fetchUsers(pagination.current, filters);
     } catch (error) {
-      const errMsg = error.response?.data?.error || "Kích hoạt tài khoản thất bại!";
-      message.error(errMsg);
+      message.error(
+        getApiErrorMessage(error, "Kích hoạt tài khoản thất bại!"),
+      );
     }
   };
 

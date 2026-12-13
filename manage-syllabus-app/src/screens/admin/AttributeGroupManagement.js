@@ -3,6 +3,7 @@ import {
   Button,
   Modal,
   Form,
+  Input,
   message,
   Popconfirm,
   Spin,
@@ -19,6 +20,21 @@ import { useAuth } from "../../config/contexts/MyContext";
 import { useSyllabusStore } from "../../store/useSyllabusStore";
 import CleanInput from "../../components/common/CleanInput";
 import { cleanWhitespace } from "../../utils/stringUtils";
+import { getApiErrorMessage, getApiSuccessMessage } from "../../utils/apiMessage";
+
+const parseInitialValues = (rawText) => {
+  const seen = new Set();
+  return String(rawText || "")
+    .split("\n")
+    .map((line) => cleanWhitespace(line))
+    .filter((line) => {
+      if (!line) return false;
+      const key = line.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+};
 
 /**
  * Trang quản lý nhóm danh mục lựa chọn (Attribute Group) và các giá trị tùy chọn con
@@ -64,7 +80,7 @@ const AttributeGroupManagement = () => {
       });
     } catch (err) {
       console.error(err);
-      message.error("Lỗi khi tải danh sách nhóm danh mục!");
+      message.error(getApiErrorMessage(err, "Lỗi khi tải danh sách nhóm danh mục!"));
     } finally {
       setLoading(false);
     }
@@ -137,11 +153,11 @@ const AttributeGroupManagement = () => {
         return;
       }
 
-      const rawVals = values.initial_values || "";
-      const initialValues = rawVals
-        .split("\n")
-        .map((v) => cleanWhitespace(v))
-        .filter(Boolean);
+      const initialValues = parseInitialValues(values.initial_values);
+      if (initialValues.length === 0) {
+        message.warning("Vui lòng nhập ít nhất 1 giá trị cho nhóm danh mục!");
+        return;
+      }
 
       const res = await authApis().post(endpoints["attribute-groups"], {
         name,
@@ -154,7 +170,7 @@ const AttributeGroupManagement = () => {
     } catch (err) {
       if (err?.errorFields) return;
       console.error(err);
-      message.error(err?.response?.data?.error || "Lỗi khi lưu nhóm danh mục!");
+      message.error(getApiErrorMessage(err, "Lỗi khi lưu nhóm danh mục!"));
     } finally {
       setSavingGroup(false);
     }
@@ -168,7 +184,7 @@ const AttributeGroupManagement = () => {
       await loadGroups();
     } catch (err) {
       console.error(err);
-      message.error("Lỗi khi xóa nhóm danh mục!");
+      message.error(getApiErrorMessage(err, "Lỗi khi xóa nhóm danh mục!"));
     }
   };
 
@@ -198,7 +214,7 @@ const AttributeGroupManagement = () => {
       );
     } catch (err) {
       console.error(err);
-      message.error(err?.response?.data?.error || "Lỗi khi thêm giá trị!");
+      message.error(getApiErrorMessage(err, "Lỗi khi thêm giá trị!"));
     } finally {
       setAddingValue(false);
     }
@@ -235,17 +251,17 @@ const AttributeGroupManagement = () => {
       );
     } catch (err) {
       console.error(err);
-      message.error(err?.response?.data?.error || "Lỗi cập nhật giá trị!");
+      message.error(getApiErrorMessage(err, "Lỗi cập nhật giá trị!"));
     }
   };
 
   const handleDeleteValue = async (valId) => {
     if (!selectedGroup?.id) return;
     try {
-      await authApis().delete(
+      const res = await authApis().delete(
         endpoints["attribute-group-value-detail"](selectedGroup.id, valId),
       );
-      message.success("Đã xóa giá trị!");
+      message.success(getApiSuccessMessage(res, "Đã xóa giá trị!"));
       useSyllabusStore.getState().invalidateSelectionDictionary();
       setGroups((prev) =>
         prev.map((g) =>
@@ -261,7 +277,7 @@ const AttributeGroupManagement = () => {
       );
     } catch (err) {
       console.error(err);
-      message.error("Lỗi khi xóa giá trị!");
+      message.error(getApiErrorMessage(err, "Lỗi khi xóa giá trị!"));
     }
   };
 
@@ -601,6 +617,36 @@ const AttributeGroupManagement = () => {
               className="h-10 rounded-[8px]"
             />
           </Form.Item>
+
+          {!groupModal.record && (
+            <Form.Item
+              name="initial_values"
+              required
+              label={
+                <span className="text-[13px] font-semibold text-[#1f2937]">
+                  Giá trị danh mục (mỗi dòng 1 giá trị)
+                </span>
+              }
+              rules={[
+                {
+                  validator: (_, val) =>
+                    parseInitialValues(val).length > 0
+                      ? Promise.resolve()
+                      : Promise.reject(
+                          new Error(
+                            "Vui lòng nhập ít nhất 1 giá trị cho nhóm danh mục!",
+                          ),
+                        ),
+                },
+              ]}
+            >
+              <Input.TextArea
+                rows={4}
+                placeholder={"VD:\nTrực tiếp (Face-to-face)\nTrực tuyến (Online)\nKết hợp (Blended)"}
+                className="rounded-[8px]"
+              />
+            </Form.Item>
+          )}
         </Form>
       </Modal>
     </div>

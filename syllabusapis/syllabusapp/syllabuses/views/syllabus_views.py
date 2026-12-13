@@ -5,6 +5,9 @@ from django.http import HttpResponse
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from handlers.block_style_renderer import BlockStyleDocxRenderer
+from handlers.block_style_validator import (
+    get_default_block_layout as _default_block_layout,
+)
 from handlers.renderer import SyllabusDocxRenderer
 from handlers.shell_renderer import ShellDocxRenderer
 from rest_framework import (
@@ -16,6 +19,8 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from services.distributed_lock import RedisDistributedLock
+from services.docx_cache_service import DocxCacheService
 from services.notify_service import NotifyService
 from syllabuses import perms
 from syllabuses.filters import SyllabusFilter
@@ -39,6 +44,9 @@ from syllabuses.throttles import (
     WriteGreedyThrottle,
 )
 
+from services.distributed_lock import RedisDistributedLock
+from services.docx_cache_service import DocxCacheService
+from services.notify_service import NotifyService
 
 class SyllabusView(viewsets.ModelViewSet):
     throttle_classes = [ReadGreedyThrottle, WriteGreedyThrottle]
@@ -95,7 +103,19 @@ class SyllabusView(viewsets.ModelViewSet):
         user = self.request.user
         time_str = timezone.localtime().strftime('%H:%M %d/%m/%Y')
         edit_msg = f"{user.last_name} {user.first_name} đã chỉnh sửa lúc {time_str}"
-        serializer.save(edit_date=edit_msg)
+
+        old_user_id = getattr(getattr(instance, 'lecturer', None), 'user_id', None)
+        old_start = instance.start_date_edition if instance else None
+        old_end = instance.end_date_edition if instance else None
+
+        syllabus = serializer.save(edit_date=edit_msg)
+
+        new_user_id = getattr(getattr(syllabus, 'lecturer', None), 'user_id', None)
+
+        if new_user_id != old_user_id:
+            NotifyService.notify_syllabus_assignment_changed(syllabus, old_user_id=old_user_id, new_user_id=new_user_id)
+        if syllabus.start_date_edition != old_start or syllabus.end_date_edition != old_end:
+            NotifyService.notify_syllabus_deadline_updated(syllabus=syllabus)
 
     @action(detail=False, methods=['patch'], url_path='bulk-update-deadlines')
     def bulk_update_deadlines(self, request):
@@ -130,6 +150,7 @@ class SyllabusView(viewsets.ModelViewSet):
         msg = f"{user.last_name} {user.first_name} đã phân công deadline lúc {time_str}"
         Syllabus.objects.filter(id__in=ids).update(start_date_edition=start_date, end_date_edition=end_date,
                                                    edit_date=msg)
+        NotifyService.notify_bulk_deadlines_updated(syllabus_ids=ids)
         return Response({"msg": f"Đã cập nhật {len(ids)} đề cương."}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], url_path='clos')
@@ -216,7 +237,7 @@ class SyllabusView(viewsets.ModelViewSet):
                 saved.append(obj)
 
         return Response({
-            'message': f'Đã lưu {len(saved)} giá trị tùy biến.',
+            'msg': f'Đã lưu {len(saved)} giá trị tùy biến.',
             'values': CustomColumnValueSerializer(saved, many=True).data,
         }, status=status.HTTP_200_OK)
 
@@ -259,7 +280,7 @@ class SyllabusView(viewsets.ModelViewSet):
             title=title,
         )
         if not sig:
-            return Response({'error': err}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'err_msg': err}, status=status.HTTP_400_BAD_REQUEST)
 
         from syllabuses.serializer import SyllabusSignatureSerializer
         return Response(SyllabusSignatureSerializer(sig).data, status=status.HTTP_200_OK)
@@ -268,29 +289,39 @@ class SyllabusView(viewsets.ModelViewSet):
             permission_classes=[permissions.IsAuthenticated])
     def approve_syllabus(self, request, pk=None):
         """Kiểm tra điều kiện hợp lệ và phê duyệt đề cương."""
+        with RedisDistributedLock(f"lock:syllabus_approve:{pk}", timeout=15) as lock:
+            if not lock.acquired:
+                return Response(
+                    {"err_msg": "Đề cương đang được xử lý duyệt, vui lòng thử lại."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            return self._execute_approve(request)
+
+    def _execute_approve(self, request):
+        """Thực thi kiểm tra nghiệp vụ và chuyển trạng thái phê duyệt đề cương."""
         syllabus = self.get_object()
         if not self._can_approve_syllabus(request.user, syllabus):
             return Response(
-                {"error": "Chỉ Lãnh đạo Khoa phụ trách hoặc Quản trị viên mới có quyền phê duyệt đề cương."},
+                {"err_msg": "Chỉ Lãnh đạo Khoa phụ trách hoặc Quản trị viên mới có quyền phê duyệt đề cương."},
                 status=status.HTTP_403_FORBIDDEN
             )
 
         is_admin = request.user.is_superuser or getattr(request.user, 'user_role', None) in ['admin', 'specialist']
         if not is_admin and syllabus.lecturer and syllabus.lecturer.user_id == request.user.id:
             return Response(
-                {"error": "Bạn là giảng viên biên soạn đề cương này nên không thể tự phê duyệt theo quy định BR-04. Vui lòng chuyển cho Lãnh đạo khác của Khoa phê duyệt."},
-                status=status.HTTP_400_BAD_REQUEST
+                {"err_msg": "Bạn là giảng viên biên soạn đề cương này nên không thể tự phê duyệt theo quy định BR-04. Vui lòng chuyển cho Lãnh đạo khác của Khoa phê duyệt."},
+                status=status.HTTP_403_FORBIDDEN
             )
 
         from syllabuses.models import TeachingSession, Assessment, Method, SyllabusSignature
         if not TeachingSession.objects.filter(syllabus=syllabus).exists():
             return Response(
-                {"error": "Đề cương chưa có Kế hoạch giảng dạy. Không thể phê duyệt."},
+                {"err_msg": "Đề cương chưa có Kế hoạch giảng dạy. Không thể phê duyệt."},
                 status=status.HTTP_400_BAD_REQUEST
             )
         if not Assessment.objects.filter(syllabus=syllabus).exists():
             return Response(
-                {"error": "Đề cương chưa có Phương pháp đánh giá. Không thể phê duyệt."},
+                {"err_msg": "Đề cương chưa có Phương pháp đánh giá. Không thể phê duyệt."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -298,7 +329,7 @@ class SyllabusView(viewsets.ModelViewSet):
         total_weight = sum(m.weight for m in methods if m.weight is not None)
         if not methods.exists() or total_weight != 100:
             return Response(
-                {"error": f"Tổng trọng số các phương pháp đánh giá phải bằng đúng 100% theo quy định BR-02 (hiện tại: {total_weight}%). Không thể phê duyệt."},
+                {"err_msg": f"Tổng trọng số các phương pháp đánh giá phải bằng đúng 100% theo quy định BR-02 (hiện tại: {total_weight}%). Không thể phê duyệt."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -309,7 +340,7 @@ class SyllabusView(viewsets.ModelViewSet):
         ).exists()
         if not has_lec_sig:
             return Response(
-                {"error": "Giảng viên biên soạn chưa ký số xác nhận đề cương. Vui lòng yêu cầu giảng viên ký số trước khi phê duyệt."},
+                {"err_msg": "Giảng viên biên soạn chưa ký số xác nhận đề cương. Vui lòng yêu cầu giảng viên ký số trước khi phê duyệt."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -322,7 +353,7 @@ class SyllabusView(viewsets.ModelViewSet):
             f'Đề cương "{syllabus.name}" đã được phê duyệt.',
         )
         return Response({
-            "message": "Phê duyệt đề cương thành công.",
+            "msg": "Phê duyệt đề cương thành công.",
             "status": syllabus.status,
             "approved_by": request.user.get_full_name() or request.user.username,
             "approved_date": syllabus.approved_date.strftime("%d/%m/%Y %H:%M")
@@ -332,10 +363,20 @@ class SyllabusView(viewsets.ModelViewSet):
             permission_classes=[permissions.IsAuthenticated])
     def unapprove_syllabus(self, request, pk=None):
         """Hủy phê duyệt đề cương, chuyển về Bản nháp và thông báo giảng viên."""
+        with RedisDistributedLock(f"lock:syllabus_approve:{pk}", timeout=15) as lock:
+            if not lock.acquired:
+                return Response(
+                    {"err_msg": "Đề cương đang được xử lý duyệt, vui lòng thử lại."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            return self._execute_unapprove(request)
+
+    def _execute_unapprove(self, request):
+        """Thực thi hủy phê duyệt đề cương và cập nhật trạng thái chữ ký."""
         syllabus = self.get_object()
         if not self._can_approve_syllabus(request.user, syllabus):
             return Response(
-                {"error": "Chỉ Lãnh đạo Khoa phụ trách hoặc Quản trị viên mới có quyền hủy phê duyệt đề cương."},
+                {"err_msg": "Chỉ Lãnh đạo Khoa phụ trách hoặc Quản trị viên mới có quyền hủy phê duyệt đề cương."},
                 status=status.HTTP_403_FORBIDDEN
             )
         reason = str(request.data.get('reason') or '').strip()
@@ -359,7 +400,7 @@ class SyllabusView(viewsets.ModelViewSet):
         )
 
         return Response({
-            "message": "Đã hủy phê duyệt, đề cương đã chuyển về trạng thái Bản nháp.",
+            "msg": "Đã hủy phê duyệt, đề cương đã chuyển về trạng thái Bản nháp.",
             "status": syllabus.status,
             "reason": reason
         }, status=status.HTTP_200_OK)
@@ -389,17 +430,31 @@ class ExportSyllabusDocxView(APIView):
         if not syllabus.is_approved:
             return HttpResponse(
                 "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất file ban hành chính thức.",
-                status=400,
+                status=status.HTTP_409_CONFLICT,
                 content_type="text/plain; charset=utf-8"
             )
 
-        try:
-            buffer = self._render_docx(syllabus)
+        cache_key = DocxCacheService.build_export_key(syllabus, getattr(syllabus, 'template', None))
+        cached_bytes = DocxCacheService.get_docx_bytes(cache_key)
+        if cached_bytes is not None:
             response = HttpResponse(
-                buffer.getvalue(),
+                cached_bytes,
                 content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
             )
             response['Content-Disposition'] = f'attachment; filename="DeCuong_ChiTiet_{syllabus_id}.docx"'
+            response['X-Docx-Cache'] = 'HIT'
+            return response
+
+        try:
+            buffer = self._render_docx(syllabus)
+            docx_bytes = buffer.getvalue()
+            DocxCacheService.set_docx_bytes(cache_key, docx_bytes)
+            response = HttpResponse(
+                docx_bytes,
+                content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            )
+            response['Content-Disposition'] = f'attachment; filename="DeCuong_ChiTiet_{syllabus_id}.docx"'
+            response['X-Docx-Cache'] = 'MISS'
             return response
         except Exception as e:
             return HttpResponse(f"Đã xảy ra lỗi xuất file: {str(e)}", status=500)

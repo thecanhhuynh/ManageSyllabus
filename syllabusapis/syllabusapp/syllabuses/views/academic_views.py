@@ -56,8 +56,9 @@ from syllabuses.serializer import (
     TypeRequirementSerializer,
 )
 
+from services.cache_service import CachedCatalogMixin
 
-class FacultyView(mixins.ListModelMixin,
+class FacultyView(CachedCatalogMixin, mixins.ListModelMixin,
                mixins.CreateModelMixin,
                mixins.UpdateModelMixin,
                mixins.DestroyModelMixin,
@@ -68,6 +69,8 @@ class FacultyView(mixins.ListModelMixin,
     filter_backends = [DjangoFilterBackend]
     filterset_class = FacultyFilter
     http_method_names = ['get', 'post', 'patch', 'delete']
+    cache_prefix = "catalog:faculties"
+    cache_timeout = 600
 
     def get_permissions(self):
         """Yêu cầu quyền Admin khi thay đổi dữ liệu khoa, còn lại chỉ cần đăng nhập."""
@@ -95,7 +98,7 @@ class SubjectView(mixins.ListModelMixin,
     filterset_class = SubjectFilter
 
 
-class MajorView(mixins.ListModelMixin,
+class MajorView(CachedCatalogMixin, mixins.ListModelMixin,
                mixins.CreateModelMixin,
                mixins.UpdateModelMixin,
                mixins.DestroyModelMixin,
@@ -107,12 +110,15 @@ class MajorView(mixins.ListModelMixin,
     filterset_class = MajorFilter
     http_method_names = ['get', 'post', 'patch', 'delete']
     permission_classes = [perms.IsAdmin]
+    cache_prefix = "catalog:majors"
+    cache_timeout = 600
 
     def create(self, request, *args, **kwargs):
         """Tạo mới chuyên ngành đào tạo sau khi xác thực dữ liệu."""
         serializer = self.get_serializer(data=request.data)
         if serializer.is_valid():
             serializer.save()
+            self.invalidate_catalog_cache()
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -127,6 +133,7 @@ class MajorView(mixins.ListModelMixin,
 
         if serializer.is_valid():
             serializer.save()
+            self.invalidate_catalog_cache()
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -195,10 +202,12 @@ class TrainingProgramView(mixins.ListModelMixin,
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-class AttributeGroupView(viewsets.ModelViewSet):
+class AttributeGroupView(CachedCatalogMixin, viewsets.ModelViewSet):
     queryset = AttributeGroup.objects.prefetch_related('attribute_values').all().order_by('id')
     serializer_class = AttributeGroupListSerializer
     pagination_class = None
+    cache_prefix = "catalog:attribute_groups"
+    cache_timeout = 900
 
     def get_permissions(self):
         """Cho phép đăng nhập xem nhóm thuộc tính, quản trị viên mới được sửa."""
@@ -206,22 +215,40 @@ class AttributeGroupView(viewsets.ModelViewSet):
             return [permissions.IsAuthenticated()]
         return [(perms.IsAdmin | perms.IsSpecialist)()]
 
+    @staticmethod
+    def _extract_initial_values(raw_values):
+        """Chuẩn hóa và loại bỏ trùng lặp danh sách giá trị khởi tạo."""
+        if not isinstance(raw_values, list):
+            return []
+        result = []
+        seen = set()
+        for item in raw_values:
+            val_text = str(item).strip()
+            if not val_text or val_text.lower() in seen:
+                continue
+            seen.add(val_text.lower())
+            result.append(val_text)
+        return result
+
     def create(self, request, *args, **kwargs):
-        """Tạo mới nhóm thuộc tính kèm danh sách giá trị khởi tạo."""
+        """Tạo mới nhóm thuộc tính kèm danh sách giá trị khởi tạo (bắt buộc >= 1)."""
         name = request.data.get('name', '').strip()
         if not name:
-            return Response({'error': 'Tên nhóm danh mục không được để trống.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'err_msg': 'Tên nhóm danh mục không được để trống.'}, status=status.HTTP_400_BAD_REQUEST)
         if AttributeGroup.objects.filter(name__iexact=name).exists():
-            return Response({'error': f'Nhóm danh mục "{name}" đã tồn tại.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'err_msg': f'Nhóm danh mục "{name}" đã tồn tại.'}, status=status.HTTP_409_CONFLICT)
+
+        clean_values = self._extract_initial_values(request.data.get('values', []))
+        if not clean_values:
+            return Response(
+                {'err_msg': 'Nhóm danh mục phải có ít nhất 1 giá trị.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         group = AttributeGroup.objects.create(name=name)
-        values = request.data.get('values', [])
-        if isinstance(values, list):
-            for v in values:
-                val_text = str(v).strip()
-                if val_text:
-                    AttributeValue.objects.create(attribute_group=group, name_value=val_text)
-
+        for val_text in clean_values:
+            AttributeValue.objects.create(attribute_group=group, name_value=val_text)
+        self.invalidate_catalog_cache()
         serializer = AttributeGroupListSerializer(group)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
@@ -231,11 +258,12 @@ class AttributeGroupView(viewsets.ModelViewSet):
         group = self.get_object()
         val_name = str(request.data.get('name_value') or request.data.get('name') or '').strip()
         if not val_name:
-            return Response({'error': 'Tên giá trị không được để trống.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'err_msg': 'Tên giá trị không được để trống.'}, status=status.HTTP_400_BAD_REQUEST)
         if AttributeValue.objects.filter(attribute_group=group, name_value__iexact=val_name).exists():
-            return Response({'error': f'Giá trị "{val_name}" đã tồn tại trong nhóm.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'err_msg': f'Giá trị "{val_name}" đã tồn tại trong nhóm.'}, status=status.HTTP_409_CONFLICT)
 
         val = AttributeValue.objects.create(attribute_group=group, name_value=val_name)
+        self.invalidate_catalog_cache()
         from syllabuses.serializer import AttributeValueBasicSerializer
         return Response(AttributeValueBasicSerializer(val).data, status=status.HTTP_201_CREATED)
 
@@ -245,28 +273,32 @@ class AttributeGroupView(viewsets.ModelViewSet):
         group = self.get_object()
         val = AttributeValue.objects.filter(attribute_group=group, id=val_id).first()
         if not val:
-            return Response({'error': 'Giá trị không tồn tại trong nhóm này.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'err_msg': 'Giá trị không tồn tại trong nhóm này.'}, status=status.HTTP_404_NOT_FOUND)
 
         if request.method == 'DELETE':
             val.delete()
-            return Response({'message': 'Đã xóa giá trị thành công.'}, status=status.HTTP_200_OK)
+            self.invalidate_catalog_cache()
+            return Response(status=status.HTTP_204_NO_CONTENT)
 
         new_name = str(request.data.get('name_value') or request.data.get('name') or '').strip()
         if not new_name:
-            return Response({'error': 'Tên giá trị không được để trống.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'err_msg': 'Tên giá trị không được để trống.'}, status=status.HTTP_400_BAD_REQUEST)
         val.name_value = new_name
         val.save(update_fields=['name_value'])
+        self.invalidate_catalog_cache()
         from syllabuses.serializer import AttributeValueBasicSerializer
         return Response(AttributeValueBasicSerializer(val).data, status=status.HTTP_200_OK)
 
 
-class TypeRequirementView(viewsets.ViewSet, generics.ListAPIView):
+class TypeRequirementView(CachedCatalogMixin, viewsets.ViewSet, generics.ListAPIView):
     queryset = TypeRequirement.objects.all()
     serializer_class = TypeRequirementSerializer
     permission_classes = [permissions.IsAuthenticated]
+    cache_prefix = "catalog:type_requirements"
+    cache_timeout = 1800
 
 
-class ProgrammeLearningOutcomeView(mixins.ListModelMixin,
+class ProgrammeLearningOutcomeView(CachedCatalogMixin, mixins.ListModelMixin,
                mixins.CreateModelMixin,
                mixins.UpdateModelMixin,
                mixins.DestroyModelMixin,
@@ -277,6 +309,8 @@ class ProgrammeLearningOutcomeView(mixins.ListModelMixin,
     filter_backends = [DjangoFilterBackend]
     filterset_class = ProgrammeLearningOutcomeFilter
     http_method_names = ['get', 'post', 'patch', 'delete']
+    cache_prefix = "catalog:plos"
+    cache_timeout = 600
 
     def get_permissions(self):
         """Yêu cầu quyền Admin khi thay đổi PLO, còn lại chỉ cần đăng nhập."""
@@ -300,13 +334,17 @@ class LearningMaterialsView(viewsets.ViewSet, generics.ListAPIView):
     filterset_class = LearningMaterialsFilter
 
 
-class TypeLearningMaterialsView(viewsets.ViewSet, generics.ListAPIView):
+class TypeLearningMaterialsView(CachedCatalogMixin, viewsets.ViewSet, generics.ListAPIView):
     queryset = TypeLearningMaterial.objects.all()
     serializer_class = TypeRequirementSerializer
     permission_classes = [permissions.IsAuthenticated]
+    cache_prefix = "catalog:type_materials"
+    cache_timeout = 1800
 
 
-class ScheduleView(viewsets.ViewSet, generics.ListAPIView, generics.CreateAPIView):
+class ScheduleView(CachedCatalogMixin, viewsets.ViewSet, generics.ListAPIView, generics.CreateAPIView):
     queryset = ScheduleGroup.objects.all()
     serializer_class = ScheduleGroupSerializer
     permission_classes = [permissions.IsAuthenticated]
+    cache_prefix = "catalog:schedule_groups"
+    cache_timeout = 900

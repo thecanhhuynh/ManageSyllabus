@@ -7,6 +7,7 @@ import {
   UndoOutlined,
 } from "@ant-design/icons";
 import HeaderFooterService from "../../services/headerFooterService";
+import { getApiErrorMessage, getApiSuccessMessage } from "../../utils/apiMessage";
 import HeaderFormTab from "./tabs/HeaderFormTab";
 import FooterFormTab from "./tabs/FooterFormTab";
 import HeaderFooterPreview from "./HeaderFooterPreview";
@@ -72,12 +73,12 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
     try {
       setSaving(true);
       const payload = { header, footer };
-      await HeaderFooterService.updateHeaderFooter(templateId, payload);
-      message.success("Lưu cấu hình Header/Footer thành công!");
+      const res = await HeaderFooterService.updateHeaderFooter(templateId, payload);
+      message.success(getApiSuccessMessage(res, "Lưu cấu hình Header/Footer thành công!"));
       setInitialConfig({ header, footer });
       if (onUpdated) onUpdated(payload);
-    } catch {
-      message.error("Lưu cấu hình Header/Footer thất bại");
+    } catch (err) {
+      message.error(getApiErrorMessage(err, "Lưu cấu hình Header/Footer thất bại"));
     } finally {
       setSaving(false);
     }
@@ -108,8 +109,8 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
         setHeader((prev) => ({ ...prev, logo_url: res.logo_url }));
         message.success("Tải lên logo thành công!");
       }
-    } catch {
-      message.error("Tải lên logo thất bại");
+    } catch (err) {
+      message.error(getApiErrorMessage(err, "Tải lên logo thất bại"));
     } finally {
       setUploadingLogo(false);
     }
@@ -122,8 +123,8 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
       await HeaderFooterService.deleteLogo(templateId);
       setHeader((prev) => ({ ...prev, logo_url: null }));
       message.success("Đã xóa logo");
-    } catch {
-      message.error("Xóa logo thất bại");
+    } catch (err) {
+      message.error(getApiErrorMessage(err, "Xóa logo thất bại"));
     } finally {
       setUploadingLogo(false);
     }

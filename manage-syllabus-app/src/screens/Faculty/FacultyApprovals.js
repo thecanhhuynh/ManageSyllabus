@@ -21,6 +21,7 @@ import { WarningAlert } from "../../components/common";
 import { useAuth } from "../../config/contexts/MyContext";
 import { authApis, endpoints } from "../../config/Apis";
 import SignatureService from "../../services/signatureService";
+import { getApiErrorMessage, getApiSuccessMessage } from "../../utils/apiMessage";
 import { resolveMediaUrl } from "../../utils/mediaUtils";
 import MySpinner from "../../components/common/LoadingSpinner";
 import LazySelect from "../../components/common/LazySelect";
@@ -217,16 +218,19 @@ const FacultyApprovals = () => {
     if (!selectedSyllabus?.id) return;
     try {
       setActionLoading(true);
-      await SignatureService.approveSyllabus(selectedSyllabus.id);
+      const res = await SignatureService.approveSyllabus(selectedSyllabus.id);
       message.success(
-        `Đã phê duyệt đề cương: ${selectedSyllabus.name || selectedSyllabus.id}`,
+        getApiSuccessMessage(
+          res,
+          `Đã phê duyệt đề cương: ${selectedSyllabus.name || selectedSyllabus.id}`,
+        ),
       );
       setApproveModalOpen(false);
       setSelectedSyllabus(null);
       await loadSyllabuses();
     } catch (err) {
       console.error(err);
-      message.error(err?.response?.data?.error || "Lỗi khi phê duyệt đề cương!");
+      message.error(getApiErrorMessage(err, "Lỗi khi phê duyệt đề cương!"));
     } finally {
       setActionLoading(false);
     }
@@ -273,15 +277,18 @@ const FacultyApprovals = () => {
     }
     try {
       setUnapproveModal((prev) => ({ ...prev, loading: true }));
-      await SignatureService.unapproveSyllabus(record.id, reason.trim());
+      const res = await SignatureService.unapproveSyllabus(record.id, reason.trim());
       message.success(
-        `Đã chuyển đề cương #${record.id} về Bản nháp để giảng viên chỉnh sửa.`,
+        getApiSuccessMessage(
+          res,
+          `Đã chuyển đề cương #${record.id} về Bản nháp để giảng viên chỉnh sửa.`,
+        ),
       );
       setUnapproveModal({ open: false, record: null, reason: "", loading: false });
       await loadSyllabuses();
     } catch (err) {
       console.error(err);
-      message.error(err?.response?.data?.error || "Lỗi khi gửi yêu cầu chỉnh sửa!");
+      message.error(getApiErrorMessage(err, "Lỗi khi gửi yêu cầu chỉnh sửa!"));
       setUnapproveModal((prev) => ({ ...prev, loading: false }));
     }
   };

@@ -50,7 +50,7 @@ const CloTagSelector = ({
       {(selectedIds || []).map((id) => (
         <span
           key={String(id)}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-600 border border-blue-200"
+          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200"
         >
           <span>{resolveCloLabel(id, optionMap)}</span>
           {!disabled && (
@@ -58,9 +58,9 @@ const CloTagSelector = ({
               type="button"
               aria-label={`Xóa ${resolveCloLabel(id, optionMap)}`}
               onClick={() => handleRemove(id)}
-              className="inline-flex items-center justify-center text-red-500 hover:text-red-600 cursor-pointer border-0 bg-transparent p-0 leading-none"
+              className="inline-flex items-center justify-center text-gray-400 hover:text-red-500 cursor-pointer border-0 bg-transparent p-0 leading-none transition-colors"
             >
-              <CloseOutlined className="text-[9px]" />
+              <CloseOutlined className="text-[10px]" />
             </button>
           )}
         </span>
@@ -86,7 +86,7 @@ const CloTagSelector = ({
         <button
           type="button"
           onClick={() => setIsAdding(true)}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium text-gray-500 hover:text-blue-600 hover:border-blue-400 bg-white border border-dashed border-gray-300 cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-xs font-medium text-gray-500 hover:text-blue-600 hover:border-blue-400 bg-white border border-dashed border-gray-300 cursor-pointer transition-colors"
         >
           <PlusOutlined className="text-[9px]" />
           <span>{placeholder.replace(/^\+\s*/, "")}</span>

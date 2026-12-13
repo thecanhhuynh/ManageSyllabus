@@ -287,6 +287,8 @@ const AgGridTableInput = ({value, onChange, firstColumnHeader}) => {
             getRowHeight={(params) => params.data.customHeight || 60}
             suppressRowClickSelection={true}
             suppressCellFocus={true}
+            suppressColumnVirtualisation={true}
+            suppressRowVirtualisation={true}
             domLayout="autoHeight"
             overlayNoRowsTemplate={NO_ROWS_TEMPLATE}
             onGridReady={onGridReady}

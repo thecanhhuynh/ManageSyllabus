@@ -22,6 +22,7 @@ import StatusTag from "../../components/common/StatusTag";
 import {useNavigate} from "react-router-dom";
 import {MyUserContext} from "../../config/contexts/MyContext";
 import SignatureService from "../../services/signatureService";
+import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
 import CleanInput from "../../components/common/CleanInput";
 
 /**
@@ -280,17 +281,17 @@ const Home = () => {
     if (!item) return;
     try {
       setQuickApproveModal((prev) => ({...prev, loading: true}));
-      await SignatureService.approveSyllabus(item.id);
-      message.success(`Đã phê duyệt thành công đề cương "${item.name}"!`);
+      const res = await SignatureService.approveSyllabus(item.id);
+      message.success(
+        getApiSuccessMessage(res, `Đã phê duyệt thành công đề cương "${item.name}"!`),
+      );
       setQuickApproveModal({open: false, item: null, loading: false});
       if (activeTab) {
         loadSyllabuses(activeTab, 1);
       }
     } catch (err) {
       console.error(err);
-      message.error(
-        err?.response?.data?.error || "Lỗi khi phê duyệt đề cương!",
-      );
+      message.error(getApiErrorMessage(err, "Lỗi khi phê duyệt đề cương!"));
       setQuickApproveModal((prev) => ({...prev, loading: false}));
     }
   };

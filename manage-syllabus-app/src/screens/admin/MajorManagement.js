@@ -11,6 +11,7 @@ import {authApis, endpoints} from "../../config/Apis";
 import {useNavigate} from "react-router-dom";
 import CleanInput from "../../components/common/CleanInput";
 import {cleanFormData} from "../../utils/stringUtils";
+import {getApiErrorMessage} from "../../utils/apiMessage";
 import LazySelect from "../../components/common/LazySelect";
 
 /**
@@ -105,7 +106,7 @@ const MajorManagement = () => {
       loadMajors();
     } catch (err) {
       console.log(err);
-      message.error("Có lỗi xảy ra!");
+      message.error(getApiErrorMessage(err));
     }
   };
 
@@ -115,7 +116,7 @@ const MajorManagement = () => {
       message.success("Xóa thành công!");
       loadMajors();
     } catch (err) {
-      message.error("Lỗi xóa dữ liệu!");
+      message.error(getApiErrorMessage(err, "Lỗi xóa dữ liệu!"));
     }
   };
 

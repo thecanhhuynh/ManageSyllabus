@@ -64,20 +64,41 @@ class ScheduleRowBuilder:
         return "\n".join(parts)
 
     @staticmethod
-    def format_materials_text(materials) -> str:
-        """Định dạng danh sách học liệu theo ký hiệu [n]."""
+    def _resolve_material_index(item, idx: int, index_map: dict[str, int] | None) -> str:
+        """Tra cứu số thứ tự [n] của học liệu theo bảng ánh xạ mục Học liệu."""
+        lookup = index_map or {}
+        if isinstance(item, dict):
+            mat_id = item.get("id")
+            if mat_id is not None and f"id:{mat_id}" in lookup:
+                return f"[{lookup[f'id:{mat_id}']}]"
+            mat_name = (item.get("name") or "").strip().lower()
+            if mat_name and f"name:{mat_name}" in lookup:
+                return f"[{lookup[f'name:{mat_name}']}]"
+            fallback = item.get("order") or item.get("position") or (idx + 1)
+            return f"[{fallback}]"
+        raw = str(item).strip()
+        if f"id:{raw}" in lookup:
+            return f"[{lookup[f'id:{raw}']}]"
+        if f"name:{raw.lower()}" in lookup:
+            return f"[{lookup[f'name:{raw.lower()}']}]"
+        return raw if raw.startswith("[") else f"[{raw}]"
+
+    @classmethod
+    def format_materials_text(
+        cls, materials, material_index_map: dict[str, int] | None = None
+    ) -> str:
+        """Định dạng danh sách học liệu theo ký hiệu [n] khớp thứ tự mục Học liệu."""
         if not materials:
             return ""
         if isinstance(materials, str):
             return materials
         parts = []
         for idx, m in enumerate(materials):
-            if isinstance(m, dict):
-                name = m.get("order") or m.get("position") or (idx + 1)
-                parts.append(f"[{name}]")
-            elif isinstance(m, (int, str)):
-                s = str(m).strip()
-                parts.append(s if s.startswith("[") else f"[{s}]")
+            if not isinstance(m, (dict, int, str)):
+                continue
+            token = cls._resolve_material_index(m, idx, material_index_map)
+            if token not in parts:
+                parts.append(token)
         return "".join(parts)
 
     @staticmethod
@@ -106,6 +127,7 @@ class ScheduleRowBuilder:
         row,
         item: dict,
         activity_specs: list[dict] | None = None,
+        material_index_map: dict[str, int] | None = None,
     ) -> list[float]:
         """Điền dữ liệu một buổi học vào dòng và trả về số giờ."""
         specs = activity_specs or build_schedule_activity_specs()
@@ -126,7 +148,10 @@ class ScheduleRowBuilder:
                 hours_list[idx] = act_hrs
             assess_col = 3 + 2 * len(specs)
             row.cells[assess_col].text = cls.format_assessments_text(item.get("assessments"))
-            row.cells[assess_col + 1].text = cls.format_materials_text(item.get("learning_materials"))
+            row.cells[assess_col + 1].text = cls.format_materials_text(
+                item.get("learning_materials"),
+                material_index_map=material_index_map,
+            )
 
         cls.align_session_cells(row, len(specs))
         return hours_list
@@ -159,6 +184,7 @@ class ScheduleRowBuilder:
         table,
         items: list,
         activity_specs: list[dict] | None = None,
+        material_index_map: dict[str, int] | None = None,
     ) -> None:
         """Điền toàn bộ buổi học vào bảng và cập nhật tổng giờ."""
         if not items:
@@ -174,7 +200,9 @@ class ScheduleRowBuilder:
         totals = [0.0] * len(specs)
         for item in items:
             row = table.add_row()
-            row_hours = cls.fill_session_row(row, item, specs)
+            row_hours = cls.fill_session_row(
+                row, item, specs, material_index_map=material_index_map
+            )
             for idx, hrs in enumerate(row_hours):
                 totals[idx] += hrs
 

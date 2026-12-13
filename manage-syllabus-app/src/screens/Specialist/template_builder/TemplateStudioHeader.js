@@ -2,8 +2,8 @@ import React, { useEffect, useState } from "react";
 import {
   Button,
   Input,
+  Modal,
   Tooltip,
-  Popconfirm,
 } from "antd";
 import { StatusTag } from "../../../components/common";
 import {
@@ -20,6 +20,7 @@ import {
   ClockCircleOutlined,
   LoadingOutlined,
   ReloadOutlined,
+  WarningOutlined,
 } from "@ant-design/icons";
 
 /**
@@ -76,6 +77,7 @@ const TemplateStudioHeader = ({
   onOpenBulkSpacingModal,
   onRollbackBulkSpacing,
   onOpenDocxPreview,
+  publishSyllabusesCount = 0,
   onPublish,
 }) => {
   const [localName, setLocalName] = useState(templateName || "");
@@ -187,24 +189,52 @@ const TemplateStudioHeader = ({
           </Tooltip>
 
           {!isPublished && (
-            <Popconfirm
-              title="Xác nhận Ban hành Đề cương mẫu?"
-              description="Tất cả Giảng viên đang mở đề cương của Template này sẽ nhận thông báo cập nhật qua SSE."
-              okText="Đồng ý ban hành"
-              cancelText="Hủy"
-              onConfirm={onPublish}
-            >
-              <Tooltip title="Ban hành đề cương mẫu cho toàn bộ hệ thống">
-                <Button
-                  type="primary"
-                  icon={<SendOutlined />}
-                  loading={actionLoading}
-                  className="h-9 px-4 rounded-[8px] font-medium"
-                >
-                  Ban hành (Publish)
-                </Button>
-              </Tooltip>
-            </Popconfirm>
+            <Tooltip title="Ban hành đề cương mẫu cho toàn bộ hệ thống">
+              <Button
+                type="primary"
+                icon={<SendOutlined />}
+                loading={actionLoading}
+                className="h-9 px-4 rounded-[8px] font-medium"
+                onClick={() => {
+                  Modal.confirm({
+                    title: (
+                      <span className="flex items-center gap-2 text-amber-600 font-bold">
+                        <WarningOutlined /> Xác nhận Ban hành Đề cương mẫu
+                      </span>
+                    ),
+                    content: (
+                      <div className="space-y-2 mt-2 text-sm text-gray-600">
+                        <p>
+                          Bạn chuẩn bị ban hành mẫu{" "}
+                          <strong className="text-gray-900">
+                            {templateName || "Đề cương mẫu"}
+                            {version ? ` (${version})` : ""}
+                          </strong>
+                          .
+                        </p>
+                        <p className="text-amber-700 bg-amber-50 p-2.5 rounded border border-amber-200">
+                          {publishSyllabusesCount > 0 ? (
+                            <>
+                              Hành động này sẽ nhân bản tạo mới{" "}
+                              <strong>{publishSyllabusesCount} đề cương</strong>{" "}
+                              từ mẫu gốc, gửi thông báo tới các giảng viên liên
+                              quan và không thể hoàn tác!
+                            </>
+                          ) : (
+                            "Hành động này sẽ ban hành mẫu đề cương chính thức (không có đề cương nào được nhân bản thêm) và không thể hoàn tác!"
+                          )}
+                        </p>
+                      </div>
+                    ),
+                    okText: "Đồng ý ban hành",
+                    cancelText: "Hủy",
+                    onOk: onPublish,
+                  });
+                }}
+              >
+                Ban hành (Publish)
+              </Button>
+            </Tooltip>
           )}
         </div>
       </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Modal, Form, Input, Select, Button, message } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { authApis, endpoints } from "../../../config/Apis";
+import { getApiErrorMessage } from "../../../utils/apiMessage";
 import TableSchemaBuilder from "../TableSchemaBuilder";
 
 const SUB_TYPE_OPTIONS = [
@@ -69,7 +70,7 @@ const CustomSubSectionModal = ({
       setQuickValues("");
     } catch (err) {
       console.error(err);
-      message.error(err?.response?.data?.error || "Lỗi tạo nhóm danh mục!");
+      message.error(getApiErrorMessage(err, "Lỗi tạo nhóm danh mục!"));
     } finally {
       setCreatingQuick(false);
     }

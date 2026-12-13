@@ -79,7 +79,7 @@ const CreditEditor = ({item}) => {
           !isLast ? "border-r border-gray-200/70" : ""
         }`}
       >
-        <div className="h-7 w-full flex items-center justify-center text-center">
+        <div className="h-9 w-full flex items-center justify-center text-center">
           <Form.Item
             style={{
               marginBottom: 0,
@@ -90,20 +90,18 @@ const CreditEditor = ({item}) => {
           >
             {field.isComputed ? (
               <InputNumber
-                variant="borderless"
                 readOnly
                 controls={false}
                 style={{textAlign: "center"}}
-                className="credit-value-input text-base font-semibold text-gray-800 cursor-default text-center"
+                className="credit-value-input w-24 text-base font-semibold text-gray-800 bg-[#f8fafc] cursor-default text-center"
                 value={totalCredits}
               />
             ) : (
               <InputNumber
                 min={field.min ?? 0}
-                variant="borderless"
                 controls={false}
                 style={{textAlign: "center"}}
-                className="credit-value-input text-base font-semibold text-gray-800 text-center"
+                className="credit-value-input w-24 text-base font-semibold text-gray-800 text-center"
                 value={creditData[field.key] ?? 0}
                 onChange={(val) => handleFieldChange(field.key, val)}
               />

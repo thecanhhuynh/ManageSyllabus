@@ -15,6 +15,7 @@ from .xml_helpers import (
     _apply_style_to_xml,
     _apply_run_style,
     _extract_styles,
+    _override_xml_title_label,
     _toggle_xml_element,
 )
 from .block_processor import BlockProcessor
@@ -224,6 +225,7 @@ class ShellDocxRenderer:
                     custom_cols, syllabus, draft_styles,
                     sub_data.get("position") or sub_idx,
                     draft_configs=draft_configs,
+                    sub_name_override=(sub_data.get("name") or "").strip() or None,
                 )
 
     def _render_styled_block(
@@ -238,11 +240,20 @@ class ShellDocxRenderer:
         draft_styles: dict,
         sub_pos: int | None,
         draft_configs: dict | None = None,
+        sub_name_override: str | None = None,
     ) -> None:
         """Áp dụng cấu hình nháp và ủy quyền render một block cho processor."""
         temp_block = copy.copy(block)
-        draft = draft_styles.get(block.code)
-        temp_block.style_config = draft if draft else (block.style_config or {})
+        if sub_name_override and sub_name_override != (block.name or "").strip():
+            temp_block.name = sub_name_override
+            if temp_block.block_type in ("text", "selection") and temp_block.xml_template:
+                temp_block.xml_template = _override_xml_title_label(
+                    temp_block.xml_template, sub_name_override
+                )
+        if block.code in draft_styles:
+            temp_block.style_config = draft_styles[block.code] or {}
+        else:
+            temp_block.style_config = block.style_config or {}
         cfg = block.config or {}
         draft_cfg = (draft_configs or {}).get(block.code) or (draft_configs or {}).get(cfg.get("code"))
         if draft_cfg:

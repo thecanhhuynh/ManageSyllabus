@@ -1,104 +1,74 @@
-import React, {useState, useCallback, useMemo, useEffect, useRef} from "react";
+import React, {useState, useCallback, useEffect} from "react";
 import {Button, Input, Tooltip} from "antd";
-import {PlusOutlined, DeleteOutlined, TableOutlined, InfoCircleOutlined} from "@ant-design/icons";
-import {AgGridReact} from "ag-grid-react";
-import "ag-grid-community/styles/ag-grid.css";
-import "ag-grid-community/styles/ag-theme-alpine.css";
-import "./styles.css";
+import {
+  PlusOutlined,
+  TableOutlined,
+  InfoCircleOutlined,
+  DragOutlined,
+} from "@ant-design/icons";
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+  useSortable,
+  arrayMove,
+} from "@dnd-kit/sortable";
+import {CSS} from "@dnd-kit/utilities";
 import {cleanWhitespace} from "../../utils/stringUtils";
 
-const NO_ROWS_TEMPLATE = `
-  <div style="padding: 24px 16px 42px 16px; text-align: center; color: #64748b; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%;">
-    <div style="margin-bottom: 6px; opacity: 0.7; color: #64748b; display: flex; justify-content: center;">
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
-    </div>
-    <div style="font-size: 14px; font-weight: 600; color: #475569; margin-bottom: 4px;">Chưa có hàng nào trong bảng mẫu</div>
-    <div style="font-size: 12px; color: #94a3b8; line-height: 1.4;">Nhấn nút "+ Thêm hàng mới" bên dưới để thêm hàng</div>
-  </div>
-`;
-
-/**
- * Tiêu đề cột tùy chỉnh cho AG Grid cho phép đổi tên cột trực tiếp và xóa cột.
- */
-const CustomHeader = (props) => {
-  return (
-    <div className="flex justify-between items-center w-full group pr-1">
-      <Input
-        variant="borderless"
-        value={props.displayName}
-        onChange={(e) =>
-          props.onNameChange(props.column.getColDef().field, e.target.value)
-        }
-        onBlur={(e) =>
-          props.onNameChange(
-            props.column.getColDef().field,
-            cleanWhitespace(e.target.value)
-          )
-        }
-        className="font-semibold text-gray-800 bg-transparent hover:bg-white/70 focus:bg-white px-2 py-1 rounded transition-colors text-xs w-full"
-        placeholder="Tên cột..."
-      />
-      {props.onDelete && (
-        <Tooltip title="Xóa cột này">
-          <span
-            onClick={() => props.onDelete(props.column.getColDef().field)}
-            className="text-red-400 opacity-0 group-hover:opacity-100 cursor-pointer px-1.5 py-0.5 rounded font-bold hover:text-red-600 hover:bg-red-50 transition-all text-sm ml-1"
-          >
-            ×
-          </span>
-        </Tooltip>
-      )}
-    </div>
-  );
+const buildDefaultTableData = () => {
+  const initialCols = [
+    {id: "c_1", headerName: "Cột 1", field: "c_1"},
+    {id: "c_2", headerName: "Cột 2", field: "c_2"},
+    {id: "c_3", headerName: "Cột 3", field: "c_3"},
+  ];
+  return {
+    firstColumnHeader: "Tiêu đề hàng",
+    columns: initialCols,
+    rows: Array.from({length: 3}, (_, i) => ({
+      id: `r_${Date.now()}_${i}`,
+      rowTitle: `Hàng ${i + 1}`,
+      customHeight: 56,
+      c_1: "",
+      c_2: "",
+      c_3: "",
+    })),
+  };
 };
 
 /**
- * Ô nhập liệu đa dòng cho AG Grid hỗ trợ kéo thả mép dưới để thay đổi chiều cao hàng.
+ * Ô nhập liệu đa dòng hỗ trợ kéo mép dưới để thay đổi chiều cao hàng.
  */
-const CustomCell = (props) => {
-  const handleChange = (e) => {
-    props.onCellChange(props.data.id, props.colDef.field, e.target.value);
-  };
-
-  const handleBlur = (e) => {
-    props.onCellChange(
-      props.data.id,
-      props.colDef.field,
-      cleanWhitespace(e.target.value)
-    );
-  };
-
-  const handleMouseDown = (e) => {
+const EditableTableCell = ({
+  value,
+  placeholder,
+  isRowTitle = false,
+  rowHeight = 56,
+  onChange,
+  onBlur,
+  onResizeHeight,
+  dragHandle = null,
+}) => {
+  const handleResizeMouseDown = (e) => {
     e.preventDefault();
     const startY = e.clientY;
-    const {node, api} = props;
-
-    const startHeight =
-      props.data.customHeight ||
-      node.rowHeight ||
-      api.getRowHeight(node.rowIndex) ||
-      60;
-    let animationFrameId;
+    const startHeight = rowHeight || 56;
 
     const onMouseMove = (moveEvent) => {
-      if (animationFrameId) cancelAnimationFrame(animationFrameId);
-      animationFrameId = requestAnimationFrame(() => {
-        const delta = moveEvent.clientY - startY;
-        node.setRowHeight(Math.max(42, startHeight + delta));
-        api.onRowHeightChanged();
-      });
+      const nextHeight = Math.max(40, startHeight + (moveEvent.clientY - startY));
+      onResizeHeight(nextHeight);
     };
 
     const onMouseUp = () => {
-      if (animationFrameId) cancelAnimationFrame(animationFrameId);
       document.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("mouseup", onMouseUp);
       document.body.style.cursor = "default";
-
-      const finalHeight = node.rowHeight;
-      if (props.onHeightChange) {
-        props.onHeightChange(props.data.id, finalHeight);
-      }
     };
 
     document.addEventListener("mousemove", onMouseMove);
@@ -106,39 +76,35 @@ const CustomCell = (props) => {
     document.body.style.cursor = "row-resize";
   };
 
-  const isRowTitle = props.colDef.field === "rowTitle";
-
   return (
     <div
-      className={`w-full h-full relative group flex flex-col ${isRowTitle ? "bg-slate-50 font-medium" : ""}`}
-      style={{height: "100%", minHeight: "100%", position: "relative"}}
+      className={`relative group flex items-stretch w-full ${
+        isRowTitle ? "bg-[#f8fafc] font-medium" : "bg-white"
+      }`}
+      style={{minHeight: rowHeight}}
     >
+      {dragHandle}
       <Input.TextArea
         variant="borderless"
-        value={props.value || ""}
-        onChange={handleChange}
-        onBlur={handleBlur}
+        value={value || ""}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={(e) => onBlur(cleanWhitespace(e.target.value))}
+        autoSize={{minRows: 2}}
         style={{
-          flex: 1,
-          height: "100%",
           resize: "none",
-          padding: "6px 8px 10px 8px",
+          padding: "8px 10px 10px 10px",
           lineHeight: "1.4",
-          border: "none",
-          outline: "none",
-          background: "transparent",
-          minHeight: 0,
+          minHeight: rowHeight,
         }}
-        className="w-full rounded-none focus:bg-white transition-colors"
-        placeholder={isRowTitle ? "Tên hàng..." : "Nội dung mẫu (tùy chọn)..."}
+        className="w-full rounded-none text-[13px] text-[#1f2937] focus:bg-[#eff6ff]/30 transition-colors"
+        placeholder={placeholder}
       />
       <Tooltip title="Kéo mép dưới này để thay đổi chiều cao hàng">
         <div
-          className="absolute bottom-0 left-0 w-full h-[6px] cursor-row-resize flex items-end justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20"
-          style={{bottom: 0}}
-          onMouseDown={handleMouseDown}
+          onMouseDown={handleResizeMouseDown}
+          className="absolute bottom-0 left-0 w-full h-[6px] cursor-row-resize flex items-end justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
         >
-          <div className="w-full h-[2px] bg-blue-500 hover:bg-blue-600 transition-colors pointer-events-none" />
+          <div className="w-full h-[2px] bg-[#1890ff] pointer-events-none" />
         </div>
       </Tooltip>
     </div>
@@ -146,31 +112,79 @@ const CustomCell = (props) => {
 };
 
 /**
+ * Một hàng có thể kéo thả sắp xếp thứ tự trong TableSchemaBuilder.
+ */
+const SortableTableRow = ({
+  row,
+  columns,
+  onCellChange,
+  onHeightChange,
+}) => {
+  const {attributes, listeners, setNodeRef, transform, transition, isDragging} =
+    useSortable({id: row.id});
+
+  const rowStyle = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  const dragHandle = (
+    <Tooltip title="Kéo thả đổi thứ tự hàng">
+      <div
+        {...attributes}
+        {...listeners}
+        className="flex items-center px-1.5 cursor-grab text-[#9ca3af] hover:text-[#1890ff] shrink-0 select-none"
+      >
+        <DragOutlined className="text-xs" />
+      </div>
+    </Tooltip>
+  );
+
+  return (
+    <tr ref={setNodeRef} style={rowStyle} className="align-top">
+      <td className="border border-[#cbd5e1] p-0 bg-[#f8fafc] w-[170px] min-w-[150px]">
+        <EditableTableCell
+          isRowTitle
+          value={row.rowTitle}
+          placeholder="Tên hàng..."
+          rowHeight={row.customHeight || 56}
+          dragHandle={dragHandle}
+          onChange={(val) => onCellChange(row.id, "rowTitle", val)}
+          onBlur={(val) => onCellChange(row.id, "rowTitle", val)}
+          onResizeHeight={(h) => onHeightChange(row.id, h)}
+        />
+      </td>
+      {columns.map((col) => (
+        <td
+          key={col.field}
+          className="border border-[#cbd5e1] p-0 bg-white min-w-[130px]"
+        >
+          <EditableTableCell
+            value={row[col.field]}
+            placeholder="Nội dung mẫu (tùy chọn)..."
+            rowHeight={row.customHeight || 56}
+            onChange={(val) => onCellChange(row.id, col.field, val)}
+            onBlur={(val) => onCellChange(row.id, col.field, val)}
+            onResizeHeight={(h) => onHeightChange(row.id, h)}
+          />
+        </td>
+      ))}
+    </tr>
+  );
+};
+
+/**
  * Trình thiết kế cấu trúc bảng mẫu động (thêm/xóa cột, thêm/xóa/kéo sắp xếp hàng và chỉnh chiều cao hàng).
  */
 const TableSchemaBuilder = ({value, onChange}) => {
-  const gridApiRef = useRef(null);
+  const [tableData, setTableData] = useState(() =>
+    value?.columns && value?.rows ? value : buildDefaultTableData(),
+  );
 
-  const [tableData, setTableData] = useState(() => {
-    if (value?.columns && value?.rows) return value;
-    const initialCols = [
-      {id: `c_1`, headerName: "Cột 1", field: `c_1`},
-      {id: `c_2`, headerName: "Cột 2", field: `c_2`},
-      {id: `c_3`, headerName: "Cột 3", field: `c_3`},
-    ];
-    return {
-      firstColumnHeader: "Tiêu đề hàng",
-      columns: initialCols,
-      rows: Array.from({length: 3}, (_, i) => ({
-        id: `r_${Date.now()}_${i}`,
-        rowTitle: `Hàng ${i + 1}`,
-        customHeight: 60,
-        c_1: "",
-        c_2: "",
-        c_3: "",
-      })),
-    };
-  });
+  const sensors = useSensors(
+    useSensor(PointerSensor, {activationConstraint: {distance: 4}}),
+  );
 
   const syncToForm = useCallback((newData) => onChange?.(newData), [onChange]);
 
@@ -181,232 +195,123 @@ const TableSchemaBuilder = ({value, onChange}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const onGridReady = useCallback((params) => {
-    gridApiRef.current = params.api;
-  }, []);
+  const updateData = useCallback(
+    (updater) => {
+      setTableData((prev) => {
+        const next = updater(prev);
+        syncToForm(next);
+        return next;
+      });
+    },
+    [syncToForm],
+  );
 
   const addColumn = useCallback(() => {
     const newField = `c_${Date.now()}`;
-    const newCol = {id: newField, headerName: `Cột ${tableData.columns.length + 1}`, field: newField};
-    setTableData((prev) => {
-      const newData = {
-        ...prev,
-        columns: [...prev.columns, newCol],
-        rows: prev.rows.map((r) => ({...r, [newField]: ""})),
-      };
-      syncToForm(newData);
-      return newData;
-    });
-  }, [tableData.columns.length, syncToForm]);
+    updateData((prev) => ({
+      ...prev,
+      columns: [
+        ...prev.columns,
+        {id: newField, headerName: `Cột ${prev.columns.length + 1}`, field: newField},
+      ],
+      rows: prev.rows.map((r) => ({...r, [newField]: ""})),
+    }));
+  }, [updateData]);
 
-  const removeColumn = useCallback((field) => {
-    setTableData((prev) => {
-      const newData = {
+  const removeColumn = useCallback(
+    (field) => {
+      updateData((prev) => ({
         ...prev,
         columns: prev.columns.filter((c) => c.field !== field),
         rows: prev.rows.map((r) => {
           const {[field]: _, ...rest} = r;
           return rest;
         }),
-      };
-      syncToForm(newData);
-      return newData;
-    });
-  }, [syncToForm]);
+      }));
+    },
+    [updateData],
+  );
 
-  const updateColumnName = useCallback((field, newName) => {
-    setTableData((prev) => {
-      const newData = {
+  const updateColumnName = useCallback(
+    (field, newName) => {
+      updateData((prev) => ({
         ...prev,
         columns: prev.columns.map((c) =>
           c.field === field ? {...c, headerName: newName} : c,
         ),
-      };
-      syncToForm(newData);
-      return newData;
-    });
-  }, [syncToForm]);
+      }));
+    },
+    [updateData],
+  );
 
-  const updateFirstColumnName = useCallback((field, newName) => {
-    setTableData((prev) => {
-      const newData = {...prev, firstColumnHeader: newName};
-      syncToForm(newData);
-      return newData;
-    });
-  }, [syncToForm]);
+  const updateFirstColumnName = useCallback(
+    (newName) => {
+      updateData((prev) => ({...prev, firstColumnHeader: newName}));
+    },
+    [updateData],
+  );
 
-  const addRow = useCallback(() => {
-    setTableData((prev) => {
-      const newRow = {
-        id: `r_${Date.now()}`,
-        rowTitle: `Hàng ${prev.rows.length + 1}`,
-        customHeight: 60,
-      };
-      prev.columns.forEach((c) => (newRow[c.field] = ""));
-      const newData = {...prev, rows: [...prev.rows, newRow]};
-      syncToForm(newData);
-      return newData;
-    });
-  }, [syncToForm]);
-
-  const removeRow = useCallback((rowId) => {
-    setTableData((prev) => {
-      const newData = {...prev, rows: prev.rows.filter((r) => r.id !== rowId)};
-      syncToForm(newData);
-      return newData;
-    });
-  }, [syncToForm]);
-
-  const updateCell = useCallback((rowId, field, newValue) => {
-    setTableData((prev) => {
-      const newData = {
+  const updateCell = useCallback(
+    (rowId, field, newValue) => {
+      updateData((prev) => ({
         ...prev,
         rows: prev.rows.map((r) =>
           r.id === rowId ? {...r, [field]: newValue} : r,
         ),
-      };
-      syncToForm(newData);
-      return newData;
-    });
-  }, [syncToForm]);
-
-  const updateRowHeight = useCallback((rowId, customHeight) => {
-    setTableData((prev) => {
-      const newData = {
-        ...prev,
-        rows: prev.rows.map((r) => (r.id === rowId ? {...r, customHeight} : r)),
-      };
-      syncToForm(newData);
-      return newData;
-    });
-
-    setTimeout(() => {
-      if (gridApiRef.current) {
-        gridApiRef.current.resetRowHeights();
-      }
-    }, 50);
-  }, [syncToForm]);
-
-  const defaultColDef = useMemo(
-    () => ({
-      resizable: true,
-      sortable: false,
-      filter: false,
-      suppressMenu: true,
-    }),
-    [],
+      }));
+    },
+    [updateData],
   );
 
-  const gridColumnDefs = useMemo(() => [
-    {
-      headerName: tableData.firstColumnHeader || "Tiêu đề hàng",
-      field: "rowTitle",
-      width: 170,
-      pinned: "left",
-      resizable: true,
-      rowDrag: true,
-      headerClass: "border-r border-gray-200",
-      cellStyle: {
-        borderTop: "1px solid #e2e8f0",
-        borderRight: "1px solid #e2e8f0",
-        borderBottom: "1px solid #e2e8f0",
-        borderLeft: "1px solid #e2e8f0",
-        padding: 0,
-        display: "flex",
-        alignItems: "stretch",
-      },
-      cellRenderer: CustomCell,
-      cellRendererParams: {
-        onCellChange: updateCell,
-        onHeightChange: updateRowHeight,
-      },
-      headerComponent: CustomHeader,
-      headerComponentParams: {onNameChange: updateFirstColumnName},
+  const updateRowHeight = useCallback(
+    (rowId, customHeight) => {
+      updateData((prev) => ({
+        ...prev,
+        rows: prev.rows.map((r) =>
+          r.id === rowId ? {...r, customHeight} : r,
+        ),
+      }));
     },
-    ...tableData.columns.map((col) => ({
-      ...col,
-      flex: 1,
-      minWidth: 100,
-      resizable: true,
-      headerClass: "border-r border-gray-200",
-      cellStyle: {
-        borderTop: "1px solid #e2e8f0",
-        borderRight: "1px solid #e2e8f0",
-        borderBottom: "1px solid #e2e8f0",
-        borderLeft: "1px solid #e2e8f0",
-        padding: 0,
-        display: "flex",
-        alignItems: "stretch",
-      },
-      cellRenderer: CustomCell,
-      cellRendererParams: {
-        onCellChange: updateCell,
-        onHeightChange: updateRowHeight,
-      },
-      headerComponent: CustomHeader,
-      headerComponentParams: {
-        onDelete: removeColumn,
-        onNameChange: updateColumnName,
-      },
-    })),
-    {
-      headerName: "",
-      width: 48,
-      minWidth: 48,
-      maxWidth: 48,
-      resizable: false,
-      suppressMenu: true,
-      headerClass: "border-l border-gray-200",
-      cellStyle: {
-        borderTop: "1px solid #e2e8f0",
-        borderRight: "1px solid #e2e8f0",
-        borderBottom: "1px solid #e2e8f0",
-        borderLeft: "1px solid #e2e8f0",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      },
-      cellRenderer: (params) => (
-        <Tooltip title="Xóa hàng này">
-          <Button
-            danger
-            type="text"
-            size="small"
-            icon={<DeleteOutlined />}
-            onClick={() => removeRow(params.data.id)}
-            className="hover:bg-red-50"
-          />
-        </Tooltip>
-      ),
-    },
-  ], [tableData.firstColumnHeader, tableData.columns, updateCell, updateRowHeight, removeColumn, updateColumnName, updateFirstColumnName, removeRow]);
+    [updateData],
+  );
+
+  const handleDragEnd = (event) => {
+    const {active, over} = event;
+    if (!over || active.id === over.id) return;
+    updateData((prev) => {
+      const oldIdx = prev.rows.findIndex((r) => r.id === active.id);
+      const newIdx = prev.rows.findIndex((r) => r.id === over.id);
+      if (oldIdx < 0 || newIdx < 0) return prev;
+      return {...prev, rows: arrayMove(prev.rows, oldIdx, newIdx)};
+    });
+  };
 
   const columnCount = tableData.columns.length + 1;
   const rowCount = tableData.rows.length;
 
   return (
-    <div className="border border-gray-200 rounded-xl bg-white shadow-sm overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 border-b border-gray-200">
+    <div className="border border-[#e2e8f0] rounded-xl bg-white shadow-xs overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-[#f8fafc] border-b border-[#e2e8f0]">
         <div className="flex items-center gap-2">
-          <TableOutlined className="text-blue-600 text-sm" />
-          <span className="text-xs font-semibold text-gray-700">
+          <TableOutlined className="text-[#1890ff] text-sm" />
+          <span className="text-xs font-semibold text-[#1f2937]">
             Thiết kế cấu trúc bảng mẫu
           </span>
-          <span className="text-[11px] px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full font-medium">
+          <span className="text-[11px] px-2 py-0.5 bg-[#eff6ff] text-[#1890ff] rounded-full font-medium">
             {columnCount} cột • {rowCount} hàng
           </span>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 text-[11px] text-gray-500">
-            <InfoCircleOutlined className="text-gray-400" />
-            <span>Kéo mép cột để chỉnh độ rộng • Kéo cạnh đáy ô để chỉnh chiều cao</span>
+          <div className="flex items-center gap-1 text-[11px] text-[#6b7280]">
+            <InfoCircleOutlined className="text-[#9ca3af]" />
+            <span>Kéo icon bên trái để đổi thứ tự hàng • Kéo cạnh đáy ô để chỉnh chiều cao</span>
           </div>
           <Button
             type="primary"
             size="small"
             onClick={addColumn}
             icon={<PlusOutlined />}
-            className="rounded"
+            className="rounded-md"
           >
             Thêm cột
           </Button>
@@ -414,53 +319,83 @@ const TableSchemaBuilder = ({value, onChange}) => {
       </div>
 
       <div className="p-3">
-        <div
-          className="ag-theme-alpine table-schema-builder-grid w-full mb-3 rounded-lg overflow-hidden border border-gray-100"
-          style={{minHeight: tableData.rows.length === 0 ? 190 : "auto"}}
-        >
-          <AgGridReact
-            columnDefs={gridColumnDefs}
-            defaultColDef={defaultColDef}
-            rowData={tableData.rows}
-            getRowId={(params) => params.data.id}
-            getRowHeight={(params) => params.data.customHeight || 60}
-            headerHeight={44}
-            suppressRowClickSelection={true}
-            suppressCellFocus={true}
-            rowDragManaged={true}
-            domLayout="autoHeight"
-            overlayNoRowsTemplate={NO_ROWS_TEMPLATE}
-            onGridReady={onGridReady}
-            onGridSizeChanged={(params) => params?.api?.sizeColumnsToFit()}
-            onRowDragEnd={(e) => {
-              if (e.overIndex === -1) return;
-              const fromIndex = tableData.rows.findIndex(
-                (r) => r.id === e.node.data.id,
-              );
-              const toIndex = e.overIndex;
-              if (fromIndex !== toIndex) {
-                setTableData((prev) => {
-                  const newRows = [...prev.rows];
-                  const [moved] = newRows.splice(fromIndex, 1);
-                  newRows.splice(toIndex, 0, moved);
-                  const newData = {...prev, rows: newRows};
-                  syncToForm(newData);
-                  return newData;
-                });
-              }
-            }}
-          />
+        <div className="w-full overflow-x-auto custom-thin-scrollbar rounded-lg border border-[#cbd5e1]">
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+          >
+            <table className="w-full border-collapse table-fixed min-w-[640px]">
+              <thead>
+                <tr className="bg-[#f8fafc]">
+                  <th className="border border-[#cbd5e1] p-1.5 w-[170px] min-w-[150px] text-center">
+                    <Input
+                      variant="borderless"
+                      value={tableData.firstColumnHeader || ""}
+                      onChange={(e) => updateFirstColumnName(e.target.value)}
+                      onBlur={(e) =>
+                        updateFirstColumnName(cleanWhitespace(e.target.value))
+                      }
+                      className="font-bold text-[#1f2937] text-center text-xs bg-transparent hover:bg-white focus:bg-white rounded px-1.5 py-1"
+                      placeholder="Tiêu đề hàng..."
+                    />
+                  </th>
+                  {tableData.columns.map((col) => (
+                    <th
+                      key={col.field}
+                      className="border border-[#cbd5e1] p-1.5 min-w-[130px] group"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <Input
+                          variant="borderless"
+                          value={col.headerName || ""}
+                          onChange={(e) =>
+                            updateColumnName(col.field, e.target.value)
+                          }
+                          onBlur={(e) =>
+                            updateColumnName(
+                              col.field,
+                              cleanWhitespace(e.target.value),
+                            )
+                          }
+                          className="font-bold text-[#1f2937] text-center text-xs bg-transparent hover:bg-white focus:bg-white rounded px-1.5 py-1 flex-1 min-w-0"
+                          placeholder="Tên cột..."
+                        />
+                        {tableData.columns.length > 1 && (
+                          <Tooltip title="Xóa cột này">
+                            <button
+                              type="button"
+                              onClick={() => removeColumn(col.field)}
+                              className="text-red-400 opacity-0 group-hover:opacity-100 cursor-pointer px-1 py-0.5 rounded font-bold hover:text-red-600 hover:bg-red-50 transition-all text-sm border-none bg-transparent shrink-0 leading-none"
+                            >
+                              ×
+                            </button>
+                          </Tooltip>
+                        )}
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <SortableContext
+                  items={tableData.rows.map((r) => r.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  {tableData.rows.map((row) => (
+                    <SortableTableRow
+                      key={row.id}
+                      row={row}
+                      columns={tableData.columns}
+                      onCellChange={updateCell}
+                      onHeightChange={updateRowHeight}
+                    />
+                  ))}
+                </SortableContext>
+              </tbody>
+            </table>
+          </DndContext>
         </div>
-
-        <Button
-          type="dashed"
-          block
-          onClick={addRow}
-          icon={<PlusOutlined />}
-          className="text-blue-600 border-blue-300 hover:text-blue-700 hover:border-blue-500 font-medium h-9 rounded-lg"
-        >
-          Thêm hàng mới
-        </Button>
       </div>
     </div>
   );

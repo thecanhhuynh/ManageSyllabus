@@ -13,6 +13,7 @@ import {
 } from "antd";
 import { UndoOutlined } from "@ant-design/icons";
 import BlockService from "../../../services/blockService";
+import { getApiErrorMessage } from "../../../utils/apiMessage";
 import TemplateStyleService from "../../../services/templateStyleService";
 import StyleControls, { SpacingControls, ParagraphLayoutControls } from "../controls/StyleControls";
 
@@ -560,7 +561,7 @@ export const BulkSpacingModal = ({
       setPreviewData(res);
       if (res?.updated_count === 0) message.info("Không có tiểu mục nào khớp với phạm vi đã chọn.");
     } catch (err) {
-      message.error(err?.response?.data?.error || "Không thể xem trước.");
+      message.error(getApiErrorMessage(err, "Không thể xem trước."));
     } finally {
       setPreviewLoading(false);
     }
@@ -607,7 +608,7 @@ export const BulkSpacingModal = ({
       if (onApplied) onApplied(res, undoEntry);
       onClose();
     } catch (err) {
-      message.error(err?.response?.data?.error || "Áp dụng định dạng thất bại.");
+      message.error(getApiErrorMessage(err, "Áp dụng định dạng thất bại."));
     } finally {
       setApplyLoading(false);
     }

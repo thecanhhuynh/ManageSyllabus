@@ -62,19 +62,48 @@ class TemplateMainSectionSerializer(serializers.ModelSerializer):
 
 class TemplateSyllabusBasicSerializer(serializers.ModelSerializer):
     status = serializers.ReadOnlyField()
+    syllabuses_count = serializers.SerializerMethodField()
+    publish_syllabuses_count = serializers.SerializerMethodField()
 
     class Meta:
         model = TemplateSyllabus
-        fields = ['id', 'name', 'version', 'is_active', 'layout_published_at', 'status']
+        fields = [
+            'id',
+            'name',
+            'version',
+            'is_active',
+            'layout_published_at',
+            'status',
+            'syllabuses_count',
+            'publish_syllabuses_count',
+        ]
+
+    def get_syllabuses_count(self, obj):
+        """Số lượng đề cương hiện đang gắn với mẫu này."""
+        annotated = getattr(obj, 'annotated_syllabuses_count', None)
+        if annotated is not None:
+            return annotated
+        return obj.syllabuses.count()
+
+    def get_publish_syllabuses_count(self, obj):
+        """Số lượng đề cương sẽ được nhân bản từ mẫu cha khi ban hành."""
+        annotated = getattr(obj, 'annotated_publish_syllabuses_count', None)
+        if annotated is not None:
+            return annotated
+        if not obj.parent_id:
+            return 0
+        from syllabuses.models import Syllabus
+        return Syllabus.objects.filter(template_id=obj.parent_id).count()
 
 
-class TemplateSyllabusSerializer(serializers.ModelSerializer):
+class TemplateSyllabusSerializer(TemplateSyllabusBasicSerializer):
     main_sections = TemplateMainSectionSerializer(many=True)
-    status = serializers.ReadOnlyField()
 
-    class Meta:
-        model = TemplateSyllabus
-        fields = ['id', 'name', 'version', 'is_active', 'layout_published_at', 'status', 'main_sections']
+    class Meta(TemplateSyllabusBasicSerializer.Meta):
+        fields = [
+            *TemplateSyllabusBasicSerializer.Meta.fields,
+            'main_sections',
+        ]
 
     def _clean_id(self, item_id):
         """Chuyển đổi ID đầu vào sang số nguyên hoặc None nếu không hợp lệ."""

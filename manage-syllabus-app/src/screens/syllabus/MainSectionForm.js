@@ -278,23 +278,23 @@ const MainSectionForm = forwardRef(
         onFinish={onFinish}
         requiredMark={false}
       >
-        <div className="bg-white rounded-[12px] border border-[#e2e8f0] p-6">
-          <div className="pb-4 mb-6 border-b border-[#e2e8f0]">
+        <div className="bg-white rounded-[12px] border border-[#e2e8f0] p-4">
+          <div className="pb-2.5 mb-3.5 border-b border-[#e2e8f0]">
             <h2 className="text-[16px] font-bold text-[#1890ff] uppercase tracking-wide m-0">
               {sectionIndex + 1}. {mainSection.name}
             </h2>
           </div>
 
-          <Row gutter={[16, 16]}>
+          <Row gutter={[12, 12]}>
             {mainSection.sub_sections?.map((subSection, subIndex) => (
               <Col span={24} key={subSection.id}>
                 <Form.Item name={["sub_sections", subIndex, "id"]} hidden>
                   <Input />
                 </Form.Item>
 
-                <div className="bg-white rounded-[10px] border border-[#e2e8f0] p-[16px]">
+                <div className="bg-white rounded-[10px] border border-[#e2e8f0] p-3.5">
                   {subSection.name && (
-                    <div className="text-[14px] font-semibold text-[#1f2937] mb-3">
+                    <div className="text-[14px] font-semibold text-[#1f2937] mb-2">
                       {subSection.position}. {subSection.name}
                     </div>
                   )}

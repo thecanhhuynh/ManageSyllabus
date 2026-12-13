@@ -116,9 +116,8 @@ const SortableSubSectionRow = ({
           onChange={handleChange}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
-          variant="borderless"
           style={titlePreviewStyle}
-          className={`font-medium flex-1 min-w-0 bg-transparent hover:bg-white/80 focus:bg-white rounded px-1.5 py-0.5 text-[14px] ${
+          className={`font-medium flex-1 min-w-0 text-[14px] ${
             isActive ? "text-[#1890ff]" : "text-[#1f2937]"
           }`}
           placeholder="Nhập tên tiêu đề hiển thị..."
@@ -130,7 +129,7 @@ const SortableSubSectionRow = ({
           title={
             isPersistedBlock
               ? "Định dạng Block & Bảng (Font, Size, Cột, Căn lề, Display Type)"
-              : "Lưu cấu trúc mẫu trước khi định dạng tiểu mục mới"
+              : "Định dạng tiểu mục mới (sẽ tự động lưu cấu trúc mẫu)"
           }
         >
           <Button

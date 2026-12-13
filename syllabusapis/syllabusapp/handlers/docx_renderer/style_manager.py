@@ -147,6 +147,23 @@ class StyleManager:
         from handlers.renderers.complex.clo_plo_matrix_renderer import CLOPLOMatrixSubRenderer
         CLOPLOMatrixSubRenderer._apply_column_widths(table)
 
+    @staticmethod
+    def _apply_legend_content_style(table, content_style: dict | None) -> None:
+        """Áp dụng font, cỡ chữ và màu từ content_style lên bảng chú thích ma trận."""
+        if not content_style:
+            return
+        legend_style = {
+            k: v for k, v in content_style.items()
+            if k in ("font_name", "font_size_pt", "color") and v is not None
+        }
+        if not legend_style:
+            return
+        for row in table.rows:
+            for cell in row.cells:
+                for para in cell.paragraphs:
+                    for run in para.runs:
+                        _apply_run_style(run._r, legend_style)
+
     @classmethod
     def _format_single_table(
         cls,
@@ -162,13 +179,14 @@ class StyleManager:
         if not table or not getattr(table, "rows", None):
             return
 
+        if content_style is None:
+            _, content_style = _extract_styles(block.style_config)
+
         if table.rows and "không đáp ứng" in (table.rows[0].cells[0].text or "").lower():
             from handlers.renderers.complex.clo_plo_matrix_renderer import CLOPLOMatrixSubRenderer
             CLOPLOMatrixSubRenderer._format_legend_table(table)
+            cls._apply_legend_content_style(table, content_style)
             return
-
-        if content_style is None:
-            _, content_style = _extract_styles(block.style_config)
 
         named_styles = (block_layout or {}).get("named_styles", {})
         header_style = dict(named_styles.get("SYLLABUS_TABLE_HEADER", {}))

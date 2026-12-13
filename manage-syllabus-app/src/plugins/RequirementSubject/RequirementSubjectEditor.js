@@ -24,7 +24,7 @@ const SubjectBadge = ({item, onRemove}) => {
         <span className="max-w-[200px] truncate">{displayText}</span>
       </Tooltip>
       <span
-        className="cursor-pointer p-0.5 rounded-full hover:bg-red-50 flex items-center justify-center text-red-500 hover:text-red-600 ml-1 transition-colors"
+        className="cursor-pointer p-0.5 rounded-full hover:bg-red-50 flex items-center justify-center text-gray-400 hover:text-red-500 ml-1 transition-colors"
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -63,12 +63,11 @@ const SubjectSearchTag = ({onSelect, onCancel}) => {
       />
       <Button
         type="text"
-        danger
         shape="circle"
         icon={<CloseOutlined className="text-[11px]" />}
         onClick={onCancel}
         size="small"
-        className="w-6 h-6 min-w-0 flex items-center justify-center bg-gray-50 hover:bg-red-50"
+        className="w-6 h-6 min-w-0 flex items-center justify-center text-gray-400 hover:!text-red-500 bg-gray-50 hover:!bg-red-50"
       />
     </div>
   );

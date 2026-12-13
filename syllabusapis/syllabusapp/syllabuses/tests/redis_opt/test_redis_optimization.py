@@ -1,0 +1,218 @@
+"""Unit tests cho cả 4 giai đoạn tối ưu hóa Redis (Cache, Lock, DOCX Cache, Notify)."""
+import io
+from datetime import timedelta
+from unittest.mock import MagicMock, patch
+
+from django.core.cache import cache
+from django.test import override_settings
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from services.cache_service import CatalogCacheService
+from services.distributed_lock import RedisDistributedLock
+from services.docx_cache_service import DocxCacheService
+from services.notify_service import NotifyService
+from syllabuses.models import (
+    AttributeGroup,
+    AttributeValue,
+    Credit,
+    Faculty,
+    Lecturer,
+    Notification,
+    Subject,
+    Syllabus,
+    TemplateSyllabus,
+    User,
+)
+
+
+@override_settings(
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+)
+class RedisOptimizationTestCase(APITestCase):
+    """Kiểm thử positive & negative/fail-safe cho 4 giai đoạn tối ưu hóa Redis."""
+
+    def setUp(self):
+        cache.clear()
+        self.admin = User.objects.create_user(
+            username="redis_admin",
+            password="123",
+            user_role="admin",
+            is_staff=True,
+            is_superuser=True,
+            is_active=True,
+        )
+        self.lec_user_1 = User.objects.create_user(
+            username="redis_lec1",
+            password="123",
+            user_role="lecturer",
+            is_active=True,
+        )
+        self.lec_user_2 = User.objects.create_user(
+            username="redis_lec2",
+            password="123",
+            user_role="lecturer",
+            is_active=True,
+        )
+        self.faculty = Faculty.objects.create(name="Khoa CNTT Redis")
+        self.lecturer_1 = Lecturer.objects.create(user=self.lec_user_1, faculty=self.faculty)
+        self.lecturer_2 = Lecturer.objects.create(user=self.lec_user_2, faculty=self.faculty)
+        self.credit = Credit.objects.create(number_theory=2, number_practice=1, hour_self_study=60)
+        self.subject = Subject.objects.create(code="RDS101", name="Hệ thống phân tán", credit=self.credit)
+        self.template = TemplateSyllabus.objects.create(
+            name="Mẫu Redis", version="1.0", is_active=True
+        )
+        self.syllabus = Syllabus.objects.create(
+            name="Đề cương Redis",
+            subject=self.subject,
+            lecturer=self.lecturer_1,
+            faculty=self.faculty,
+            template=self.template,
+            status=Syllabus.Status.APPROVED,
+            approved_by=self.admin,
+            revision=1,
+        )
+        self.client.force_authenticate(user=self.admin)
+
+    # --- Giai đoạn 1: Catalog Caching ---
+
+    def test_catalog_cache_hit_and_invalidation_on_attribute_group(self):
+        grp = AttributeGroup.objects.create(name="Hình thức Redis")
+        AttributeValue.objects.create(attribute_group=grp, name_value="Online")
+
+        res1 = self.client.get("/attribute-groups/")
+        self.assertEqual(res1.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res1.data), 1)
+
+        with self.assertNumQueries(0):
+            res2 = self.client.get("/attribute-groups/")
+        self.assertEqual(res2.status_code, status.HTTP_200_OK)
+        self.assertEqual(res2.data, res1.data)
+
+        add_res = self.client.post(
+            f"/attribute-groups/{grp.id}/values/",
+            {"name_value": "Offline"},
+            format="json",
+        )
+        self.assertEqual(add_res.status_code, status.HTTP_201_CREATED)
+
+        res3 = self.client.get("/attribute-groups/")
+        self.assertEqual(len(res3.data[0]["attribute_values"]), 2)
+
+    @patch("services.cache_service.cache.get", side_effect=ConnectionError("Redis down"))
+    @patch("services.cache_service.cache.set", side_effect=ConnectionError("Redis down"))
+    def test_catalog_cache_fail_safe_when_redis_down(self, _mock_set, _mock_get):
+        result = CatalogCacheService.get_or_set("catalog:test", lambda: ["ok"], timeout=60)
+        self.assertEqual(result, ["ok"])
+
+    # --- Giai đoạn 2: Distributed Lock ---
+
+    @patch("services.distributed_lock.get_redis_client")
+    def test_distributed_lock_acquire_and_release_with_lua(self, mock_get_client):
+        mock_redis = MagicMock()
+        mock_redis.set.return_value = True
+        mock_get_client.return_value = mock_redis
+
+        with RedisDistributedLock("lock:test_key", timeout=30) as lock:
+            self.assertTrue(lock.acquired)
+            mock_redis.set.assert_called_once_with("lock:test_key", lock.token, nx=True, ex=30)
+
+        mock_redis.eval.assert_called_once()
+        self.assertFalse(lock.acquired)
+
+    @patch("services.distributed_lock.get_redis_client", side_effect=ConnectionError("Redis down"))
+    def test_distributed_lock_fail_open_when_redis_down(self, _mock_get_client):
+        with RedisDistributedLock("lock:fail_open", timeout=10) as lock:
+            self.assertTrue(lock.acquired)
+
+    @patch("services.distributed_lock.get_redis_client")
+    def test_clone_template_returns_409_when_locked(self, mock_get_client):
+        mock_redis = MagicMock()
+        mock_redis.set.return_value = None
+        mock_get_client.return_value = mock_redis
+
+        res = self.client.post(f"/templates/{self.template.id}/clone/", {}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_409_CONFLICT)
+
+    @patch("services.distributed_lock.get_redis_client")
+    def test_approve_syllabus_returns_409_when_locked(self, mock_get_client):
+        mock_redis = MagicMock()
+        mock_redis.set.return_value = None
+        mock_get_client.return_value = mock_redis
+
+        res = self.client.post(f"/syllabuses/{self.syllabus.id}/approve/", {}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_409_CONFLICT)
+
+    # --- Giai đoạn 3: Export DOCX Cache ---
+
+    @patch("syllabuses.views.syllabus_views.ExportSyllabusDocxView._render_docx")
+    def test_export_docx_cache_miss_then_hit_and_invalidates_on_revision(self, mock_render):
+        mock_render.return_value = io.BytesIO(b"PK-FAKE-DOCX-V1")
+
+        res1 = self.client.get(f"/export-syllabus/{self.syllabus.id}/")
+        self.assertEqual(res1.status_code, 200)
+        self.assertEqual(res1["X-Docx-Cache"], "MISS")
+        self.assertEqual(res1.content, b"PK-FAKE-DOCX-V1")
+        self.assertEqual(mock_render.call_count, 1)
+
+        res2 = self.client.get(f"/export-syllabus/{self.syllabus.id}/")
+        self.assertEqual(res2.status_code, 200)
+        self.assertEqual(res2["X-Docx-Cache"], "HIT")
+        self.assertEqual(res2.content, b"PK-FAKE-DOCX-V1")
+        self.assertEqual(mock_render.call_count, 1)
+
+        Syllabus.objects.filter(id=self.syllabus.id).update(revision=2)
+        mock_render.return_value = io.BytesIO(b"PK-FAKE-DOCX-V2")
+        res3 = self.client.get(f"/export-syllabus/{self.syllabus.id}/")
+        self.assertEqual(res3["X-Docx-Cache"], "MISS")
+        self.assertEqual(res3.content, b"PK-FAKE-DOCX-V2")
+        self.assertEqual(mock_render.call_count, 2)
+
+    def test_docx_cache_skips_oversized_payload(self):
+        saved = DocxCacheService.set_docx_bytes("docx:big", b"x" * 20, max_bytes=10)
+        self.assertFalse(saved)
+        self.assertIsNone(DocxCacheService.get_docx_bytes("docx:big"))
+
+    # --- Giai đoạn 4: Redis Notify phân công & đổi hạn ---
+
+    @patch("services.notify_service._redis_client")
+    def test_assignment_change_notifies_old_and_new_lecturers(self, mock_redis):
+        created = NotifyService.notify_syllabus_assignment_changed(
+            self.syllabus,
+            old_user_id=self.lec_user_1.id,
+            new_user_id=self.lec_user_2.id,
+        )
+        self.assertEqual(len(created), 2)
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.lec_user_2, message__icontains="phân công"
+            ).exists()
+        )
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.lec_user_1, message__icontains="chuyển giao"
+            ).exists()
+        )
+        self.assertEqual(mock_redis.publish.call_count, 2)
+
+    @patch("services.notify_service._redis_client")
+    def test_bulk_update_deadlines_notifies_lecturers(self, mock_redis):
+        start_dt = timezone.now()
+        end_dt = start_dt + timedelta(days=5)
+        res = self.client.patch(
+            "/syllabuses/bulk-update-deadlines/",
+            {
+                "ids": [self.syllabus.id],
+                "start_date": start_dt.isoformat(),
+                "end_date": end_dt.isoformat(),
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.lec_user_1, message__icontains="Thời gian biên soạn"
+            ).exists()
+        )
+        mock_redis.publish.assert_called_once()

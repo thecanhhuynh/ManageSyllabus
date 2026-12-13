@@ -55,9 +55,12 @@ def _apply_run_style(r: etree._Element, effective: dict) -> None:
         rFonts = rPr.find(wtag("rFonts"))
         if rFonts is None:
             rFonts = etree.SubElement(rPr, wtag("rFonts"))
-        # Phải gán đủ ascii, hAnsi, cs để cả tiếng Việt Unicode đều đúng font.
+        for theme_attr in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):
+            rFonts.attrib.pop(wtag(theme_attr), None)
+        # Phải gán đủ ascii, hAnsi, eastAsia, cs để cả tiếng Việt Unicode đều đúng font.
         rFonts.set(wtag("ascii"), font)
         rFonts.set(wtag("hAnsi"), font)
+        rFonts.set(wtag("eastAsia"), font)
         rFonts.set(wtag("cs"), font)
 
     # Cỡ chữ trong OOXML tính bằng half-points (12pt -> 24) cho cả sz và szCs.
@@ -140,6 +143,38 @@ def _append_xml_to_body(doc, xml_snippet: str) -> None:
         p = doc.add_paragraph(xml_snippet)
         if sect_pr is not None:
             sect_pr.addprevious(p._p)
+
+
+def _override_xml_title_label(xml_string: str, new_name: str) -> str:
+    """Cập nhật phần nhãn tiêu đề trong XML snippet theo tên tiểu mục mới."""
+    clean_name = (new_name or "").strip().rstrip(":").strip()
+    if not xml_string or not clean_name:
+        return xml_string
+
+    try:
+        wrapped = f'<root xmlns:w="{W_NS}">{xml_string}</root>'
+        root = etree.fromstring(wrapped.encode("utf-8"))
+        for p in root.findall(f".//{wtag('p')}"):
+            runs = p.findall(wtag("r"))
+            if not runs:
+                continue
+            t_els = runs[0].findall(wtag("t"))
+            if not t_els:
+                continue
+            raw_text = t_els[0].text or ""
+            placeholder_idx = raw_text.find("{{")
+            if placeholder_idx > 0:
+                t_els[0].text = f"{clean_name}: {raw_text[placeholder_idx:]}"
+            elif placeholder_idx == -1:
+                t_els[0].text = f"{clean_name}: "
+            t_els[0].set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+            break
+        return "".join(
+            etree.tostring(child, encoding="utf-8").decode("utf-8")
+            for child in root
+        )
+    except Exception:
+        return xml_string
 
 
 def _prepend_position_to_xml(xml_string: str, position: int | None) -> str:

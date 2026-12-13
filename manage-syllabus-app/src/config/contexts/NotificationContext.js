@@ -45,13 +45,16 @@ export const NotificationProvider = ({ children, userOverride }) => {
   const [loadingMore, setLoadingMore] = useState(false);
 
   const isFetchingMoreRef = useRef(false);
+  const seenIdsRef = useRef(new Set());
 
   const fetchFirstPage = useCallback(async () => {
     if (!userId) return;
     try {
       setLoading(true);
       const data = await NotificationService.getNotifications(1, PAGE_SIZE);
-      setItems(Array.isArray(data?.results) ? data.results : []);
+      const loaded = Array.isArray(data?.results) ? data.results : [];
+      seenIdsRef.current = new Set(loaded.map((item) => item?.id).filter((id) => id != null));
+      setItems(loaded);
       setUnreadCount(Number(data?.unread_count || 0));
       setPage(1);
       setHasMore(Boolean(data?.next));
@@ -70,6 +73,9 @@ export const NotificationProvider = ({ children, userOverride }) => {
       const nextPage = page + 1;
       const data = await NotificationService.getNotifications(nextPage, PAGE_SIZE);
       const nextItems = Array.isArray(data?.results) ? data.results : [];
+      nextItems.forEach((item) => {
+        if (item?.id != null) seenIdsRef.current.add(item.id);
+      });
       setItems((prev) => mergeUniqueNotifications(prev, nextItems, false));
       if (typeof data?.unread_count === "number") {
         setUnreadCount(data.unread_count);
@@ -86,6 +92,7 @@ export const NotificationProvider = ({ children, userOverride }) => {
 
   useEffect(() => {
     if (!userId) {
+      seenIdsRef.current = new Set();
       setItems([]);
       setUnreadCount(0);
       setPage(1);
@@ -111,13 +118,17 @@ export const NotificationProvider = ({ children, userOverride }) => {
           return;
         }
         const incoming = payload.notification;
-        setItems((prev) => {
-          const exists = prev.some((x) => x.id === incoming.id);
-          if (!exists && !incoming.is_read) {
-            setUnreadCount((cnt) => cnt + 1);
-          }
-          return mergeUniqueNotifications(prev, [incoming], true);
-        });
+        const isNewUnread =
+          incoming.id != null &&
+          !seenIdsRef.current.has(incoming.id) &&
+          !incoming.is_read;
+        if (incoming.id != null) {
+          seenIdsRef.current.add(incoming.id);
+        }
+        setItems((prev) => mergeUniqueNotifications(prev, [incoming], true));
+        if (isNewUnread) {
+          setUnreadCount((cnt) => cnt + 1);
+        }
         notification.info({
           title: "Thông báo mới",
           description: incoming.message,

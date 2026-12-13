@@ -140,6 +140,11 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_CLASSES': (
         'syllabuses.throttles.ReadGreedyThrottle',
     ),
+    'EXCEPTION_HANDLER': 'syllabuses.exception_handler.custom_exception_handler',
+    'DEFAULT_RENDERER_CLASSES': (
+        'syllabuses.renderers.StandardMessageRenderer',
+        'rest_framework.renderers.BrowsableAPIRenderer',
+    ),
 }
 
 import sys
@@ -158,10 +163,17 @@ cloudinary.config(
 CLIENT_ID = "ivb9uKsLIPFr5u9kRFSZYAG9xadcbKD9woDUXn3O"
 CLIENT_SECRET = "e3V5YCrisUHseVSgS5qkEjoGev7VDq3xGI2uVnQHENjWXAhthk7pTUdEYl8iUJLtghJRExGnnr9IxIzueo2yh6rm4opZ2BHVdPpOgiwhiNckBL7YWyLFHhKwOwUN9TUm"
 
+
+REDIS_HOST = os.getenv("REDIS_HOST", "127.0.0.1")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+REDIS_PUBSUB_DB = int(os.getenv("REDIS_PUBSUB_DB", "0"))
+REDIS_CACHE_DB = int(os.getenv("REDIS_CACHE_DB", "1"))
+
+
 CACHES = {
     "default": {
         "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": "redis://127.0.0.1:6379/1",
+        "LOCATION": f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CACHE_DB}",
         "OPTIONS": {
             "CLIENT_CLASS": "django_redis.client.DefaultClient",
         },

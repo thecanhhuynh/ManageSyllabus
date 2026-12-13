@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { message } from "antd";
 import TemplateStyleService from "../../../../services/templateStyleService";
+import { getApiErrorMessage } from "../../../../utils/apiMessage";
 
 const syncRenderedPageNumbers = (container) => {
   if (!container) return;
@@ -121,8 +122,7 @@ export const useTemplateDocxPreview = (
       }
       message.success("Render xem trước DOCX thành công!");
     } catch (err) {
-      const errMsg = err?.response?.data?.error || err?.message || "Lỗi khi render bản xem trước DOCX.";
-      message.error(errMsg);
+      message.error(getApiErrorMessage(err, "Lỗi khi render bản xem trước DOCX."));
     } finally {
       setActionLoading(false);
     }

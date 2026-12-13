@@ -1,10 +1,13 @@
 """Views quản lý thông báo và luồng đồng bộ thời gian thực SSE."""
-import redis
+import logging
 
+from services.redis_client import get_redis_client
 from django.http import (
     HttpResponse,
     StreamingHttpResponse,
 )
+
+logger = logging.getLogger(__name__)
 from rest_framework import (
     permissions,
     status,
@@ -67,7 +70,7 @@ class NotificationView(viewsets.GenericViewSet):
         """Đánh dấu một thông báo là đã đọc và trả về số chưa đọc còn lại."""
         notif = self.get_queryset().filter(pk=pk).first()
         if not notif:
-            return Response({'error': 'Không tìm thấy thông báo.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'err_msg': 'Không tìm thấy thông báo.'}, status=status.HTTP_404_NOT_FOUND)
         if not notif.is_read:
             notif.is_read = True
             notif.save(update_fields=['is_read'])
@@ -92,14 +95,25 @@ def sse_sync_stream(request):
     user_channel = f"user_notify:{user.id}"
 
     def event_stream():
-        """Lắng nghe các kênh Redis Pub/Sub và phát sự kiện SSE."""
-        r = redis.StrictRedis(host='localhost', port=6379, db=0)
-        pubsub = r.pubsub()
-        pubsub.subscribe('syllabus_sync_channel', 'template_style_channel', user_channel)
+        """Lắng nghe các kênh Redis Pub/Sub và phát sự kiện SSE (fail-safe khi Redis tắt)."""
+        pubsub = None
+        try:
+            r = get_redis_client()
+            pubsub = r.pubsub()
+            pubsub.subscribe('syllabus_sync_channel', 'template_style_channel', user_channel)
 
-        for message in pubsub.listen():
-            if message['type'] == 'message':
-                yield f"data: {message['data'].decode('utf-8')}\n\n"
+            for message in pubsub.listen():
+                if message['type'] == 'message':
+                    yield f"data: {message['data'].decode('utf-8')}\n\n"
+        except Exception as err:
+            logger.warning("SSE Redis connection unavailable: %s", err)
+            yield ": redis-unavailable\n\n"
+        finally:
+            if pubsub is not None:
+                try:
+                    pubsub.close()
+                except Exception:
+                    pass
 
     response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
     response['Cache-Control'] = 'no-cache'

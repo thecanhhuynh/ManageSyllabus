@@ -1,6 +1,11 @@
 package com.htc.controller;
 
 import com.htc.service.TemplateCloneService;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -10,6 +15,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -71,5 +78,30 @@ class PublishControllerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("Không tìm thấy Template hiện tại", response.getBody());
+    }
+
+    @Test
+    void receivePublishRequest_whenSameTemplateInFlight_shouldReturnConflict() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        doAnswer(inv -> {
+            entered.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return null;
+        }).when(cloneService).cloneOutlinesToNewTemplate(42L);
+
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<ResponseEntity<String>> first = pool.submit(() -> publishController.receivePublishRequest(42L));
+            assertTrue(entered.await(3, TimeUnit.SECONDS));
+
+            ResponseEntity<String> second = publishController.receivePublishRequest(42L);
+            assertEquals(HttpStatus.CONFLICT, second.getStatusCode());
+
+            release.countDown();
+            assertEquals(HttpStatus.OK, first.get(5, TimeUnit.SECONDS).getStatusCode());
+        } finally {
+            pool.shutdownNow();
+        }
     }
 }
