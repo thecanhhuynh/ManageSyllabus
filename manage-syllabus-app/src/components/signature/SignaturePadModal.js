@@ -261,7 +261,7 @@ const SignaturePadModal = ({
       return (
         <div className="text-center py-4">
           {loadingProfile ? (
-            <Spin tip="Đang tải chữ ký mẫu..." />
+            <Spin description="Đang tải chữ ký mẫu..." />
           ) : savedProfileSig && !profileImgError ? (
             <div className="p-4 border border-dashed border-[#16a34a] rounded-[10px] bg-[#f0fdf4]">
               <img
@@ -353,7 +353,7 @@ const SignaturePadModal = ({
       open={visible}
       onCancel={onCancel}
       width={540}
-      destroyOnClose
+      destroyOnHidden
       footer={
         <div className="flex items-center justify-end gap-2 pt-2">
           <Button onClick={onCancel} className="h-9 px-4 rounded-[8px] font-medium">

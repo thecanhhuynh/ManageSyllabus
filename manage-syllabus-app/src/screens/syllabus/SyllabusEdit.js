@@ -9,7 +9,7 @@ import {
 } from "antd";
 import { StatusTag, SuccessAlert, WarningAlert } from "../../components/common";
 import {useEffect, useState, useRef, useContext, useTransition} from "react";
-import {useParams} from "react-router-dom";
+import {useParams, useSearchParams} from "react-router-dom";
 import {
   CheckCircleOutlined,
   FileWordOutlined,
@@ -35,6 +35,7 @@ import {resolveMediaUrl} from "../../utils/mediaUtils";
 const SyllabusEdit = () => {
   const [notifyApi, notifyContextHolder] = notification.useNotification();
   const params = useParams();
+  const [searchParams] = useSearchParams();
   const syllabusId = params.syllabusId;
   const [loading, setLoading] = useState(true);
   const [syllabusData, setSyllabusData] = useState({});
@@ -87,9 +88,15 @@ const SyllabusEdit = () => {
     syllabusData?.approved_by,
   );
   const isSubmitted = syllabusData?.status === "Submitted";
-  const isReadOnly = isApproved || isSubmitted;
+  const isApproverPreview =
+    searchParams.get("preview") === "1" ||
+    Boolean(isFacultyLeader && !isSelfAuthored && !isAdmin);
+  const isReadOnly = isApproved || isSubmitted || isApproverPreview;
   const canSignAndSubmit =
-    (isSelfAuthored || isAdmin) && !isApproved && !isSubmitted;
+    (isSelfAuthored || isAdmin) &&
+    !isApproved &&
+    !isSubmitted &&
+    !isApproverPreview;
 
   /**
    * Kiểm tra điều kiện hoàn thiện nội dung đề cương trước khi mở modal ký xác nhận và nộp duyệt.
@@ -504,14 +511,16 @@ const SyllabusEdit = () => {
               </div>
 
               <div className="flex items-center flex-wrap gap-2.5">
-                <Button
-                  icon={<FileWordOutlined />}
-                  loading={exporting}
-                  onClick={handleExportDocx}
-                  className="h-9 px-4 rounded-lg font-medium"
-                >
-                  Xuất file Word
-                </Button>
+                {!isApproverPreview && (
+                  <Button
+                    icon={<FileWordOutlined />}
+                    loading={exporting}
+                    onClick={handleExportDocx}
+                    className="h-9 px-4 rounded-lg font-medium"
+                  >
+                    Xuất file Word
+                  </Button>
+                )}
 
                 {!isReadOnly && activeMainSection && (
                   <Button
@@ -602,7 +611,7 @@ const SyllabusEdit = () => {
           )}
 
           {activeMainSection && (
-            <Spin spinning={isSwitchingTab} tip="Đang chuyển mục...">
+            <Spin spinning={isSwitchingTab} description="Đang chuyển mục...">
               <MainSectionForm
                 ref={activeFormRef}
                 key={activeMainSection.id}

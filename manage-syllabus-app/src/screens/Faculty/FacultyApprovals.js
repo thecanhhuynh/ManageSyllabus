@@ -444,7 +444,7 @@ const FacultyApprovals = () => {
           <div className="flex items-center gap-2 whitespace-nowrap">
             <Button
               size="small"
-              onClick={() => nav(`/syllabuses/${record.id}`)}
+              onClick={() => nav(`/syllabuses/${record.id}?preview=1`)}
               className="h-8 px-3 rounded-[8px] font-semibold text-[#1f2937] border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
             >
               Xem trước

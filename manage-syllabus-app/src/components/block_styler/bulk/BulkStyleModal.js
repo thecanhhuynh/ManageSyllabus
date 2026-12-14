@@ -664,7 +664,7 @@ export const BulkSpacingModal = ({
           type="info"
           showIcon
           className="mb-3 rounded-[8px]"
-          message="Đã hoàn tác cấu hình trước đó lên form (chưa áp dụng vào dữ liệu hiện tại). Bấm «Áp dụng hàng loạt» nếu muốn lưu."
+          title="Đã hoàn tác cấu hình trước đó lên form (chưa áp dụng vào dữ liệu hiện tại). Bấm «Áp dụng hàng loạt» nếu muốn lưu."
         />
       )}
       <Form layout="vertical">
@@ -719,7 +719,7 @@ export const BulkSpacingModal = ({
             <Alert
               type="info"
               showIcon
-              message="Xóa các định dạng riêng của tiểu mục để trở về mặc định chung của Template (có thể Hoàn tác 1 bước)."
+              title="Xóa các định dạng riêng của tiểu mục để trở về mặc định chung của Template (có thể Hoàn tác 1 bước)."
             />
             <div className="flex flex-wrap items-center gap-6">
               <Checkbox checked={applyTitle} onChange={(e) => setApplyTitle(e.target.checked)}>

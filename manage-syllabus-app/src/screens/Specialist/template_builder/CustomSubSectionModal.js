@@ -115,7 +115,7 @@ const CustomSubSectionModal = ({
       }
       open={isOpen}
       onCancel={onClose}
-      destroyOnClose
+      destroyOnHidden
       width={selectedType === "table" ? 1000 : 620}
       footer={
         <div className="flex items-center justify-end gap-2 pt-2">
@@ -249,7 +249,7 @@ const CustomSubSectionModal = ({
         confirmLoading={creatingQuick}
         okText="Tạo & Chọn"
         cancelText="Hủy"
-        destroyOnClose
+        destroyOnHidden
       >
         <div className="py-2 flex flex-col gap-3">
           <div>

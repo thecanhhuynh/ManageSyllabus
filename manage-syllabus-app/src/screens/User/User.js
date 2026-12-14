@@ -669,7 +669,7 @@ const User = () => {
           setPasswordModalOpen(false);
           passwordForm.resetFields();
         }}
-        destroyOnClose
+        destroyOnHidden
         footer={
           <div className="flex items-center justify-end gap-2 pt-2">
             <Button

@@ -84,7 +84,7 @@ const MaterialTagItem = ({
         value={material.name || ""}
         onSearch={onSearch}
         onPopupScroll={onPopupScroll}
-        dropdownRender={(menu) => (
+        popupRender={(menu) => (
           <>
             {menu}
             {loading && materialOptions.length > 0 && (

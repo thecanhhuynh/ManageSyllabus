@@ -83,9 +83,21 @@ class SyllabusView(viewsets.ModelViewSet):
             return query.filter(Q(lecturer__user=user) | Q(faculty_id=lecturer.faculty_id))
         return query.filter(lecturer__user=user)
 
+    def _can_edit_syllabus(self, user, syllabus) -> bool:
+        """Kiểm tra người dùng có quyền chỉnh sửa nội dung đề cương hay không."""
+        if user.is_superuser or getattr(user, 'user_role', None) in ['admin', 'specialist']:
+            return True
+        lecturer_user_id = getattr(getattr(syllabus, 'lecturer', None), 'user_id', None)
+        return lecturer_user_id == user.id
+
     def perform_update(self, serializer):
-        """Kiểm tra trạng thái duyệt, hạn biên soạn và lưu lịch sử chỉnh sửa."""
+        """Kiểm tra quyền sở hữu, trạng thái duyệt, hạn biên soạn và lưu lịch sử chỉnh sửa."""
         instance = serializer.instance
+        if instance and not self._can_edit_syllabus(self.request.user, instance):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied(
+                "Người phê duyệt không có quyền chỉnh sửa nội dung đề cương của giảng viên."
+            )
         if instance and instance.is_approved:
             from rest_framework.exceptions import ValidationError
             raise ValidationError(
@@ -208,6 +220,12 @@ class SyllabusView(viewsets.ModelViewSet):
             if object_id:
                 qs = qs.filter(object_id=str(object_id))
             return Response(CustomColumnValueSerializer(qs, many=True).data)
+
+        if not self._can_edit_syllabus(request.user, syllabus):
+            return Response(
+                {"err_msg": "Người phê duyệt không có quyền chỉnh sửa nội dung đề cương của giảng viên."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         items = request.data.get('values')
         if items is None and isinstance(request.data, list):

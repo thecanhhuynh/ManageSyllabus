@@ -4,8 +4,6 @@ from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import (
-    generics,
-    mixins,
     permissions,
     status,
     viewsets,
@@ -57,18 +55,18 @@ from syllabuses.serializer import (
 )
 
 from services.cache_service import CachedCatalogMixin
+from syllabuses.views.base_viewsets import (
+    CatalogCrudViewSet,
+    ListCreateViewSet,
+    ListOnlyViewSet,
+)
 
-class FacultyView(CachedCatalogMixin, mixins.ListModelMixin,
-               mixins.CreateModelMixin,
-               mixins.UpdateModelMixin,
-               mixins.DestroyModelMixin,
-               viewsets.GenericViewSet):
+class FacultyView(CachedCatalogMixin, CatalogCrudViewSet):
     queryset = Faculty.objects.all()
     serializer_class = FacultySerializer
     pagination_class = FacultyPagination
     filter_backends = [DjangoFilterBackend]
     filterset_class = FacultyFilter
-    http_method_names = ['get', 'post', 'patch', 'delete']
     cache_prefix = "catalog:faculties"
     cache_timeout = 600
 
@@ -79,15 +77,10 @@ class FacultyView(CachedCatalogMixin, mixins.ListModelMixin,
         return [permissions.IsAuthenticated()]
 
 
-class SubjectView(mixins.ListModelMixin,
-               mixins.CreateModelMixin,
-               mixins.UpdateModelMixin,
-               mixins.DestroyModelMixin,
-               viewsets.GenericViewSet):
+class SubjectView(CatalogCrudViewSet):
     queryset = Subject.objects.all()
     serializer_class = SubjectSerializer
     pagination_class = SubjectsPagination
-    http_method_names = ['get', 'post', 'patch', 'delete']
 
     def get_permissions(self):
         """Yêu cầu quyền Admin khi thay đổi môn học, còn lại chỉ cần đăng nhập."""
@@ -98,17 +91,12 @@ class SubjectView(mixins.ListModelMixin,
     filterset_class = SubjectFilter
 
 
-class MajorView(CachedCatalogMixin, mixins.ListModelMixin,
-               mixins.CreateModelMixin,
-               mixins.UpdateModelMixin,
-               mixins.DestroyModelMixin,
-               viewsets.GenericViewSet):
+class MajorView(CachedCatalogMixin, CatalogCrudViewSet):
     queryset = Major.objects.all()
     serializer_class = MajorSerializer
     pagination_class = MajorPagination
     filter_backends = [DjangoFilterBackend]
     filterset_class = MajorFilter
-    http_method_names = ['get', 'post', 'patch', 'delete']
     permission_classes = [perms.IsAdmin]
     cache_prefix = "catalog:majors"
     cache_timeout = 600
@@ -138,17 +126,12 @@ class MajorView(CachedCatalogMixin, mixins.ListModelMixin,
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class TrainingProgramView(mixins.ListModelMixin,
-               mixins.CreateModelMixin,
-               mixins.UpdateModelMixin,
-               mixins.DestroyModelMixin,
-               viewsets.GenericViewSet):
+class TrainingProgramView(CatalogCrudViewSet):
     queryset = TrainingProgram.objects.all()
     serializer_class = TrainingProgramSerializer
     pagination_class = TrainingPagination
     filter_backends = [DjangoFilterBackend]
     filterset_class = TrainingProgramFilter
-    http_method_names = ['get', 'post', 'patch', 'delete']
 
     def get_permissions(self):
         """Yêu cầu quyền Admin khi thay đổi CTĐT, còn lại chỉ cần đăng nhập."""
@@ -290,7 +273,7 @@ class AttributeGroupView(CachedCatalogMixin, viewsets.ModelViewSet):
         return Response(AttributeValueBasicSerializer(val).data, status=status.HTTP_200_OK)
 
 
-class TypeRequirementView(CachedCatalogMixin, viewsets.ViewSet, generics.ListAPIView):
+class TypeRequirementView(CachedCatalogMixin, ListOnlyViewSet):
     queryset = TypeRequirement.objects.all()
     serializer_class = TypeRequirementSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -298,17 +281,12 @@ class TypeRequirementView(CachedCatalogMixin, viewsets.ViewSet, generics.ListAPI
     cache_timeout = 1800
 
 
-class ProgrammeLearningOutcomeView(CachedCatalogMixin, mixins.ListModelMixin,
-               mixins.CreateModelMixin,
-               mixins.UpdateModelMixin,
-               mixins.DestroyModelMixin,
-               viewsets.GenericViewSet):
+class ProgrammeLearningOutcomeView(CachedCatalogMixin, CatalogCrudViewSet):
     queryset = ProgrammeLearningOutcome.objects.all()
     serializer_class = ProgrammeLearningOutcomeSerializer
     pagination_class = ProgrammeLearningOutcomePagination
     filter_backends = [DjangoFilterBackend]
     filterset_class = ProgrammeLearningOutcomeFilter
-    http_method_names = ['get', 'post', 'patch', 'delete']
     cache_prefix = "catalog:plos"
     cache_timeout = 600
 
@@ -325,7 +303,7 @@ class ProgrammeLearningOutcomeView(CachedCatalogMixin, mixins.ListModelMixin,
         ).order_by('name_len', 'name')
 
 
-class LearningMaterialsView(viewsets.ViewSet, generics.ListAPIView):
+class LearningMaterialsView(ListOnlyViewSet):
     queryset = LearningMaterial.objects.all()
     serializer_class = LearningMaterialSerializer
     pagination_class = LearningMaterialsPagination
@@ -334,7 +312,7 @@ class LearningMaterialsView(viewsets.ViewSet, generics.ListAPIView):
     filterset_class = LearningMaterialsFilter
 
 
-class TypeLearningMaterialsView(CachedCatalogMixin, viewsets.ViewSet, generics.ListAPIView):
+class TypeLearningMaterialsView(CachedCatalogMixin, ListOnlyViewSet):
     queryset = TypeLearningMaterial.objects.all()
     serializer_class = TypeRequirementSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -342,7 +320,7 @@ class TypeLearningMaterialsView(CachedCatalogMixin, viewsets.ViewSet, generics.L
     cache_timeout = 1800
 
 
-class ScheduleView(CachedCatalogMixin, viewsets.ViewSet, generics.ListAPIView, generics.CreateAPIView):
+class ScheduleView(CachedCatalogMixin, ListCreateViewSet):
     queryset = ScheduleGroup.objects.all()
     serializer_class = ScheduleGroupSerializer
     permission_classes = [permissions.IsAuthenticated]

@@ -685,7 +685,7 @@ export const BlockFormatDrawer = ({
       footer={null}
       closable={false}
       centered
-      destroyOnClose
+      destroyOnHidden
       width="min(94vw, 1340px)"
       styles={{body: {padding: 0, overflow: "hidden", borderRadius: 12}}}
     >

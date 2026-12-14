@@ -2,10 +2,13 @@ import React, {useCallback, useMemo, useRef} from "react";
 import {Form, Button, Input, Popconfirm, Tooltip} from "antd";
 import {PlusOutlined, DeleteOutlined, QuestionCircleOutlined} from "@ant-design/icons";
 import {AgGridReact} from "ag-grid-react";
+import {ModuleRegistry, AllCommunityModule} from "ag-grid-community";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
 import UpdateRequireWrapper from "../../components/wrapper/UpdateRequireWrapper";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
+
+ModuleRegistry.registerModules([AllCommunityModule]);
 
 const NO_ROWS_TEMPLATE = `
   <div style="padding: 24px 16px 42px 16px; text-align: center; color: #64748b; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%;">
@@ -279,6 +282,7 @@ const AgGridTableInput = ({value, onChange, firstColumnHeader}) => {
           style={{minHeight: schema.rows.length === 0 ? 180 : "auto"}}
         >
           <AgGridReact
+            theme="legacy"
             columnDefs={columnDefs}
             defaultColDef={defaultColDef}
             rowData={schema.rows}

@@ -8,7 +8,6 @@ from django.views.decorators.csrf import csrf_exempt
 from django_filters.rest_framework import DjangoFilterBackend
 from oauth2_provider.views import TokenView
 from rest_framework import (
-    mixins,
     parsers,
     permissions,
     status,
@@ -40,18 +39,12 @@ from syllabuses.serializer import (
 from syllabuses.throttles import AuthIntervalThrottle
 
 
-class UserView(mixins.ListModelMixin,
-               mixins.RetrieveModelMixin,
-               mixins.CreateModelMixin,
-               mixins.UpdateModelMixin,
-               mixins.DestroyModelMixin,
-               viewsets.GenericViewSet):
+class UserView(viewsets.ModelViewSet):
     queryset = User.objects.all()
     pagination_class = UserPaginator
     parser_classes = [parsers.MultiPartParser, parsers.JSONParser]
     filter_backends = [DjangoFilterBackend]
     filterset_class = UserFilter
-    http_method_names = ['get', 'post', 'patch', 'put', 'delete']
 
     def get_queryset(self):
         """Trả về danh sách người dùng theo vai trò của tài khoản hiện tại."""

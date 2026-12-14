@@ -70,7 +70,7 @@ const DocxPreviewModal = ({
         </div>
       }
     >
-      <Spin spinning={actionLoading} tip="Đang tạo bản xem trước DOCX...">
+      <Spin spinning={actionLoading} description="Đang tạo bản xem trước DOCX...">
         <div className="bg-[#f1f5f9] rounded-[12px] p-4 h-[76vh] min-h-[520px] flex flex-col">
           {!hasRendered && !actionLoading && (
             <div className="flex-1 flex flex-col items-center justify-center bg-white rounded-[10px] border border-dashed border-[#cbd5e1] p-8 text-center">

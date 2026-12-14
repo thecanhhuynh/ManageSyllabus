@@ -125,7 +125,7 @@ const BlockInlinePreview = ({
     <div className="preview-container relative min-h-[120px]">
       {loading && (
         <div className="absolute inset-0 bg-white/70 flex items-center justify-center z-10 rounded">
-          <Spin tip="Đang tải bản xem trước..." />
+          <Spin description="Đang tải bản xem trước..." />
         </div>
       )}
       {error && <DangerAlert message={error} className="mb-2" />}

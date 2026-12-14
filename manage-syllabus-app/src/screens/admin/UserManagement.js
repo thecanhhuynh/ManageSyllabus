@@ -565,7 +565,7 @@ const UserManagement = () => {
         open={editModalVisible}
         onCancel={() => setEditModalVisible(false)}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical" onFinish={handleUpdateSubmit} className="mt-4">
           <Row gutter={12}>

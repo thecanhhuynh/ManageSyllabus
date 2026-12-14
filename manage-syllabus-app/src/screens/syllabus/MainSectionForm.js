@@ -270,7 +270,7 @@ const MainSectionForm = forwardRef(
   }, [mainSection, form]);
 
   return (
-    <Spin spinning={isSaving} tip="Đang lưu...">
+    <Spin spinning={isSaving} description="Đang lưu...">
       <Form
         form={form}
         layout="vertical"
