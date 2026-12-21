@@ -436,8 +436,21 @@ export const BulkSpacingModal = ({
   const effectiveBlocks = freshBlocks ?? blocks;
   const effectiveBlockLayout = freshBlockLayout ?? blockLayout;
   const namedStyles = effectiveBlockLayout?.named_styles || {};
-  const dbTitleBaseStyle = namedStyles.SYLLABUS_HEADING_2 || {};
-  const dbContentBaseStyle = namedStyles.SYLLABUS_BODY || {};
+  const dbTitleBaseStyle = namedStyles.SYLLABUS_HEADING_2 || {
+    font_name: "Times New Roman",
+    font_size_pt: 13,
+    alignment: "LEFT",
+    bold: true,
+  };
+  const dbContentBaseStyle = namedStyles.SYLLABUS_BODY || {
+    font_name: "Times New Roman",
+    font_size_pt: 13,
+    alignment: "JUSTIFY",
+    bold: false,
+    line_spacing: 1.15,
+    space_before_pt: 0,
+    space_after_pt: 6,
+  };
 
   const scopedBlocks = useMemo(
     () => getBlocksInScope(effectiveBlocks, mainSections, scope, scopeValue),

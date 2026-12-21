@@ -704,6 +704,9 @@ const TemplateBuilder = () => {
         onClose={() => setAddSubModalOpen(false)}
         onAdd={handleAddSubSection}
         attributeGroups={attributeGroups}
+        existingCodes={sections.flatMap((s) =>
+          (s.sub_sections || []).map((sub) => sub.code).filter(Boolean),
+        )}
         sectionId={activeSectionIdForSub}
         currentLength={
           sections.find((s) => s.id === activeSectionIdForSub)?.sub_sections?.length || 0

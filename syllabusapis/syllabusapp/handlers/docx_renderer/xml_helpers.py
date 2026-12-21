@@ -98,18 +98,13 @@ def _apply_color(rPr: etree._Element, color_val) -> None:
 
 
 def _toggle_xml_element(rPr: etree._Element, tag: str, value: bool | None) -> None:
-    """Bật/tắt element trong rPr. False → xóa tag hoàn toàn."""
+    """Bật/tắt element trong rPr tường minh (val='1' hoặc val='0') để không bị kế thừa ngược từ style đoạn."""
     if value is None:
         return
     existing = rPr.find(wtag(tag))
-    if value:
-        if existing is None:
-            etree.SubElement(rPr, wtag(tag))
-        else:
-            existing.set(wtag("val"), "1")
-        return
-    if existing is not None:
-        rPr.remove(existing)
+    if existing is None:
+        existing = etree.SubElement(rPr, wtag(tag))
+    existing.set(wtag("val"), "1" if value else "0")
 
 
 def _toggle_underline(rPr: etree._Element, value: bool | None) -> None:

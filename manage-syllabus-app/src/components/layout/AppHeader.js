@@ -12,7 +12,6 @@ import {
   UserAddOutlined,
   LogoutOutlined,
   SettingOutlined,
-  CheckSquareOutlined,
 } from "@ant-design/icons";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../config/contexts/MyContext";
@@ -41,7 +40,19 @@ export const AppHeader = () => {
   const { pathname } = useLocation();
   const isLoginPage = pathname === "/login";
   const isRegisterPage = pathname === "/register";
-  const isApprovalsPage = pathname === "/approvals";
+  const isHomePage = pathname === homeRoute;
+  const isApprovalsPage = pathname.startsWith("/approvals");
+
+  const getNavTabClassName = (isActive) =>
+    `inline-flex items-center h-9 px-3.5 rounded-[8px] text-[13px] transition-colors cursor-pointer select-none ${
+      isActive
+        ? "bg-[#eff6ff] text-[#1890ff] font-semibold"
+        : "bg-transparent text-[#4b5563] font-medium hover:bg-[#f8fafc] hover:text-[#1890ff]"
+    }`;
+
+  const getNavTabStyle = (isActive) => ({
+    border: isActive ? "1px solid #91caff" : "1px solid transparent",
+  });
 
   /**
    * Đăng xuất tài khoản hiện tại và điều hướng người dùng về trang đăng nhập.
@@ -59,7 +70,6 @@ export const AppHeader = () => {
   const userMenuItems = [
     {
       key: "profile",
-      icon: <SettingOutlined />,
       label: "Hồ sơ cá nhân",
       onClick: () => nav("/profile"),
     },
@@ -67,7 +77,6 @@ export const AppHeader = () => {
       ? [
           {
             key: "approvals",
-            icon: <CheckSquareOutlined />,
             label: "Phê duyệt đề cương Khoa",
             onClick: () => nav("/approvals"),
           },
@@ -151,11 +160,8 @@ export const AppHeader = () => {
             <button
               type="button"
               onClick={() => nav(homeRoute)}
-              className={`inline-flex items-center h-9 px-3.5 rounded-[8px] text-[13px] transition-colors cursor-pointer select-none ${
-                pathname === homeRoute
-                  ? "bg-[#eff6ff] text-[#1890ff] font-semibold border border-[#91caff]"
-                  : "bg-transparent text-[#4b5563] font-medium border border-transparent hover:bg-[#f8fafc] hover:text-[#1890ff]"
-              }`}
+              className={getNavTabClassName(isHomePage)}
+              style={getNavTabStyle(isHomePage)}
             >
               Trang chủ
             </button>
@@ -163,14 +169,10 @@ export const AppHeader = () => {
               <button
                 type="button"
                 onClick={() => nav("/approvals")}
-                className={`inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[8px] text-[13px] font-semibold transition-colors cursor-pointer select-none ${
-                  isApprovalsPage
-                    ? "bg-[#16a34a] text-white border border-[#16a34a]"
-                    : "bg-[#f0fdf4] text-[#16a34a] border border-[#bbf7d0] hover:bg-[#dcfce7] hover:border-[#16a34a]"
-                }`}
+                className={getNavTabClassName(isApprovalsPage)}
+                style={getNavTabStyle(isApprovalsPage)}
               >
-                <CheckSquareOutlined className="text-[14px]" />
-                <span>Phê duyệt đề cương</span>
+                Phê duyệt đề cương
               </button>
             )}
           </div>

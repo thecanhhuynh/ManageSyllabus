@@ -4,6 +4,7 @@ import {
   Modal,
   Form,
   Input,
+  Tag,
   message,
   Popconfirm,
   Spin,
@@ -22,20 +23,6 @@ import CleanInput from "../../components/common/CleanInput";
 import { cleanWhitespace } from "../../utils/stringUtils";
 import { getApiErrorMessage, getApiSuccessMessage } from "../../utils/apiMessage";
 
-const parseInitialValues = (rawText) => {
-  const seen = new Set();
-  return String(rawText || "")
-    .split("\n")
-    .map((line) => cleanWhitespace(line))
-    .filter((line) => {
-      if (!line) return false;
-      const key = line.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-};
-
 /**
  * Trang quản lý nhóm danh mục lựa chọn (Attribute Group) và các giá trị tùy chọn con
  * theo bố cục Master-Detail 2 cột (Figma Screen 19B).
@@ -53,6 +40,9 @@ const AttributeGroupManagement = () => {
 
   const [groupModal, setGroupModal] = useState({ open: false, record: null });
   const [savingGroup, setSavingGroup] = useState(false);
+  const [draftValueInput, setDraftValueInput] = useState("");
+  const [draftValues, setDraftValues] = useState([]);
+  const [draftValuesError, setDraftValuesError] = useState("");
 
   const [newValueName, setNewValueName] = useState("");
   const [addingValue, setAddingValue] = useState(false);
@@ -128,6 +118,9 @@ const AttributeGroupManagement = () => {
 
   const handleOpenGroupModal = (record = null) => {
     setGroupModal({ open: true, record });
+    setDraftValueInput("");
+    setDraftValues([]);
+    setDraftValuesError("");
     if (record) {
       form.setFieldsValue({ name: record.name });
       return;
@@ -135,13 +128,32 @@ const AttributeGroupManagement = () => {
     form.resetFields();
   };
 
+  const handleAddDraftValue = () => {
+    const cleaned = cleanWhitespace(draftValueInput);
+    if (!cleaned) return;
+    const isDuplicate = draftValues.some(
+      (item) => item.toLowerCase() === cleaned.toLowerCase(),
+    );
+    if (isDuplicate) {
+      message.warning(`Giá trị "${cleaned}" đã có trong danh sách!`);
+      return;
+    }
+    setDraftValues((prev) => [...prev, cleaned]);
+    setDraftValueInput("");
+    setDraftValuesError("");
+  };
+
+  const handleRemoveDraftValue = (targetVal) => {
+    setDraftValues((prev) => prev.filter((item) => item !== targetVal));
+  };
+
   const handleSaveGroup = async () => {
     try {
       const values = await form.validateFields();
       const name = cleanWhitespace(values.name);
-      setSavingGroup(true);
 
       if (groupModal.record) {
+        setSavingGroup(true);
         await authApis().patch(
           endpoints["attribute-group-detail"](groupModal.record.id),
           { name },
@@ -153,15 +165,15 @@ const AttributeGroupManagement = () => {
         return;
       }
 
-      const initialValues = parseInitialValues(values.initial_values);
-      if (initialValues.length === 0) {
-        message.warning("Vui lòng nhập ít nhất 1 giá trị cho nhóm danh mục!");
+      if (draftValues.length === 0) {
+        setDraftValuesError("Vui lòng thêm ít nhất 1 giá trị cho nhóm danh mục!");
         return;
       }
 
+      setSavingGroup(true);
       const res = await authApis().post(endpoints["attribute-groups"], {
         name,
-        values: initialValues,
+        values: draftValues,
       });
       message.success("Tạo nhóm danh mục mới thành công!");
       useSyllabusStore.getState().invalidateSelectionDictionary();
@@ -619,33 +631,73 @@ const AttributeGroupManagement = () => {
           </Form.Item>
 
           {!groupModal.record && (
-            <Form.Item
-              name="initial_values"
-              required
-              label={
+            <div className="mb-2">
+              <div className="flex items-center justify-between mb-1.5">
                 <span className="text-[13px] font-semibold text-[#1f2937]">
-                  Giá trị danh mục (mỗi dòng 1 giá trị)
+                  <span className="text-[#ef4444] mr-1">*</span>
+                  Giá trị danh mục
                 </span>
-              }
-              rules={[
-                {
-                  validator: (_, val) =>
-                    parseInitialValues(val).length > 0
-                      ? Promise.resolve()
-                      : Promise.reject(
-                          new Error(
-                            "Vui lòng nhập ít nhất 1 giá trị cho nhóm danh mục!",
-                          ),
-                        ),
-                },
-              ]}
-            >
-              <Input.TextArea
-                rows={4}
-                placeholder={"VD:\nTrực tiếp (Face-to-face)\nTrực tuyến (Online)\nKết hợp (Blended)"}
-                className="rounded-[8px]"
-              />
-            </Form.Item>
+                <span className="text-[12px] text-[#6b7280]">
+                  Đã thêm {draftValues.length} giá trị
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 mb-3">
+                <Input
+                  value={draftValueInput}
+                  onChange={(e) => setDraftValueInput(e.target.value)}
+                  onPressEnter={(e) => {
+                    e.preventDefault();
+                    handleAddDraftValue();
+                  }}
+                  placeholder="Nhập giá trị (VD: Trực tiếp (Face-to-face))..."
+                  className="h-10 rounded-[8px] flex-1"
+                />
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={handleAddDraftValue}
+                  className="h-10 px-4 rounded-[8px] font-medium shrink-0"
+                >
+                  Thêm
+                </Button>
+              </div>
+
+              <div
+                className="min-h-[104px] max-h-[180px] overflow-y-auto rounded-[8px] p-3 bg-[#f8fafc]"
+                style={{
+                  border: draftValuesError
+                    ? "1px solid #ef4444"
+                    : "1px solid #e2e8f0",
+                }}
+              >
+                {draftValues.length === 0 ? (
+                  <div className="h-[78px] flex items-center justify-center text-center text-[12px] text-[#9ca3af] px-2">
+                    Chưa có giá trị nào. Nhập giá trị ở ô trên và bấm «Thêm» hoặc nhấn Enter.
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {draftValues.map((val) => (
+                      <Tag
+                        key={val}
+                        closable
+                        onClose={() => handleRemoveDraftValue(val)}
+                        className="m-0 px-2.5 py-1 rounded-[6px] text-[13px] font-medium bg-[#eff6ff] text-[#1890ff] flex items-center gap-1"
+                        style={{ border: "1px solid #93c5fd" }}
+                      >
+                        {val}
+                      </Tag>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {draftValuesError && (
+                <div className="text-[12px] text-[#ef4444] mt-1.5">
+                  {draftValuesError}
+                </div>
+              )}
+            </div>
           )}
         </Form>
       </Modal>

@@ -331,25 +331,32 @@ class SyllabusView(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN
             )
 
+        from services.signature_service import SignatureService
         from syllabuses.models import TeachingSession, Assessment, Method, SyllabusSignature
-        if not TeachingSession.objects.filter(syllabus=syllabus).exists():
+
+        active_codes = SignatureService.get_syllabus_subsection_codes(syllabus)
+        has_schedule = SignatureService._has_section_code(active_codes, "teaching_sessions", "teaching_schedule")
+        has_assessment = SignatureService._has_section_code(active_codes, "assessment_method", "assessment_methods")
+
+        if has_schedule and not TeachingSession.objects.filter(syllabus=syllabus).exists():
             return Response(
                 {"err_msg": "Đề cương chưa có Kế hoạch giảng dạy. Không thể phê duyệt."},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        if not Assessment.objects.filter(syllabus=syllabus).exists():
+        if has_assessment and not Assessment.objects.filter(syllabus=syllabus).exists():
             return Response(
                 {"err_msg": "Đề cương chưa có Phương pháp đánh giá. Không thể phê duyệt."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        methods = Method.objects.filter(assessment__syllabus=syllabus)
-        total_weight = sum(m.weight for m in methods if m.weight is not None)
-        if not methods.exists() or total_weight != 100:
-            return Response(
-                {"err_msg": f"Tổng trọng số các phương pháp đánh giá phải bằng đúng 100% theo quy định BR-02 (hiện tại: {total_weight}%). Không thể phê duyệt."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        if has_assessment:
+            methods = Method.objects.filter(assessment__syllabus=syllabus)
+            total_weight = sum(m.weight for m in methods if m.weight is not None)
+            if not methods.exists() or total_weight != 100:
+                return Response(
+                    {"err_msg": f"Tổng trọng số các phương pháp đánh giá phải bằng đúng 100% theo quy định BR-02 (hiện tại: {total_weight}%). Không thể phê duyệt."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
         has_lec_sig = SyllabusSignature.objects.filter(
             syllabus=syllabus,
