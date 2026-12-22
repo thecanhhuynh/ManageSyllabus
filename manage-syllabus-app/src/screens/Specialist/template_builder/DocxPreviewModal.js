@@ -47,7 +47,7 @@ const DocxPreviewModal = ({
           <div className="flex items-center gap-2 shrink-0">
             <Button
               icon={<ReloadOutlined />}
-              onClick={() => onRenderDocx && onRenderDocx()}
+              onClick={() => onRenderDocx && onRenderDocx({ force: true })}
               loading={actionLoading}
               className="h-9 px-4 rounded-[8px] font-medium text-[#1f2937]"
             >

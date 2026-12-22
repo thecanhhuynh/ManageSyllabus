@@ -36,6 +36,22 @@ export const getApiSuccessMessage = (response, fallback = "Thao tác thành côn
   return fallback;
 };
 
+const translateClientError = (err) => {
+  const code = err?.code;
+  const msg = typeof err?.message === "string" ? err.message.trim() : "";
+  if (code === "ERR_NETWORK" || /^network error$/i.test(msg)) {
+    return "Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại mạng.";
+  }
+  if (code === "ECONNABORTED" || /^timeout of \d+ms exceeded/i.test(msg)) {
+    return "Quá thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.";
+  }
+  const statusMatch = msg.match(/^Request failed with status code (\d+)/i);
+  if (statusMatch) {
+    return `Yêu cầu thất bại (mã lỗi ${statusMatch[1]}). Vui lòng thử lại.`;
+  }
+  return msg;
+};
+
 /**
  * Trích xuất thông báo lỗi theo chuẩn `err.response.data.err_msg` (hỗ trợ cả Spring Boot & lỗi mạng).
  */
@@ -52,8 +68,9 @@ export const getApiErrorMessage = (err, fallback = "Đã có lỗi xảy ra, vui
     const flattened = flattenErrorValue(data);
     if (flattened) return flattened;
   }
-  if (err?.message === "Network Error") {
-    return "Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại mạng.";
+  const clientMsg = translateClientError(err);
+  if (clientMsg) {
+    return clientMsg;
   }
   return fallback;
 };

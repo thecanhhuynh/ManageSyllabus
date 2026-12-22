@@ -196,9 +196,9 @@ class CourseLearningOutcomesReferenceUpdater(ReferenceUpdater):
             try:
                 rating_num = int(rating)
             except (ValueError, TypeError):
-                raise ValidationError({"err_msg": f"Mức độ liên kết PLO (rating) không hợp lệ ({rating})."})
+                raise ValidationError({"err_msg": f"Mức độ liên kết PLO không hợp lệ ({rating})."})
             if rating_num < 1 or rating_num > 5:
-                raise ValidationError({"err_msg": f"Mức độ liên kết PLO (rating) phải từ 1 đến 5 (giá trị: {rating})."})
+                raise ValidationError({"err_msg": f"Mức độ liên kết PLO phải từ 1 đến 5 (giá trị: {rating})."})
             CloPloAssociation.objects.update_or_create(clo=clo_obj, plo=plo_obj, defaults={"rating": rating})
 
 

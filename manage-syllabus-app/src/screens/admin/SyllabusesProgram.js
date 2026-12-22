@@ -423,7 +423,7 @@ const SyllabusesProgram = () => {
         `${endpoints["syllabuses"]}bulk-update-deadlines/`,
         payload,
       );
-      message.success(`Đã cập nhật deadline cho ${finalIds.length} đề cương.`);
+      message.success(`Đã cập nhật thời hạn biên soạn cho ${finalIds.length} đề cương.`);
 
       await loadSyllabuses();
       setIsBulkModalOpen(false);

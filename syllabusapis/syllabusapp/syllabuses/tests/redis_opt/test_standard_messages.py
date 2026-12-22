@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.test import APITestCase
 
 from syllabuses.exception_handler import custom_exception_handler, extract_error_message
-from syllabuses.models import AttributeGroup, AttributeValue, User
+from syllabuses.models import AttributeGroup, AttributeValue, TemplateSyllabus, User
 from syllabuses.renderers import StandardMessageRenderer
 
 
@@ -19,8 +19,15 @@ class StandardMessageUnitTestCase(SimpleTestCase):
         self.assertEqual(extract_error_message({"detail": "Not found."}), "Not found.")
         self.assertEqual(
             extract_error_message({"name": ["Trường này bắt buộc."]}),
-            "name: Trường này bắt buộc.",
+            "Tên: Trường này bắt buộc.",
         )
+
+    def test_custom_exception_handler_translates_default_drf_errors_to_vietnamese(self):
+        auth_resp = custom_exception_handler(exceptions.NotAuthenticated(), {})
+        self.assertEqual(auth_resp.data["err_msg"], "Vui lòng đăng nhập để thực hiện thao tác này.")
+
+        throttle_resp = custom_exception_handler(exceptions.Throttled(wait=12.3), {})
+        self.assertEqual(throttle_resp.data["err_msg"], "Quá nhiều yêu cầu. Vui lòng thử lại sau 13 giây.")
 
     def test_custom_exception_handler_normalizes_drf_exceptions_to_err_msg(self):
         for exc, expected_code in [
@@ -95,3 +102,13 @@ class StandardMessageApiTestCase(APITestCase):
         self.assertEqual(pw_res.status_code, status.HTTP_200_OK)
         self.assertIn("msg", pw_res.data)
         self.assertNotIn("message", pw_res.data)
+
+    def test_delete_base_template_id_1_is_forbidden(self):
+        TemplateSyllabus.objects.get_or_create(
+            id=1,
+            defaults={"name": "Mẫu gốc chuẩn", "version": "1.0", "is_active": True},
+        )
+        res = self.client.delete("/templates/1/")
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn("err_msg", res.data)
+        self.assertTrue(TemplateSyllabus.objects.filter(id=1).exists())

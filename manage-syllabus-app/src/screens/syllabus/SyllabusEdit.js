@@ -212,14 +212,14 @@ const SyllabusEdit = () => {
   const handleExportDocx = async () => {
     if (!isApproved) {
       message.warning(
-        "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất file chính thức.",
+        "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất tệp chính thức.",
       );
       return;
     }
     try {
       setExporting(true);
       message.loading({
-        content: "Đang tạo file Word...",
+        content: "Đang tạo tệp Word...",
         key: `export_${syllabusId}`,
       });
       const url = endpoints["export-docx"](syllabusId);
@@ -237,13 +237,13 @@ const SyllabusEdit = () => {
       link.parentNode.removeChild(link);
       window.URL.revokeObjectURL(downloadUrl);
       message.success({
-        content: "Đã tải file Word thành công!",
+        content: "Đã tải tệp Word thành công!",
         key: `export_${syllabusId}`,
       });
     } catch (err) {
       console.error(err);
       message.error({
-        content: "Lỗi khi xuất file docx!",
+        content: "Lỗi khi xuất tệp Word!",
         key: `export_${syllabusId}`,
       });
     } finally {

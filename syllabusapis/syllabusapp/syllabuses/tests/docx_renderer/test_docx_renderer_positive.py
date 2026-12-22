@@ -107,6 +107,23 @@ class TestBlockStyleValidator(TestCase):
         err = validate_block_layout(layout)
         self.assertIsNone(err)
 
+    def test_v3_layout_without_legacy_section_label_is_valid(self):
+        from handlers.block_style_validator import validate_block_layout
+        v3_layout = {
+            "version": "2.1",
+            "named_styles": {
+                "SYLLABUS_TITLE": {"word_style_id": "Title", "alignment": "CENTER"},
+                "SYLLABUS_HEADING_1": {"word_style_id": "Heading2", "alignment": "LEFT"},
+                "SYLLABUS_HEADING_2": {"word_style_id": "Heading3", "alignment": "LEFT"},
+                "SYLLABUS_BODY": {"word_style_id": "Normal", "alignment": "JUSTIFY"},
+                "SYLLABUS_MAIN_HEADING": {"word_style_id": "Heading1", "alignment": "LEFT"},
+                "SYLLABUS_LIST_ITEM": {"word_style_id": "ListParagraph", "alignment": "JUSTIFY"},
+                "SYLLABUS_TABLE_HEADER": {"word_style_id": "TableParagraph", "alignment": "CENTER"},
+                "SYLLABUS_TABLE_BODY": {"word_style_id": "TableParagraph", "alignment": "LEFT"},
+            },
+        }
+        self.assertIsNone(validate_block_layout(v3_layout))
+
 
 
 class TestBlockStyleDocxRenderer_NewFeatures(TestCase):

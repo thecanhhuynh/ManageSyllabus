@@ -114,7 +114,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'vi'
 
 TIME_ZONE = 'Asia/Ho_Chi_Minh'
 
@@ -148,7 +148,8 @@ REST_FRAMEWORK = {
 }
 
 import sys
-RATE_LIMIT_ENABLED = 'test' not in sys.argv
+IS_TESTING = 'test' in sys.argv
+RATE_LIMIT_ENABLED = not IS_TESTING
 
 import cloudinary
 import cloudinary.uploader
@@ -170,12 +171,20 @@ REDIS_PUBSUB_DB = int(os.getenv("REDIS_PUBSUB_DB", "0"))
 REDIS_CACHE_DB = int(os.getenv("REDIS_CACHE_DB", "1"))
 
 
-CACHES = {
-    "default": {
-        "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CACHE_DB}",
-        "OPTIONS": {
-            "CLIENT_CLASS": "django_redis.client.DefaultClient",
-        },
+if IS_TESTING:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "syllabus-test-cache",
+        }
     }
-}
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django_redis.cache.RedisCache",
+            "LOCATION": f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CACHE_DB}",
+            "OPTIONS": {
+                "CLIENT_CLASS": "django_redis.client.DefaultClient",
+            },
+        }
+    }

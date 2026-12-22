@@ -454,7 +454,7 @@ class ExportSyllabusDocxView(APIView):
 
         if not syllabus.is_approved:
             return HttpResponse(
-                "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất file ban hành chính thức.",
+                "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất tệp ban hành chính thức.",
                 status=status.HTTP_409_CONFLICT,
                 content_type="text/plain; charset=utf-8"
             )
@@ -482,7 +482,7 @@ class ExportSyllabusDocxView(APIView):
             response['X-Docx-Cache'] = 'MISS'
             return response
         except Exception as e:
-            return HttpResponse(f"Đã xảy ra lỗi xuất file: {str(e)}", status=500)
+            return HttpResponse(f"Đã xảy ra lỗi khi xuất tệp: {str(e)}", status=500)
 
     @staticmethod
     def _render_docx(syllabus):

@@ -8,6 +8,13 @@ Tuân thủ Clean Code: Guard Clauses, Early Return, hàm ngắn <= 30 dòng.
 
 from typing import Optional
 
+V3_REQUIRED_STYLE_KEYS = {
+    "SYLLABUS_TITLE",
+    "SYLLABUS_HEADING_1",
+    "SYLLABUS_HEADING_2",
+    "SYLLABUS_BODY",
+}
+
 LEGACY_REQUIRED_STYLE_KEYS = {
     "SYLLABUS_MAIN_HEADING",
     "SYLLABUS_SUB_HEADING",
@@ -22,6 +29,21 @@ HEADER_LINE_STYLE_KEYS = {
     "SYLLABUS_HEADER_LINE_1",
     "SYLLABUS_HEADER_LINE_2",
     "SYLLABUS_TITLE",
+}
+
+STYLE_KEY_LABELS = {
+    "SYLLABUS_HEADER_LINE_1": "Tiêu đề đầu trang (dòng 1)",
+    "SYLLABUS_HEADER_LINE_2": "Tiêu đề đầu trang (dòng 2)",
+    "SYLLABUS_TITLE": "Tiêu đề đề cương",
+    "SYLLABUS_MAIN_HEADING": "Tiêu đề mục chính",
+    "SYLLABUS_HEADING_1": "Tiêu đề mục chính",
+    "SYLLABUS_SUB_HEADING": "Tiêu đề tiểu mục",
+    "SYLLABUS_HEADING_2": "Tiêu đề tiểu mục",
+    "SYLLABUS_BODY": "Nội dung văn bản",
+    "SYLLABUS_LIST_ITEM": "Danh sách mục",
+    "SYLLABUS_SECTION_LABEL": "Nhãn tiêu đề mục/bảng",
+    "SYLLABUS_TABLE_HEADER": "Tiêu đề cột bảng",
+    "SYLLABUS_TABLE_BODY": "Nội dung bảng",
 }
 
 VALID_ALIGNMENTS = {"LEFT", "CENTER", "RIGHT", "JUSTIFY"}
@@ -140,37 +162,63 @@ def get_default_block_layout() -> dict:
         "symbol_style": "CHECKBOX",
     }
 
+def _format_style_label(key: str) -> str:
+    """Ánh xạ mã style kỹ thuật sang tên tiếng Việt dễ hiểu."""
+    return STYLE_KEY_LABELS.get(key, key)
+
+
+def _check_required_style_keys(named_styles: dict) -> Optional[str]:
+    """Kiểm tra bộ style bắt buộc theo chuẩn V3 hoặc các chuẩn tương thích cũ."""
+    keys = set(named_styles.keys())
+    if (
+        V3_REQUIRED_STYLE_KEYS.issubset(keys)
+        or LEGACY_REQUIRED_STYLE_KEYS.issubset(keys)
+        or HEADER_LINE_STYLE_KEYS.issubset(keys)
+    ):
+        return None
+    missing = sorted(V3_REQUIRED_STYLE_KEYS - keys)
+    missing_labels = ", ".join(_format_style_label(k) for k in missing)
+    return (
+        f"Không thể ban hành đề cương mẫu vì thiếu cấu hình định dạng cơ bản: "
+        f"{missing_labels}. Vui lòng tải lại trang hoặc kiểm tra lại cấu hình định dạng."
+    )
+
+
 def _validate_named_styles(named_styles: dict) -> Optional[str]:
     """Kiểm tra từng style config trong named_styles."""
     if not isinstance(named_styles, dict):
-        return "block_layout.named_styles phải là JSON object."
+        return "Thiếu cấu hình kiểu chữ mặc định của đề cương mẫu. Vui lòng tải lại trang và thử lại."
 
     for key, config in named_styles.items():
+        label = _format_style_label(key)
         if not isinstance(config, dict):
-            return f"named_styles.{key} phải là JSON object."
+            return f"Cấu hình định dạng của '{label}' không hợp lệ. Vui lòng tải lại trang và thử lại."
         if not config.get("word_style_id"):
-            return f"named_styles.{key}.word_style_id là bắt buộc."
+            return f"Cấu hình định dạng của '{label}' bị thiếu mã kiểu định dạng Word. Vui lòng đặt lại định dạng mặc định."
         alignment = config.get("alignment")
         if alignment and alignment.upper() not in VALID_ALIGNMENTS:
-            return f"named_styles.{key}.alignment không hợp lệ: {alignment}"
+            return (
+                f"Kiểu căn lề '{alignment}' của '{label}' không hợp lệ "
+                f"(chỉ chấp nhận: Trái, Giữa, Phải, Canh đều)."
+            )
 
     return None
 
 def _validate_section_display_types(display_types: dict) -> Optional[str]:
     """Kiểm tra tính hợp lệ của section_display_types (TABLE hoặc TEXT)."""
     if not isinstance(display_types, dict):
-        return "block_layout.section_display_types phải là JSON object."
+        return "Cấu hình kiểu hiển thị các mục (bảng/văn bản) không hợp lệ."
 
     for sec_key, disp_type in display_types.items():
         if str(disp_type).upper() not in VALID_DISPLAY_TYPES:
-            return f"section_display_types.{sec_key} chỉ nhận 'TABLE' hoặc 'TEXT'."
+            return f"Kiểu hiển thị của mục '{sec_key}' không hợp lệ (chỉ nhận dạng Bảng hoặc Văn bản)."
 
     return None
 
 def _validate_symbol_style(symbol_style: str) -> Optional[str]:
     """Kiểm tra tính hợp lệ của symbol_style (CHECKBOX hoặc RADIO)."""
     if str(symbol_style).upper() not in VALID_SYMBOL_STYLES:
-        return "symbol_style chỉ nhận 'CHECKBOX' hoặc 'RADIO'."
+        return "Kiểu ký hiệu lựa chọn không hợp lệ (chỉ nhận dạng Ô đánh dấu hoặc Nút chọn tròn)."
     return None
 
 def validate_block_layout(block_layout) -> Optional[str]:
@@ -179,18 +227,16 @@ def validate_block_layout(block_layout) -> Optional[str]:
     Sử dụng Guard Clauses, trả về chuỗi thông báo lỗi nếu không hợp lệ, None nếu đạt.
     """
     if not isinstance(block_layout, dict):
-        return "block_layout phải là JSON object."
+        return "Dữ liệu cấu hình định dạng đề cương mẫu không hợp lệ. Vui lòng tải lại trang và thử lại."
 
     named_styles = block_layout.get("named_styles")
     style_err = _validate_named_styles(named_styles)
     if style_err:
         return style_err
 
-    has_legacy = LEGACY_REQUIRED_STYLE_KEYS.issubset(set(named_styles.keys()))
-    has_headers = HEADER_LINE_STYLE_KEYS.issubset(set(named_styles.keys()))
-    if not has_legacy and not has_headers:
-        missing = sorted(LEGACY_REQUIRED_STYLE_KEYS - set(named_styles.keys()))
-        return f"Thiếu các style key bắt buộc: {', '.join(missing)}"
+    missing_err = _check_required_style_keys(named_styles)
+    if missing_err:
+        return missing_err
 
     disp_types = block_layout.get("section_display_types")
     if disp_types is not None:

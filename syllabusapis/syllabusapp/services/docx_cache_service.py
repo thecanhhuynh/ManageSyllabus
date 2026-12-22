@@ -36,15 +36,30 @@ class DocxCacheService:
         digest = cls._hash_payload(payload)
         return f"docx:preview:tpl_{template.id}:h_{digest}"
 
+    @staticmethod
+    def _get_typed(key: str, expected_type):
+        """Đọc giá trị từ Redis cache và kiểm tra kiểu dữ liệu (fail-safe)."""
+        try:
+            value = cache.get(key)
+            return value if isinstance(value, expected_type) else None
+        except Exception as err:
+            logger.warning("DocxCacheService get failed (%s): %s", key, err)
+            return None
+
+    @staticmethod
+    def _set_safe(key: str, value, ttl: int) -> bool:
+        """Ghi giá trị lên Redis cache kèm TTL (fail-safe)."""
+        try:
+            cache.set(key, value, timeout=ttl)
+            return True
+        except Exception as err:
+            logger.warning("DocxCacheService set failed (%s): %s", key, err)
+            return False
+
     @classmethod
     def get_docx_bytes(cls, key: str) -> bytes | None:
         """Đọc bytes file DOCX từ Redis cache (fail-safe)."""
-        try:
-            data = cache.get(key)
-            return data if isinstance(data, (bytes, bytearray)) else None
-        except Exception as err:
-            logger.warning("DocxCacheService get_docx_bytes failed (%s): %s", key, err)
-            return None
+        return cls._get_typed(key, (bytes, bytearray))
 
     @classmethod
     def set_docx_bytes(
@@ -57,32 +72,62 @@ class DocxCacheService:
         """Lưu bytes DOCX vào Redis nếu kích thước hợp lệ (<= max_bytes)."""
         if not data or len(data) > max_bytes:
             return False
-        try:
-            cache.set(key, bytes(data), timeout=ttl)
-            return True
-        except Exception as err:
-            logger.warning("DocxCacheService set_docx_bytes failed (%s): %s", key, err)
-            return False
+        return cls._set_safe(key, bytes(data), ttl)
+
+    @classmethod
+    def build_inline_preview_key(
+        cls,
+        block,
+        style_config: dict | None,
+        custom_columns,
+        object_ids,
+        with_context: bool,
+        block_config: dict | None,
+        syllabus_id=None,
+    ) -> str:
+        """Tạo cache key cho preview-inline AST của 1 TemplateBlock."""
+        template = getattr(block, "template", None)
+        payload = {
+            "tpl_id": block.template_id,
+            "tpl_layout": getattr(template, "block_layout", None) if template else None,
+            "blk_id": block.id,
+            "blk_name": block.name,
+            "blk_pos": block.position,
+            "blk_xml": getattr(block, "xml_snippet", "") or "",
+            "style": style_config if style_config is not None else (block.style_config or {}),
+            "cols": custom_columns or [],
+            "obj_ids": object_ids,
+            "ctx": bool(with_context),
+            "cfg": block_config if block_config is not None else (block.config or {}),
+            "syl_id": syllabus_id,
+        }
+        digest = cls._hash_payload(payload)
+        return f"docx:inline:tpl_{block.template_id}:blk_{block.id}:h_{digest}"
+
+    @classmethod
+    def get_json(cls, key: str):
+        """Đọc dữ liệu JSON/dict đã cache trên Redis (fail-safe)."""
+        return cls._get_typed(key, dict)
+
+    @classmethod
+    def set_json(cls, key: str, data: dict, ttl: int = DEFAULT_PREVIEW_TTL) -> None:
+        """Lưu dữ liệu JSON/dict lên Redis với TTL ngắn (fail-safe)."""
+        if not isinstance(data, dict):
+            return
+        cls._set_safe(key, data, ttl)
 
     @classmethod
     def get_preview_path(cls, key: str) -> str | None:
         """Lấy đường dẫn file preview đã lưu trên storage từ cache."""
-        try:
-            value = cache.get(key)
-            return value if isinstance(value, str) and value else None
-        except Exception as err:
-            logger.warning("DocxCacheService get_preview_path failed (%s): %s", key, err)
-            return None
+        value = cls._get_typed(key, str)
+        return value or None
 
     @classmethod
     def set_preview_path(cls, key: str, saved_path: str, ttl: int = DEFAULT_PREVIEW_TTL) -> None:
         """Lưu đường dẫn file preview vào Redis cache với TTL ngắn."""
         if not saved_path:
             return
-        try:
-            cache.set(key, saved_path, timeout=ttl)
-        except Exception as err:
-            logger.warning("DocxCacheService set_preview_path failed (%s): %s", key, err)
+        cls._set_safe(key, saved_path, ttl)
 
     @classmethod
     def _build_template_signature(cls, template) -> str:

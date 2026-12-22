@@ -132,7 +132,7 @@ const SignaturePadModal = ({
     }
     const isLt2M = file.size / 1024 / 1024 <= 2;
     if (!isLt2M) {
-      message.error("Kích thước file ảnh chữ ký tối đa là 2MB!");
+      message.error("Kích thước tệp ảnh chữ ký tối đa là 2MB!");
       return;
     }
     const reader = new FileReader();

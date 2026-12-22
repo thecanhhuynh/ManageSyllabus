@@ -201,7 +201,7 @@ const Home = () => {
 
     if (typeof itemOrId === "object" && !isApproved) {
       message.warning(
-        "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất file chính thức.",
+        "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất tệp chính thức.",
       );
       return;
     }
@@ -209,7 +209,7 @@ const Home = () => {
     try {
       setExportingId(syllabusId);
       message.loading({
-        content: "Đang tạo file Word...",
+        content: "Đang tạo tệp Word...",
         key: `export_${syllabusId}`,
       });
 
@@ -218,7 +218,7 @@ const Home = () => {
 
       const fileData = res.data ? res.data : res;
       if (!fileData) {
-        throw new Error("Không nhận được dữ liệu file từ Server");
+        throw new Error("Không nhận được dữ liệu tệp từ máy chủ.");
       }
 
       const blob = new Blob([fileData], {
@@ -237,7 +237,7 @@ const Home = () => {
       window.URL.revokeObjectURL(downloadUrl);
 
       message.success({
-        content: "Đã tải file thành công!",
+        content: "Đã tải tệp Word thành công!",
         key: `export_${syllabusId}`,
       });
     } catch (error) {
@@ -255,7 +255,7 @@ const Home = () => {
         }
       }
       message.error({
-        content: "Lỗi khi xuất file docx",
+        content: "Lỗi khi xuất tệp Word!",
         key: `export_${syllabusId}`,
       });
     } finally {

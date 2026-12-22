@@ -1,11 +1,19 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import { Spin } from "antd";
 import { DangerAlert, WarningAlert } from "../common";
 import { previewInlineBlock } from "../../services/blockService";
+import { getApiErrorMessage } from "../../utils/apiMessage";
+import { createLruCache } from "../../utils/lruCache";
 import ParagraphRenderer from "./ParagraphRenderer";
 import TableRenderer from "./table/TablePreviewRenderer";
 
 export { ParagraphRenderer, TableRenderer };
+
+const INLINE_PREVIEW_CACHE = createLruCache(50);
+
+export const clearInlinePreviewCache = () => {
+  INLINE_PREVIEW_CACHE.clear();
+};
 
 const useBlockPreview = (
   templateId,
@@ -25,36 +33,70 @@ const useBlockPreview = (
   const contentKey = JSON.stringify(contentStyle || {});
   const customKey = JSON.stringify(customColumns || []);
   const configKey = JSON.stringify(blockConfig || {});
-
-  const fetchPreview = useCallback(async () => {
-    if (!blockId || !templateId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await previewInlineBlock(
-        templateId,
-        blockId,
-        {
-          title_style: JSON.parse(titleKey),
-          content_style: JSON.parse(contentKey),
-        },
-        JSON.parse(customKey),
-        withContext,
-        JSON.parse(configKey)
-      );
-      setPreviewData(data);
-    } catch {
-      setError("Không thể tải bản xem trước.");
-    } finally {
-      setLoading(false);
-    }
-  }, [blockId, templateId, titleKey, contentKey, customKey, withContext, configKey]);
+  const cacheKey = JSON.stringify([
+    templateId,
+    blockId,
+    titleKey,
+    contentKey,
+    customKey,
+    Boolean(withContext),
+    configKey,
+  ]);
 
   useEffect(() => {
-    if (initialData) return;
-    const timer = setTimeout(fetchPreview, debounceMs);
-    return () => clearTimeout(timer);
-  }, [fetchPreview, debounceMs, initialData]);
+    if (initialData || !blockId || !templateId) return undefined;
+
+    const cached = INLINE_PREVIEW_CACHE.get(cacheKey);
+    if (cached) {
+      setPreviewData(cached);
+      setError(null);
+      setLoading(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await previewInlineBlock(
+          templateId,
+          blockId,
+          {
+            title_style: JSON.parse(titleKey),
+            content_style: JSON.parse(contentKey),
+          },
+          JSON.parse(customKey),
+          withContext,
+          JSON.parse(configKey)
+        );
+        if (cancelled) return;
+        INLINE_PREVIEW_CACHE.set(cacheKey, data);
+        setPreviewData(data);
+      } catch (err) {
+        if (cancelled) return;
+        setError(getApiErrorMessage(err, "Không thể tải bản xem trước."));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }, debounceMs);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    blockId,
+    templateId,
+    titleKey,
+    contentKey,
+    customKey,
+    withContext,
+    configKey,
+    cacheKey,
+    debounceMs,
+    initialData,
+  ]);
 
   return { previewData, loading, error };
 };

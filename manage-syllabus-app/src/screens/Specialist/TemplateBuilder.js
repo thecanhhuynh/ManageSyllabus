@@ -151,7 +151,18 @@ const TemplateBuilder = () => {
       setSyncStatus("synced");
 
       if (styleData?.block_layout) {
-        setBlockLayout({ ...DEFAULT_BLOCK_LAYOUT, ...styleData.block_layout });
+        setBlockLayout({
+          ...DEFAULT_BLOCK_LAYOUT,
+          ...styleData.block_layout,
+          named_styles: {
+            ...DEFAULT_BLOCK_LAYOUT.named_styles,
+            ...(styleData.block_layout.named_styles || {}),
+          },
+          table_structures: {
+            ...DEFAULT_BLOCK_LAYOUT.table_structures,
+            ...(styleData.block_layout.table_structures || {}),
+          },
+        });
       }
 
       setPublishedAt(styleData?.layout_published_at || tplRes.data?.layout_published_at || null);
@@ -388,10 +399,10 @@ const TemplateBuilder = () => {
 
       setHasPendingTemplateNotify(true);
       setSyncStatus("unsaved");
-      message.success("Đã lưu định dạng block thành công!");
+      message.success("Đã lưu định dạng tiểu mục thành công!");
       setBlockDrawerOpen(false);
     } catch (err) {
-      message.error(getApiErrorMessage(err, "Lỗi khi lưu định dạng block."));
+      message.error(getApiErrorMessage(err, "Lỗi khi lưu định dạng tiểu mục."));
     }
   };
 
@@ -465,13 +476,13 @@ const TemplateBuilder = () => {
     }
     setRestoredBulkConfig(previousConfig);
     setBulkSpacingModalOpen(true);
-    message.info("Đã hoàn tác cấu hình cũ lên popup định dạng hàng loạt (chưa áp dụng vào dữ liệu).");
+    message.info("Đã khôi phục cấu hình cũ lên hộp thoại định dạng hàng loạt (chưa áp dụng vào dữ liệu).");
   };
 
   const handlePublish = async () => {
     if (!sections || sections.length === 0) {
       return message.error(
-        "Template chưa có phần lớn (MainSection) nào. Không thể ban hành!",
+        "Đề cương mẫu chưa có phần lớn nào. Không thể ban hành!",
       );
     }
     try {
@@ -487,7 +498,7 @@ const TemplateBuilder = () => {
         }
         cloneSuccess = true;
       } catch (springErr) {
-        const errorMsg = springErr?.response?.data || springErr.message;
+        const errorMsg = getApiErrorMessage(springErr, "Lỗi nhân bản đề cương.");
         message.warning(`Đã ban hành cấu hình mẫu, nhưng nhân bản đề cương thất bại: ${errorMsg}`);
       }
       setPublishedAt(res.layout_published_at || new Date().toISOString());

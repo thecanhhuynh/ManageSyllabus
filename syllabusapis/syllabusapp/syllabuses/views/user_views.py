@@ -138,7 +138,7 @@ class UserView(viewsets.ModelViewSet):
         instance = self.get_object()
         if instance.id == request.user.id:
             return Response(
-                {"err_msg": "Admin không thể tự vô hiệu hóa tài khoản của chính mình."},
+                {"err_msg": "Quản trị viên không thể tự vô hiệu hóa tài khoản của chính mình."},
                 status=status.HTTP_403_FORBIDDEN
             )
 

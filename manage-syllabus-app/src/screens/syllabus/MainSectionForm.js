@@ -138,7 +138,7 @@ const MainSectionForm = forwardRef(
         console.log(
           "CẢNH BÁO: Không tìm thấy block nào khớp với Main Section ID này!",
         );
-        message.info("Không có dữ liệu (Test)");
+        message.info("Không có thay đổi nào cần lưu.");
         return;
       }
 

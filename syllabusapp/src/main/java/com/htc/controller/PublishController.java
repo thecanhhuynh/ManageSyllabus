@@ -30,14 +30,14 @@ public class PublishController {
     @PostMapping("/publish-template/{id}")
     public ResponseEntity<String> receivePublishRequest(@PathVariable(value = "id") Long id) {
         if (id == null || id <= 0) {
-            return new ResponseEntity<>("ID Template không hợp lệ", HttpStatus.BAD_REQUEST);
+            return new ResponseEntity<>("Mã đề cương mẫu không hợp lệ.", HttpStatus.BAD_REQUEST);
         }
         if (!inFlightTemplates.add(id)) {
-            return new ResponseEntity<>("Mẫu đề cương đang được ban hành, vui lòng đợi.", HttpStatus.CONFLICT);
+            return new ResponseEntity<>("Đề cương mẫu đang được ban hành, vui lòng đợi.", HttpStatus.CONFLICT);
         }
         try {
             this.cloneService.cloneOutlinesToNewTemplate(id);
-            return new ResponseEntity<>("Nhân bản đề cương thành công", HttpStatus.OK);
+            return new ResponseEntity<>("Nhân bản đề cương thành công.", HttpStatus.OK);
         } catch (RuntimeException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
         } finally {

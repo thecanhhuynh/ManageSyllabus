@@ -296,13 +296,13 @@ const FacultyApprovals = () => {
   const handleExportDocx = async (record) => {
     if (!isSyllabusApproved(record)) {
       message.warning(
-        "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất file chính thức.",
+        "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất tệp chính thức.",
       );
       return;
     }
     try {
       setExportingId(record.id);
-      message.loading({ content: "Đang tạo file Word...", key: `export_${record.id}` });
+      message.loading({ content: "Đang tạo tệp Word...", key: `export_${record.id}` });
       const url = endpoints["export-docx"](record.id);
       const res = await authApis().get(url, { responseType: "blob" });
       const blob = new Blob([res.data || res], {
@@ -316,10 +316,10 @@ const FacultyApprovals = () => {
       link.click();
       link.parentNode.removeChild(link);
       window.URL.revokeObjectURL(downloadUrl);
-      message.success({ content: "Đã tải file Word thành công!", key: `export_${record.id}` });
+      message.success({ content: "Đã tải tệp Word thành công!", key: `export_${record.id}` });
     } catch (err) {
       console.error(err);
-      message.error({ content: "Lỗi khi xuất file docx!", key: `export_${record.id}` });
+      message.error({ content: "Lỗi khi xuất tệp Word!", key: `export_${record.id}` });
     } finally {
       setExportingId(null);
     }

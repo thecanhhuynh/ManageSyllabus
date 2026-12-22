@@ -73,7 +73,6 @@ export const useTemplateSections = (
 
   const isProtectedSub = (sub) => {
     if (!sub) return false;
-    if (String(sub.type || "").toLowerCase() === "reference") return true;
     return PROTECTED_SYSTEM_CODES.has(String(sub.code || "").trim());
   };
 

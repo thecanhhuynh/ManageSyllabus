@@ -22,6 +22,7 @@ from syllabuses.models import (
     Notification,
     Subject,
     Syllabus,
+    TemplateBlock,
     TemplateSyllabus,
     User,
 )
@@ -216,3 +217,73 @@ class RedisOptimizationTestCase(APITestCase):
             ).exists()
         )
         mock_redis.publish.assert_called_once()
+
+    @patch("syllabuses.views.template_views.ShellDocxRenderer")
+    def test_preview_template_uses_distinct_hash_files_for_ab_states(self, mock_renderer_cls):
+        mock_renderer = MagicMock()
+        mock_renderer.render.side_effect = [
+            io.BytesIO(b"DOCX-STATE-A"),
+            io.BytesIO(b"DOCX-STATE-B"),
+        ]
+        mock_renderer_cls.return_value = mock_renderer
+
+        res_a1 = self.client.post(
+            f"/templates/{self.template.id}/preview/",
+            {"block_layout": {"schema_version": "2.1", "marker": "A"}},
+            format="json",
+        )
+        self.assertEqual(res_a1.status_code, 200)
+        self.assertEqual(res_a1["X-Docx-Cache"], "MISS")
+
+        res_b = self.client.post(
+            f"/templates/{self.template.id}/preview/",
+            {"block_layout": {"schema_version": "2.1", "marker": "B"}},
+            format="json",
+        )
+        self.assertEqual(res_b.status_code, 200)
+        self.assertEqual(res_b["X-Docx-Cache"], "MISS")
+
+        res_a2 = self.client.post(
+            f"/templates/{self.template.id}/preview/",
+            {"block_layout": {"schema_version": "2.1", "marker": "A"}},
+            format="json",
+        )
+        self.assertEqual(res_a2.status_code, 200)
+        self.assertEqual(res_a2["X-Docx-Cache"], "HIT")
+        self.assertEqual(mock_renderer.render.call_count, 2)
+        path_a1 = res_a1.data["preview_url"].split("?")[0]
+        path_b = res_b.data["preview_url"].split("?")[0]
+        path_a2 = res_a2.data["preview_url"].split("?")[0]
+        self.assertNotEqual(path_a1, path_b)
+        self.assertEqual(path_a1, path_a2)
+
+    @patch("handlers.preview_builder.PreviewBuilder.build")
+    def test_preview_inline_block_caches_in_redis_by_payload_hash(self, mock_build):
+        block = TemplateBlock.objects.create(
+            template=self.template,
+            code="test_inline_blk",
+            name="Mục test inline",
+            block_type="text",
+            position=1,
+            is_active=True,
+        )
+        mock_build.side_effect = [
+            {"elements": [{"type": "paragraph", "text": "A"}]},
+            {"elements": [{"type": "paragraph", "text": "B"}]},
+        ]
+        url = f"/templates/{self.template.id}/blocks/{block.id}/preview-inline/"
+
+        res1 = self.client.post(url, {"style_config": {"content_style": {"font_name": "Arial"}}}, format="json")
+        self.assertEqual(res1.status_code, 200)
+        self.assertEqual(res1["X-Preview-Cache"], "MISS")
+
+        res2 = self.client.post(url, {"style_config": {"content_style": {"font_name": "Arial"}}}, format="json")
+        self.assertEqual(res2.status_code, 200)
+        self.assertEqual(res2["X-Preview-Cache"], "HIT")
+        self.assertEqual(res2.data, res1.data)
+        self.assertEqual(mock_build.call_count, 1)
+
+        res3 = self.client.post(url, {"style_config": {"content_style": {"font_name": "Calibri"}}}, format="json")
+        self.assertEqual(res3.status_code, 200)
+        self.assertEqual(res3["X-Preview-Cache"], "MISS")
+        self.assertEqual(mock_build.call_count, 2)

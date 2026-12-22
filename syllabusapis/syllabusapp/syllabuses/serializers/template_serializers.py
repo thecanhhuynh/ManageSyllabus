@@ -288,7 +288,7 @@ class CustomColumnSerializer(serializers.ModelSerializer):
                 template=template, table_code=table_code, is_active=True
             ).count()
             if active_count >= 10:
-                raise serializers.ValidationError("Mỗi bảng chỉ được phép cấu hình tối đa 10 cột tùy biến theo Golden Rule #5.")
+                raise serializers.ValidationError("Mỗi bảng chỉ được phép cấu hình tối đa 10 cột tùy biến.")
         return attrs
 
 

@@ -1,7 +1,7 @@
 import { renderHook, act } from '@testing-library/react';
 import { message } from 'antd';
 import TemplateStyleService from '../../../../../services/templateStyleService';
-import useTemplateDocxPreview from '../useTemplateDocxPreview';
+import useTemplateDocxPreview, { clearDocxPreviewCache } from '../useTemplateDocxPreview';
 
 jest.mock('../../../../../services/templateStyleService', () => ({
   __esModule: true,
@@ -16,6 +16,7 @@ jest.mock('docx-preview', () => ({
 
 describe('useTemplateDocxPreview', () => {
   beforeEach(async () => {
+    clearDocxPreviewCache();
     const docxPreview = await import('docx-preview');
     docxPreview.renderAsync.mockImplementation(async (_blob, container) => {
       container.innerHTML =
@@ -170,5 +171,60 @@ describe('useTemplateDocxPreview', () => {
       }),
     );
     expect(global.fetch).toHaveBeenCalledWith('http://example.com/fresh.docx', { cache: 'no-store' });
+  });
+
+  test('skips API call when reopening unchanged preview and refetches when force=true', async () => {
+    TemplateStyleService.previewStyle.mockResolvedValue({ preview_url: 'http://example.com/cached.docx' });
+    const { result } = renderHook(() => useTemplateDocxPreview(7, [], { font: 'Arial' }, jest.fn()));
+    const container = document.createElement('div');
+    result.current.docxContainerRef.current = container;
+
+    await act(async () => {
+      await result.current.handleOpenDocxPreviewModal();
+    });
+    container.appendChild(document.createElement('section'));
+    expect(TemplateStyleService.previewStyle).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await result.current.handleOpenDocxPreviewModal();
+    });
+    expect(TemplateStyleService.previewStyle).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await result.current.handlePreviewDocx({ force: true });
+    });
+    expect(TemplateStyleService.previewStyle).toHaveBeenCalledTimes(2);
+  });
+
+  test('reuses cached DOCX blob from LRU cache on A -> B -> A without extra API calls', async () => {
+    TemplateStyleService.previewStyle
+      .mockResolvedValueOnce({ preview_url: 'http://example.com/a.docx' })
+      .mockResolvedValueOnce({ preview_url: 'http://example.com/b.docx' });
+    const { result, rerender } = renderHook(
+      ({ layout }) => useTemplateDocxPreview(7, [], layout, jest.fn()),
+      { initialProps: { layout: { font: 'Times New Roman' } } },
+    );
+    result.current.docxContainerRef.current = document.createElement('div');
+
+    await act(async () => {
+      await result.current.handlePreviewDocx();
+    });
+    expect(TemplateStyleService.previewStyle).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+
+    rerender({ layout: { font: 'Arial' } });
+    await act(async () => {
+      await result.current.handlePreviewDocx();
+    });
+    expect(TemplateStyleService.previewStyle).toHaveBeenCalledTimes(2);
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+
+    rerender({ layout: { font: 'Times New Roman' } });
+    await act(async () => {
+      await result.current.handlePreviewDocx();
+    });
+    expect(TemplateStyleService.previewStyle).toHaveBeenCalledTimes(2);
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(result.current.previewUrl).toBe('http://example.com/a.docx');
   });
 });

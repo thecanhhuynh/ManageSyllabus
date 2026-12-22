@@ -38,7 +38,7 @@ class PublishControllerTest {
         ResponseEntity<String> response = publishController.receivePublishRequest(10L);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals("Nhân bản đề cương thành công", response.getBody());
+        assertEquals("Nhân bản đề cương thành công.", response.getBody());
         verify(cloneService).cloneOutlinesToNewTemplate(10L);
     }
 
@@ -47,7 +47,7 @@ class PublishControllerTest {
         ResponseEntity<String> response = publishController.receivePublishRequest(null);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("ID Template không hợp lệ", response.getBody());
+        assertEquals("Mã đề cương mẫu không hợp lệ.", response.getBody());
         verify(cloneService, never()).cloneOutlinesToNewTemplate(org.mockito.ArgumentMatchers.anyLong());
     }
 
@@ -56,7 +56,7 @@ class PublishControllerTest {
         ResponseEntity<String> response = publishController.receivePublishRequest(0L);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("ID Template không hợp lệ", response.getBody());
+        assertEquals("Mã đề cương mẫu không hợp lệ.", response.getBody());
         verify(cloneService, never()).cloneOutlinesToNewTemplate(org.mockito.ArgumentMatchers.anyLong());
     }
 
@@ -65,19 +65,19 @@ class PublishControllerTest {
         ResponseEntity<String> response = publishController.receivePublishRequest(-5L);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("ID Template không hợp lệ", response.getBody());
+        assertEquals("Mã đề cương mẫu không hợp lệ.", response.getBody());
         verify(cloneService, never()).cloneOutlinesToNewTemplate(org.mockito.ArgumentMatchers.anyLong());
     }
 
     @Test
     void receivePublishRequest_whenServiceThrowsRuntimeException_shouldReturnBadRequestWithMessage() {
-        doThrow(new RuntimeException("Không tìm thấy Template hiện tại"))
+        doThrow(new RuntimeException("Không tìm thấy đề cương mẫu hiện tại."))
                 .when(cloneService).cloneOutlinesToNewTemplate(99L);
 
         ResponseEntity<String> response = publishController.receivePublishRequest(99L);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Không tìm thấy Template hiện tại", response.getBody());
+        assertEquals("Không tìm thấy đề cương mẫu hiện tại.", response.getBody());
     }
 
     @Test

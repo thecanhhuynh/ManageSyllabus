@@ -17,7 +17,7 @@ class TemplateCloneService:
     def clone(cls, old_template: TemplateSyllabus, new_name: str, new_version: str) -> TemplateSyllabus:
         """Nhân bản biểu mẫu cũ sang phiên bản mới trong một transaction nguyên tử."""
         if TemplateSyllabus.objects.filter(name=new_name, version=new_version).exists():
-            raise ValueError("Template với tên và phiên bản này đã tồn tại.")
+            raise ValueError("Đề cương mẫu với tên và phiên bản này đã tồn tại.")
 
         new_template = TemplateSyllabus.objects.create(
             name=new_name,

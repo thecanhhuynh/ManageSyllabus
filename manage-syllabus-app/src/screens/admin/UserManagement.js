@@ -298,7 +298,7 @@ const UserManagement = () => {
     if (!userRecord) return;
 
     if (userRecord.id === currentUser?.id) {
-      message.error("Admin không thể tự vô hiệu hóa tài khoản của chính mình!");
+      message.error("Quản trị viên không thể tự vô hiệu hóa tài khoản của chính mình!");
       return;
     }
 

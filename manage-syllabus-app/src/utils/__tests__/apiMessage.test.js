@@ -26,6 +26,12 @@ describe("apiMessage helpers", () => {
     expect(getApiErrorMessage({ message: "Network Error" })).toContain(
       "Không thể kết nối đến máy chủ",
     );
+    expect(
+      getApiErrorMessage({ message: "Request failed with status code 500" }),
+    ).toBe("Yêu cầu thất bại (mã lỗi 500). Vui lòng thử lại.");
+    expect(
+      getApiErrorMessage({ message: "timeout of 10000ms exceeded" }),
+    ).toContain("Quá thời gian chờ phản hồi từ máy chủ");
     expect(getApiErrorMessage({}, "Fallback lỗi")).toBe("Fallback lỗi");
   });
 });

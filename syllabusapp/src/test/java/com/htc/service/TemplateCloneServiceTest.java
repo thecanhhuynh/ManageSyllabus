@@ -123,7 +123,7 @@ class TemplateCloneServiceTest {
         RuntimeException ex = assertThrows(RuntimeException.class,
                 () -> cloneService.cloneOutlinesToNewTemplate(99L));
 
-        assertEquals("Không tìm thấy Template hiện tại", ex.getMessage());
+        assertEquals("Không tìm thấy đề cương mẫu hiện tại.", ex.getMessage());
     }
 
     @Test
@@ -187,7 +187,7 @@ class TemplateCloneServiceTest {
         RuntimeException ex = assertThrows(RuntimeException.class,
                 () -> cloneService.cloneOutlinesToNewTemplate(2L));
 
-        assertEquals("Không tìm thấy Template cũ", ex.getMessage());
+        assertEquals("Không tìm thấy đề cương mẫu gốc trước đó.", ex.getMessage());
     }
 
     @Test
@@ -297,7 +297,7 @@ class TemplateCloneServiceTest {
         RuntimeException ex = assertThrows(RuntimeException.class,
                 () -> cloneService.cloneOutlinesToNewTemplate(2L));
 
-        assertTrue(ex.getMessage().contains("Tổng số SubSection không khớp"));
+        assertTrue(ex.getMessage().contains("Tổng số tiểu mục không khớp"));
     }
 
     @Test
@@ -309,7 +309,7 @@ class TemplateCloneServiceTest {
         RuntimeException ex = assertThrows(RuntimeException.class,
                 () -> cloneService.cloneOutlinesToNewTemplate(2L));
 
-        assertTrue(ex.getMessage().contains("Thiếu bản ghi TextSubSection"));
+        assertTrue(ex.getMessage().contains("Thiếu dữ liệu tiểu mục văn bản"));
     }
 
     @Test
@@ -322,7 +322,7 @@ class TemplateCloneServiceTest {
         RuntimeException ex = assertThrows(RuntimeException.class,
                 () -> cloneService.cloneOutlinesToNewTemplate(2L));
 
-        assertTrue(ex.getMessage().contains("Thiếu bản ghi SelectionSubSection"));
+        assertTrue(ex.getMessage().contains("Thiếu dữ liệu tiểu mục lựa chọn"));
     }
 
     @Test
@@ -336,7 +336,7 @@ class TemplateCloneServiceTest {
         RuntimeException ex = assertThrows(RuntimeException.class,
                 () -> cloneService.cloneOutlinesToNewTemplate(2L));
 
-        assertTrue(ex.getMessage().contains("Thiếu bản ghi TableSubSection"));
+        assertTrue(ex.getMessage().contains("Thiếu dữ liệu tiểu mục bảng"));
     }
 
     @Test
@@ -351,6 +351,6 @@ class TemplateCloneServiceTest {
         RuntimeException ex = assertThrows(RuntimeException.class,
                 () -> cloneService.cloneOutlinesToNewTemplate(2L));
 
-        assertTrue(ex.getMessage().contains("Thiếu bản ghi ReferenceSubSection"));
+        assertTrue(ex.getMessage().contains("Thiếu dữ liệu tiểu mục tham chiếu"));
     }
 }

@@ -75,9 +75,8 @@ const SortableMainSectionCard = ({
   const subs = section.sub_sections || [];
   const hasProtectedBlock = subs.some((sub) => {
     const matched = blockMap[`sub_${sub.id}`] || blockMap[sub.code] || blockMap[sub.name];
-    const resolvedType = (matched?.block_type || sub.type || "").toLowerCase();
     const resolvedCode = String(sub.code || matched?.config?.code || matched?.code || "").trim();
-    return resolvedType === "reference" || PROTECTED_SYSTEM_CODES.has(resolvedCode);
+    return PROTECTED_SYSTEM_CODES.has(resolvedCode);
   });
 
   return (

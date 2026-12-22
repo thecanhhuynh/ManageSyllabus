@@ -58,7 +58,7 @@ const TemplateManagement = () => {
         setPage(currentPage);
       }
     } catch (err) {
-      message.error(getApiErrorMessage(err, "Lỗi tải danh sách Template"));
+      message.error(getApiErrorMessage(err, "Lỗi tải danh sách đề cương mẫu."));
     } finally {
       setLoading(false);
     }
@@ -102,7 +102,7 @@ const TemplateManagement = () => {
           source_template_id: values.source_template_id,
         };
         await authApis().post(endpoints["templates"], payload);
-        message.success("Tạo mới Template từ Mẫu chuẩn thành công!");
+        message.success("Tạo mới đề cương mẫu từ mẫu chuẩn thành công!");
       }
       resetFormToCreate();
       loadTemplates(page, searchText);
@@ -112,6 +112,10 @@ const TemplateManagement = () => {
   };
 
   const handleDelete = async (id, record) => {
+    if (Number(id) === 1) {
+      message.warning("Không thể xóa đề cương mẫu gốc (ID = 1) dùng để kế thừa.");
+      return;
+    }
     const deleteCount = Number(record?.syllabuses_count ?? 0);
     Modal.confirm({
       title: "Xác nhận xóa Template",
@@ -156,7 +160,7 @@ const TemplateManagement = () => {
   const handleClone = async (id) => {
     try {
       const res = await authApis().post(endpoints["clone-templates"](id));
-      message.success(getApiSuccessMessage(res, "Nhân bản Template thành công!"));
+      message.success(getApiSuccessMessage(res, "Nhân bản đề cương mẫu thành công!"));
       loadTemplates(page, searchText);
     } catch (err) {
       message.error(getApiErrorMessage(err, "Lỗi khi nhân bản!"));
@@ -205,7 +209,7 @@ const TemplateManagement = () => {
               .catch(() => {});
           }
           message.success(
-            getApiSuccessMessage(pubRes, "Đã ban hành Template thành công!"),
+            getApiSuccessMessage(pubRes, "Đã ban hành đề cương mẫu thành công!"),
           );
           loadTemplates(page, searchText);
         } catch (err) {
@@ -342,14 +346,28 @@ const TemplateManagement = () => {
                         />
                       </Tooltip>
 
-                      <Tooltip title="Xóa">
+                      <Tooltip
+                        title={
+                          Number(record.id) === 1
+                            ? "Đề cương mẫu gốc dùng để kế thừa, không thể xóa"
+                            : "Xóa"
+                        }
+                      >
                         <Button
                           size="small"
                           type="text"
-                          danger
+                          danger={Number(record.id) !== 1}
+                          disabled={Number(record.id) === 1}
                           icon={<DeleteOutlined />}
-                          className="hover:bg-red-50"
-                          onClick={() => handleDelete(record.id, record)}
+                          className={
+                            Number(record.id) === 1
+                              ? "text-[#9ca3af] cursor-not-allowed"
+                              : "hover:bg-red-50"
+                          }
+                          onClick={() => {
+                            if (Number(record.id) === 1) return;
+                            handleDelete(record.id, record);
+                          }}
                         />
                       </Tooltip>
                     </div>
