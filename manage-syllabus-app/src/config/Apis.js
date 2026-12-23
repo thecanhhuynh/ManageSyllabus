@@ -149,6 +149,7 @@ export const authApis = () => {
 
   const instance = axios.create({
     baseURL: process.env.REACT_APP_BASE_URL,
+    timeout: 30000,
     headers,
   });
 
@@ -201,6 +202,7 @@ export {CLIENT_ID, CLIENT_SECRET};
 export const springApi = () => {
   const instance = axios.create({
     baseURL: process.env.REACT_APP_SPRING_API_URL,
+    timeout: 60000,
   });
 
   instance.interceptors.request.use(

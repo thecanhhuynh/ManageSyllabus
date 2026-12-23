@@ -198,32 +198,56 @@ class AdminUserManagementTestCase(TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
-    def test_sse_accepts_valid_query_token(self):
+    async def test_sse_accepts_valid_query_token(self):
+        from asgiref.sync import sync_to_async
+        from django.test import AsyncClient
         from oauth2_provider.models import AccessToken, get_application_model
+        from services.sse_broker import sse_broker
 
-        Application = get_application_model()
-        app = Application.objects.create(
-            name="TestSseApp",
-            client_type=Application.CLIENT_CONFIDENTIAL,
-            authorization_grant_type=Application.GRANT_PASSWORD,
-        )
-        AccessToken.objects.create(
-            user=self.regular_user,
-            application=app,
-            token="valid_sse_tok_123",
-            expires=timezone.now() + timedelta(hours=1),
-            scope="read write",
-        )
-        mock_pubsub = MagicMock()
-        mock_pubsub.listen.return_value = iter([{"type": "message", "data": b'{"action":"sync_completed"}'}])
-        mock_redis = MagicMock()
-        mock_redis.pubsub.return_value = mock_pubsub
+        def _create_token():
+            Application = get_application_model()
+            app = Application.objects.create(
+                name="TestSseApp",
+                client_type=Application.CLIENT_CONFIDENTIAL,
+                authorization_grant_type=Application.GRANT_PASSWORD,
+            )
+            AccessToken.objects.create(
+                user=self.regular_user,
+                application=app,
+                token="valid_sse_tok_123",
+                expires=timezone.now() + timedelta(hours=1),
+                scope="read write",
+            )
 
-        with patch("syllabuses.views.redis.StrictRedis", return_value=mock_redis):
-            response = self.client.get("/sse/sync-stream/?token=valid_sse_tok_123")
+        await sync_to_async(_create_token)()
+
+        async def _fake_ensure(self_broker, new_channels):
+            return None
+
+        await sse_broker.reset()
+        with patch.object(
+            type(sse_broker), "_ensure_pubsub_subscribed", _fake_ensure
+        ):
+            async_client = AsyncClient()
+            response = await async_client.get(
+                "/sse/sync-stream/?token=valid_sse_tok_123"
+            )
             self.assertEqual(response.status_code, status.HTTP_200_OK)
             self.assertIn("text/event-stream", response["Content-Type"])
-            chunks = list(response.streaming_content)
-            self.assertTrue(any(b"sync_completed" in c for c in chunks))
+
+            stream = aiter(response.streaming_content)
+            first_chunk = await anext(stream)
+            self.assertIn(b": connected", first_chunk)
+
+            sse_broker.dispatch_message(
+                "syllabus_sync_channel",
+                '{"event_id":"evt-1","action":"sync_completed"}',
+            )
+            event_chunk = await anext(stream)
+            self.assertIn(b"id: evt-1", event_chunk)
+            self.assertIn(b"sync_completed", event_chunk)
+            await stream.aclose()
+            response.close()
+        await sse_broker.reset()
 
 

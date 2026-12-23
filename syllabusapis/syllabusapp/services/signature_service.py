@@ -178,10 +178,13 @@ class SignatureService:
     @classmethod
     def _validate_content_sections(cls, syllabus: Syllabus) -> list[str]:
         """Kiểm tra nội dung tất cả tiểu mục trong các mục chính đề cương."""
-        from syllabuses.models import SelectionSubSection, TableSubSection, TextSubSection
-
         missing = []
-        for ms in syllabus.main_sections.all():
+        main_sections = syllabus.main_sections.prefetch_related(
+            "sub_sections__textsubsection",
+            "sub_sections__selectionsubsection__selected_values",
+            "sub_sections__tablesubsection",
+        ).all()
+        for ms in main_sections:
             for sub in ms.sub_sections.all():
                 item_err = cls._check_single_subsection(sub)
                 if item_err:
@@ -200,7 +203,7 @@ class SignatureService:
                 return f"Mục văn bản: {label}"
         if sub.type == "selection":
             sel = getattr(sub, "selectionsubsection", None) or SelectionSubSection.objects.filter(id=sub.id).first()
-            if not sel or not sel.selected_values.exists():
+            if not sel or not list(sel.selected_values.all()):
                 return f"Mục lựa chọn: {label}"
         if sub.type == "table":
             tbl = getattr(sub, "tablesubsection", None) or TableSubSection.objects.filter(id=sub.id).first()

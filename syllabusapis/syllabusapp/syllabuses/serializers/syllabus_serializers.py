@@ -225,19 +225,42 @@ class ReferenceSubSectionSerializer(BaseSubSectionSerializer):
         strategy_map = {
             'credit': (CreditSerializer, getattr(syllabus.subject, 'credit', None), False),
             'lecturer_info': (LecturerInfoSerializer, getattr(syllabus, 'lecturer', None), False),
-            'requirement_subject': (RequirementSubjectSerializer, syllabus.subject.required_by_relation.all(), True),
-
-            'objective_outcomes': (CourseObjectiveSerializer, syllabus.course_objectives.all(), True),
-            'course_learning_outcomes': (COwithCLOSerializer, syllabus.course_objectives.all(), True),
-
-            'learning_material': (SyllabusLearningMaterialSerializer, syllabus.syllabuslearningmaterial_set.all(),
-                                  True),
-            'assessment_method': (AssessmentSerializer, syllabus.assessments.all(), True),
+            'requirement_subject': (
+                RequirementSubjectSerializer,
+                syllabus.subject.required_by_relation.select_related('require_subject', 'type_requirement').all(),
+                True,
+            ),
+            'objective_outcomes': (
+                CourseObjectiveSerializer,
+                syllabus.course_objectives.prefetch_related('programme_learning_outcomes').all(),
+                True,
+            ),
+            'course_learning_outcomes': (
+                COwithCLOSerializer,
+                syllabus.course_objectives.prefetch_related(
+                    'course_learning_outcomes__plo_association'
+                ).all(),
+                True,
+            ),
+            'learning_material': (
+                SyllabusLearningMaterialSerializer,
+                syllabus.syllabuslearningmaterial_set.select_related(
+                    'learning_material', 'type_material'
+                ).all(),
+                True,
+            ),
+            'assessment_method': (
+                AssessmentSerializer,
+                syllabus.assessments.select_related('type_assessment').prefetch_related(
+                    'assessment_methods__course_learning_outcomes__plo_association'
+                ).all(),
+                True,
+            ),
             'teaching_sessions': (
                 TeachingSessionSerializer,
                 syllabus.teaching_sessions.select_related('schedule_group').prefetch_related(
                     'activities',
-                    'course_learning_outcomes',
+                    'course_learning_outcomes__plo_association',
                     'assessments__type_assessment',
                     'learning_materials',
                 ).all(),
@@ -247,7 +270,7 @@ class ReferenceSubSectionSerializer(BaseSubSectionSerializer):
                 TeachingSessionSerializer,
                 syllabus.teaching_sessions.select_related('schedule_group').prefetch_related(
                     'activities',
-                    'course_learning_outcomes',
+                    'course_learning_outcomes__plo_association',
                     'assessments__type_assessment',
                     'learning_materials',
                 ).all(),

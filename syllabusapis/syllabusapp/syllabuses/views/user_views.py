@@ -209,7 +209,7 @@ class UserView(viewsets.ModelViewSet):
 
 
 class LecturerView(viewsets.ReadOnlyModelViewSet):
-    queryset = Lecturer.objects.select_related('user', 'faculty').filter(user__is_active=True)
+    queryset = Lecturer.objects.select_related('user', 'faculty').filter(user__is_active=True).order_by('id')
     serializer_class = LecturerBasicSerializer
     pagination_class = LecturerPagination
     permission_classes = [permissions.IsAuthenticated]

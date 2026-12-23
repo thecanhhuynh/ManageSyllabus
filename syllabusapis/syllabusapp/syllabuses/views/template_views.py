@@ -78,14 +78,17 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
             .annotate(total=Count('id'))
             .values('total')[:1]
         )
-        return (
-            TemplateSyllabus.objects.prefetch_related('main_sections__sub_sections')
-            .annotate(
-                annotated_syllabuses_count=Count('syllabuses', distinct=True),
-                annotated_publish_syllabuses_count=Coalesce(Subquery(parent_count_sq), Value(0)),
+        qs = TemplateSyllabus.objects.annotate(
+            annotated_syllabuses_count=Count('syllabuses', distinct=True),
+            annotated_publish_syllabuses_count=Coalesce(Subquery(parent_count_sq), Value(0)),
+        ).order_by('id')
+        if self.action in ['retrieve', 'update', 'partial_update']:
+            return qs.prefetch_related(
+                'main_sections__sub_sections__templatetextsubsection',
+                'main_sections__sub_sections__templateselectionsubsection',
+                'main_sections__sub_sections__templatetablesubsection',
             )
-            .all()
-        )
+        return qs
 
     def destroy(self, request, *args, **kwargs):
         """Xóa template và gửi Redis/DB notification tới các giảng viên có đề cương bị xóa."""
@@ -555,7 +558,9 @@ class TemplateBlockView(viewsets.ModelViewSet):
 
     def get_queryset(self):
         """Lấy danh sách block đang hoạt động, tự đồng bộ nếu có template_id."""
-        qs = TemplateBlock.objects.filter(is_active=True)
+        qs = TemplateBlock.objects.filter(is_active=True).select_related(
+            'sub_section__templatetablesubsection'
+        )
         template_id = self.request.query_params.get('template_id') or self.request.query_params.get('template')
         if template_id:
             try:

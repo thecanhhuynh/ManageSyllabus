@@ -44,14 +44,10 @@ from syllabuses.throttles import (
     WriteGreedyThrottle,
 )
 
-from services.distributed_lock import RedisDistributedLock
-from services.docx_cache_service import DocxCacheService
-from services.notify_service import NotifyService
-
 class SyllabusView(viewsets.ModelViewSet):
     throttle_classes = [ReadGreedyThrottle, WriteGreedyThrottle]
     queryset = Syllabus.objects.select_related(
-        'subject', 'faculty', 'lecturer__user', 'approved_by'
+        'subject__credit', 'faculty', 'lecturer__user', 'lecturer__faculty', 'approved_by', 'template'
     ).prefetch_related('training_programs').all().order_by("-created_date")
     pagination_class = SyllabusPagination
     filter_backends = [DjangoFilterBackend]
@@ -71,11 +67,20 @@ class SyllabusView(viewsets.ModelViewSet):
         return [permissions.IsAuthenticated()]
 
     def get_queryset(self):
-        """Lọc danh sách đề cương theo quyền truy cập của người dùng."""
+        """Lọc danh sách đề cương theo quyền truy cập và prefetch sâu khi xem chi tiết."""
         query = self.queryset
         user = self.request.user
         if not user.is_authenticated:
             return query.none()
+        if self.action in ['retrieve', 'update', 'partial_update']:
+            query = query.prefetch_related(
+                'main_sections__sub_sections__textsubsection',
+                'main_sections__sub_sections__selectionsubsection__attribute_group',
+                'main_sections__sub_sections__selectionsubsection__selected_values__attribute_group',
+                'main_sections__sub_sections__referencesubsection',
+                'main_sections__sub_sections__tablesubsection',
+                'signatures',
+            )
         if user.is_superuser or getattr(user, 'user_role', None) in ['admin', 'specialist']:
             return query
         lecturer = getattr(user, 'lecturer_profile', None)
@@ -169,7 +174,9 @@ class SyllabusView(viewsets.ModelViewSet):
     def get_clos(self, request, pk=None):
         """Trả về danh sách chuẩn đầu ra môn học (CLO) của đề cương."""
         syllabus = self.get_object()
-        clos = CourseLearningOutcome.objects.filter(course_objective__syllabus=syllabus)
+        clos = CourseLearningOutcome.objects.filter(
+            course_objective__syllabus=syllabus
+        ).select_related('course_objective')
 
         data = [{
             "id": clo.id,
@@ -212,7 +219,7 @@ class SyllabusView(viewsets.ModelViewSet):
             return Response([])
 
         if request.method == 'GET':
-            qs = CustomColumnValue.objects.filter(column__template=template)
+            qs = CustomColumnValue.objects.filter(column__template=template).select_related('column')
             table_code = request.query_params.get('table_code')
             object_id = request.query_params.get('object_id')
             if table_code:
@@ -448,7 +455,7 @@ class ExportSyllabusDocxView(APIView):
 
     def get(self, request, syllabus_id):
         """Xuất file DOCX chính thức cho đề cương đã được phê duyệt."""
-        syllabus = Syllabus.objects.filter(id=syllabus_id).first()
+        syllabus = Syllabus.objects.select_related('template').filter(id=syllabus_id).first()
         if not syllabus:
             return HttpResponse("Không tìm thấy đề cương.", status=404)
 
@@ -471,7 +478,27 @@ class ExportSyllabusDocxView(APIView):
             return response
 
         try:
-            buffer = self._render_docx(syllabus)
+            full_syllabus = (
+                Syllabus.objects.select_related(
+                    'subject__credit',
+                    'faculty',
+                    'lecturer__user',
+                    'lecturer__faculty',
+                    'approved_by',
+                    'template',
+                )
+                .prefetch_related(
+                    'training_programs',
+                    'main_sections__sub_sections__textsubsection',
+                    'main_sections__sub_sections__selectionsubsection__attribute_group',
+                    'main_sections__sub_sections__selectionsubsection__selected_values__attribute_group',
+                    'main_sections__sub_sections__referencesubsection',
+                    'main_sections__sub_sections__tablesubsection',
+                )
+                .filter(id=syllabus_id)
+                .first()
+            )
+            buffer = self._render_docx(full_syllabus or syllabus)
             docx_bytes = buffer.getvalue()
             DocxCacheService.set_docx_bytes(cache_key, docx_bytes)
             response = HttpResponse(

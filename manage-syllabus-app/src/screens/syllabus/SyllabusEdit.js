@@ -18,8 +18,8 @@ import {
   SaveOutlined,
 } from "@ant-design/icons";
 import {authApis, endpoints} from "../../config/Apis";
-import cookies from "react-cookies";
 import {MyUserContext} from "../../config/contexts/MyContext";
+import {useNotifications} from "../../config/contexts/NotificationContext";
 import MySpinner from "../../components/common/LoadingSpinner";
 import MainSectionForm from "./MainSectionForm";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
@@ -65,6 +65,8 @@ const SyllabusEdit = () => {
   const [unapproveReason, setUnapproveReason] = useState("");
   const [leaderSignature, setLeaderSignature] = useState(null);
   const [user] = useContext(MyUserContext);
+  const notificationCtx = useNotifications();
+  const subscribeSseEvent = notificationCtx?.subscribeSseEvent;
   const templateIdRef = useRef(null);
 
   const isFacultyLeader =
@@ -322,12 +324,7 @@ const SyllabusEdit = () => {
   };
 
   useEffect(() => {
-    const BASE_URL = process.env.REACT_APP_BASE_URL;
-    const token = cookies.load("token");
-    if (!token) return;
-    const eventSource = new EventSource(
-      `${BASE_URL}${endpoints["sse/sync-stream/"]}?token=${encodeURIComponent(token)}`,
-    );
+    if (!subscribeSseEvent) return undefined;
     const SYNC_NOTIFICATION_KEY = "template_sync_completed";
 
     const handleReloadFromNotification = async () => {
@@ -343,9 +340,8 @@ const SyllabusEdit = () => {
       }
     };
 
-    eventSource.onmessage = (event) => {
-      if (!event?.data) return;
-      const data = JSON.parse(event.data);
+    const handleSsePayload = (data) => {
+      if (!data || typeof data !== "object") return;
 
       if (data.action === "sync_completed") {
         const currentTplId = templateIdRef.current;
@@ -396,16 +392,16 @@ const SyllabusEdit = () => {
           description: `Chuyên viên vừa cập nhật mẫu "${data.template_name || ""}". Giao diện đã được tự động làm mới.`,
           duration: 5,
         });
-        return;
       }
     };
 
+    const unsubscribe = subscribeSseEvent(handleSsePayload);
     return () => {
       notifyApi.destroy(SYNC_NOTIFICATION_KEY);
-      eventSource.close();
+      unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [syllabusId]);
+  }, [syllabusId, subscribeSseEvent]);
 
   useEffect(() => {
     if (syllabusId) {

@@ -36,6 +36,9 @@ class TemplateBlockSyncService:
         sub_sections = list(
             TemplateSubSection.objects.filter(
                 main_section__template=template
+            ).select_related(
+                "templatetablesubsection",
+                "templateselectionsubsection",
             ).order_by("main_section__position", "position", "id")
         )
 
@@ -50,7 +53,11 @@ class TemplateBlockSyncService:
 
             cls._soft_delete_orphans(existing_blocks, active_block_ids)
 
-        return list(TemplateBlock.objects.filter(template=template, is_active=True).order_by("position"))
+        return list(
+            TemplateBlock.objects.filter(template=template, is_active=True)
+            .select_related("sub_section__templatetablesubsection")
+            .order_by("position")
+        )
 
     @staticmethod
     def _index_existing_blocks(existing_blocks: list[TemplateBlock]) -> dict[str, TemplateBlock]:
