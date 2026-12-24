@@ -4,7 +4,7 @@ class TemplateStyleService {
 
   static async getStyleConfig(templateId) {
     if (!templateId) {
-      throw new Error("Template ID không hợp lệ.");
+      throw new Error("Mã đề cương mẫu không hợp lệ.");
     }
     const response = await authApis().get(
       endpoints["template-style-config"](templateId),
@@ -14,7 +14,7 @@ class TemplateStyleService {
 
   static async saveDraftStyle(templateId, blockLayout, options = {}) {
     if (!templateId || !blockLayout) {
-      throw new Error("Thiếu template ID hoặc dữ liệu cấu hình style.");
+      throw new Error("Thiếu mã đề cương mẫu hoặc dữ liệu cấu hình định dạng.");
     }
     const payload = { block_layout: blockLayout };
     if (options.notify) {
@@ -32,7 +32,7 @@ class TemplateStyleService {
 
   static async publishStyle(templateId, blockLayout) {
     if (!templateId || !blockLayout) {
-      throw new Error("Thiếu template ID hoặc dữ liệu cấu hình style.");
+      throw new Error("Thiếu mã đề cương mẫu hoặc dữ liệu cấu hình định dạng.");
     }
     const response = await authApis().post(
       endpoints["template-publish-style"](templateId),
@@ -43,7 +43,7 @@ class TemplateStyleService {
 
   static async uploadAndCleanDocx(templateId, file) {
     if (!templateId || !file) {
-      throw new Error("Thiếu template ID hoặc file DOCX.");
+      throw new Error("Thiếu mã đề cương mẫu hoặc tệp Word (.docx).");
     }
     const formData = new FormData();
     formData.append("file", file);
@@ -62,7 +62,7 @@ class TemplateStyleService {
 
   static async previewStyle(templateId, blockLayout = null, syllabusId = null) {
     if (!templateId) {
-      throw new Error("Template ID không hợp lệ.");
+      throw new Error("Mã đề cương mẫu không hợp lệ.");
     }
     const payload = {};
     if (syllabusId) {
@@ -80,7 +80,7 @@ class TemplateStyleService {
 
   static async updateMainSectionStyle(templateId, msId, styleConfig) {
     if (!templateId || !msId) {
-      throw new Error("Template ID hoặc MainSection ID không hợp lệ.");
+      throw new Error("Mã đề cương mẫu hoặc mã phần lớn không hợp lệ.");
     }
     const response = await authApis().patch(
       endpoints["template-main-section-style"](templateId, msId),

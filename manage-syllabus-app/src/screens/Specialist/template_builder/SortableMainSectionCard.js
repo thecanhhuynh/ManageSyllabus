@@ -75,9 +75,8 @@ const SortableMainSectionCard = ({
   const subs = section.sub_sections || [];
   const hasProtectedBlock = subs.some((sub) => {
     const matched = blockMap[`sub_${sub.id}`] || blockMap[sub.code] || blockMap[sub.name];
-    const resolvedType = (matched?.block_type || sub.type || "").toLowerCase();
     const resolvedCode = String(sub.code || matched?.config?.code || matched?.code || "").trim();
-    return resolvedType === "reference" || PROTECTED_SYSTEM_CODES.has(resolvedCode);
+    return PROTECTED_SYSTEM_CODES.has(resolvedCode);
   });
 
   return (
@@ -104,8 +103,7 @@ const SortableMainSectionCard = ({
               onChange={handleChange}
               onBlur={handleBlur}
               onKeyDown={handleKeyDown}
-              variant="borderless"
-              className="text-[15px] flex-1 max-w-2xl bg-transparent hover:bg-slate-50 focus:bg-white rounded-md px-2 py-1 uppercase"
+              className="text-[15px] flex-1 max-w-2xl uppercase"
               style={{
                 fontFamily: sectionStyle.font_name || "inherit",
                 fontSize: sectionStyle.font_size_pt ? `${sectionStyle.font_size_pt}pt` : undefined,

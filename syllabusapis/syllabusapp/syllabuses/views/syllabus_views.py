@@ -5,6 +5,9 @@ from django.http import HttpResponse
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from handlers.block_style_renderer import BlockStyleDocxRenderer
+from handlers.block_style_validator import (
+    get_default_block_layout as _default_block_layout,
+)
 from handlers.renderer import SyllabusDocxRenderer
 from handlers.shell_renderer import ShellDocxRenderer
 from rest_framework import (
@@ -16,6 +19,8 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from services.distributed_lock import RedisDistributedLock
+from services.docx_cache_service import DocxCacheService
 from services.notify_service import NotifyService
 from syllabuses import perms
 from syllabuses.filters import SyllabusFilter
@@ -39,11 +44,10 @@ from syllabuses.throttles import (
     WriteGreedyThrottle,
 )
 
-
 class SyllabusView(viewsets.ModelViewSet):
     throttle_classes = [ReadGreedyThrottle, WriteGreedyThrottle]
     queryset = Syllabus.objects.select_related(
-        'subject', 'faculty', 'lecturer__user', 'approved_by'
+        'subject__credit', 'faculty', 'lecturer__user', 'lecturer__faculty', 'approved_by', 'template'
     ).prefetch_related('training_programs').all().order_by("-created_date")
     pagination_class = SyllabusPagination
     filter_backends = [DjangoFilterBackend]
@@ -63,11 +67,20 @@ class SyllabusView(viewsets.ModelViewSet):
         return [permissions.IsAuthenticated()]
 
     def get_queryset(self):
-        """Lọc danh sách đề cương theo quyền truy cập của người dùng."""
+        """Lọc danh sách đề cương theo quyền truy cập và prefetch sâu khi xem chi tiết."""
         query = self.queryset
         user = self.request.user
         if not user.is_authenticated:
             return query.none()
+        if self.action in ['retrieve', 'update', 'partial_update']:
+            query = query.prefetch_related(
+                'main_sections__sub_sections__textsubsection',
+                'main_sections__sub_sections__selectionsubsection__attribute_group',
+                'main_sections__sub_sections__selectionsubsection__selected_values__attribute_group',
+                'main_sections__sub_sections__referencesubsection',
+                'main_sections__sub_sections__tablesubsection',
+                'signatures',
+            )
         if user.is_superuser or getattr(user, 'user_role', None) in ['admin', 'specialist']:
             return query
         lecturer = getattr(user, 'lecturer_profile', None)
@@ -75,9 +88,21 @@ class SyllabusView(viewsets.ModelViewSet):
             return query.filter(Q(lecturer__user=user) | Q(faculty_id=lecturer.faculty_id))
         return query.filter(lecturer__user=user)
 
+    def _can_edit_syllabus(self, user, syllabus) -> bool:
+        """Kiểm tra người dùng có quyền chỉnh sửa nội dung đề cương hay không."""
+        if user.is_superuser or getattr(user, 'user_role', None) in ['admin', 'specialist']:
+            return True
+        lecturer_user_id = getattr(getattr(syllabus, 'lecturer', None), 'user_id', None)
+        return lecturer_user_id == user.id
+
     def perform_update(self, serializer):
-        """Kiểm tra trạng thái duyệt, hạn biên soạn và lưu lịch sử chỉnh sửa."""
+        """Kiểm tra quyền sở hữu, trạng thái duyệt, hạn biên soạn và lưu lịch sử chỉnh sửa."""
         instance = serializer.instance
+        if instance and not self._can_edit_syllabus(self.request.user, instance):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied(
+                "Người phê duyệt không có quyền chỉnh sửa nội dung đề cương của giảng viên."
+            )
         if instance and instance.is_approved:
             from rest_framework.exceptions import ValidationError
             raise ValidationError(
@@ -95,7 +120,19 @@ class SyllabusView(viewsets.ModelViewSet):
         user = self.request.user
         time_str = timezone.localtime().strftime('%H:%M %d/%m/%Y')
         edit_msg = f"{user.last_name} {user.first_name} đã chỉnh sửa lúc {time_str}"
-        serializer.save(edit_date=edit_msg)
+
+        old_user_id = getattr(getattr(instance, 'lecturer', None), 'user_id', None)
+        old_start = instance.start_date_edition if instance else None
+        old_end = instance.end_date_edition if instance else None
+
+        syllabus = serializer.save(edit_date=edit_msg)
+
+        new_user_id = getattr(getattr(syllabus, 'lecturer', None), 'user_id', None)
+
+        if new_user_id != old_user_id:
+            NotifyService.notify_syllabus_assignment_changed(syllabus, old_user_id=old_user_id, new_user_id=new_user_id)
+        if syllabus.start_date_edition != old_start or syllabus.end_date_edition != old_end:
+            NotifyService.notify_syllabus_deadline_updated(syllabus=syllabus)
 
     @action(detail=False, methods=['patch'], url_path='bulk-update-deadlines')
     def bulk_update_deadlines(self, request):
@@ -130,13 +167,16 @@ class SyllabusView(viewsets.ModelViewSet):
         msg = f"{user.last_name} {user.first_name} đã phân công deadline lúc {time_str}"
         Syllabus.objects.filter(id__in=ids).update(start_date_edition=start_date, end_date_edition=end_date,
                                                    edit_date=msg)
+        NotifyService.notify_bulk_deadlines_updated(syllabus_ids=ids)
         return Response({"msg": f"Đã cập nhật {len(ids)} đề cương."}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], url_path='clos')
     def get_clos(self, request, pk=None):
         """Trả về danh sách chuẩn đầu ra môn học (CLO) của đề cương."""
         syllabus = self.get_object()
-        clos = CourseLearningOutcome.objects.filter(course_objective__syllabus=syllabus)
+        clos = CourseLearningOutcome.objects.filter(
+            course_objective__syllabus=syllabus
+        ).select_related('course_objective')
 
         data = [{
             "id": clo.id,
@@ -179,7 +219,7 @@ class SyllabusView(viewsets.ModelViewSet):
             return Response([])
 
         if request.method == 'GET':
-            qs = CustomColumnValue.objects.filter(column__template=template)
+            qs = CustomColumnValue.objects.filter(column__template=template).select_related('column')
             table_code = request.query_params.get('table_code')
             object_id = request.query_params.get('object_id')
             if table_code:
@@ -187,6 +227,12 @@ class SyllabusView(viewsets.ModelViewSet):
             if object_id:
                 qs = qs.filter(object_id=str(object_id))
             return Response(CustomColumnValueSerializer(qs, many=True).data)
+
+        if not self._can_edit_syllabus(request.user, syllabus):
+            return Response(
+                {"err_msg": "Người phê duyệt không có quyền chỉnh sửa nội dung đề cương của giảng viên."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         items = request.data.get('values')
         if items is None and isinstance(request.data, list):
@@ -216,7 +262,7 @@ class SyllabusView(viewsets.ModelViewSet):
                 saved.append(obj)
 
         return Response({
-            'message': f'Đã lưu {len(saved)} giá trị tùy biến.',
+            'msg': f'Đã lưu {len(saved)} giá trị tùy biến.',
             'values': CustomColumnValueSerializer(saved, many=True).data,
         }, status=status.HTTP_200_OK)
 
@@ -259,7 +305,7 @@ class SyllabusView(viewsets.ModelViewSet):
             title=title,
         )
         if not sig:
-            return Response({'error': err}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'err_msg': err}, status=status.HTTP_400_BAD_REQUEST)
 
         from syllabuses.serializer import SyllabusSignatureSerializer
         return Response(SyllabusSignatureSerializer(sig).data, status=status.HTTP_200_OK)
@@ -268,39 +314,56 @@ class SyllabusView(viewsets.ModelViewSet):
             permission_classes=[permissions.IsAuthenticated])
     def approve_syllabus(self, request, pk=None):
         """Kiểm tra điều kiện hợp lệ và phê duyệt đề cương."""
+        with RedisDistributedLock(f"lock:syllabus_approve:{pk}", timeout=15) as lock:
+            if not lock.acquired:
+                return Response(
+                    {"err_msg": "Đề cương đang được xử lý duyệt, vui lòng thử lại."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            return self._execute_approve(request)
+
+    def _execute_approve(self, request):
+        """Thực thi kiểm tra nghiệp vụ và chuyển trạng thái phê duyệt đề cương."""
         syllabus = self.get_object()
         if not self._can_approve_syllabus(request.user, syllabus):
             return Response(
-                {"error": "Chỉ Lãnh đạo Khoa phụ trách hoặc Quản trị viên mới có quyền phê duyệt đề cương."},
+                {"err_msg": "Chỉ Lãnh đạo Khoa phụ trách hoặc Quản trị viên mới có quyền phê duyệt đề cương."},
                 status=status.HTTP_403_FORBIDDEN
             )
 
         is_admin = request.user.is_superuser or getattr(request.user, 'user_role', None) in ['admin', 'specialist']
         if not is_admin and syllabus.lecturer and syllabus.lecturer.user_id == request.user.id:
             return Response(
-                {"error": "Bạn là giảng viên biên soạn đề cương này nên không thể tự phê duyệt theo quy định BR-04. Vui lòng chuyển cho Lãnh đạo khác của Khoa phê duyệt."},
-                status=status.HTTP_400_BAD_REQUEST
+                {"err_msg": "Bạn là giảng viên biên soạn đề cương này nên không thể tự phê duyệt theo quy định BR-04. Vui lòng chuyển cho Lãnh đạo khác của Khoa phê duyệt."},
+                status=status.HTTP_403_FORBIDDEN
             )
 
+        from services.signature_service import SignatureService
         from syllabuses.models import TeachingSession, Assessment, Method, SyllabusSignature
-        if not TeachingSession.objects.filter(syllabus=syllabus).exists():
+
+        active_codes = SignatureService.get_syllabus_subsection_codes(syllabus)
+        has_schedule = SignatureService._has_section_code(active_codes, "teaching_sessions", "teaching_schedule")
+        has_assessment = SignatureService._has_section_code(active_codes, "assessment_method", "assessment_methods")
+
+        if has_schedule and not TeachingSession.objects.filter(syllabus=syllabus).exists():
             return Response(
-                {"error": "Đề cương chưa có Kế hoạch giảng dạy. Không thể phê duyệt."},
+                {"err_msg": "Đề cương chưa có Kế hoạch giảng dạy. Không thể phê duyệt."},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        if not Assessment.objects.filter(syllabus=syllabus).exists():
+        if has_assessment and not Assessment.objects.filter(syllabus=syllabus).exists():
             return Response(
-                {"error": "Đề cương chưa có Phương pháp đánh giá. Không thể phê duyệt."},
+                {"err_msg": "Đề cương chưa có Phương pháp đánh giá. Không thể phê duyệt."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        methods = Method.objects.filter(assessment__syllabus=syllabus)
-        total_weight = sum(m.weight for m in methods if m.weight is not None)
-        if not methods.exists() or total_weight != 100:
-            return Response(
-                {"error": f"Tổng trọng số các phương pháp đánh giá phải bằng đúng 100% theo quy định BR-02 (hiện tại: {total_weight}%). Không thể phê duyệt."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        if has_assessment:
+            methods = Method.objects.filter(assessment__syllabus=syllabus)
+            total_weight = sum(m.weight for m in methods if m.weight is not None)
+            if not methods.exists() or total_weight != 100:
+                return Response(
+                    {"err_msg": f"Tổng trọng số các phương pháp đánh giá phải bằng đúng 100% theo quy định BR-02 (hiện tại: {total_weight}%). Không thể phê duyệt."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
         has_lec_sig = SyllabusSignature.objects.filter(
             syllabus=syllabus,
@@ -309,7 +372,7 @@ class SyllabusView(viewsets.ModelViewSet):
         ).exists()
         if not has_lec_sig:
             return Response(
-                {"error": "Giảng viên biên soạn chưa ký số xác nhận đề cương. Vui lòng yêu cầu giảng viên ký số trước khi phê duyệt."},
+                {"err_msg": "Giảng viên biên soạn chưa ký số xác nhận đề cương. Vui lòng yêu cầu giảng viên ký số trước khi phê duyệt."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -322,7 +385,7 @@ class SyllabusView(viewsets.ModelViewSet):
             f'Đề cương "{syllabus.name}" đã được phê duyệt.',
         )
         return Response({
-            "message": "Phê duyệt đề cương thành công.",
+            "msg": "Phê duyệt đề cương thành công.",
             "status": syllabus.status,
             "approved_by": request.user.get_full_name() or request.user.username,
             "approved_date": syllabus.approved_date.strftime("%d/%m/%Y %H:%M")
@@ -332,10 +395,20 @@ class SyllabusView(viewsets.ModelViewSet):
             permission_classes=[permissions.IsAuthenticated])
     def unapprove_syllabus(self, request, pk=None):
         """Hủy phê duyệt đề cương, chuyển về Bản nháp và thông báo giảng viên."""
+        with RedisDistributedLock(f"lock:syllabus_approve:{pk}", timeout=15) as lock:
+            if not lock.acquired:
+                return Response(
+                    {"err_msg": "Đề cương đang được xử lý duyệt, vui lòng thử lại."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            return self._execute_unapprove(request)
+
+    def _execute_unapprove(self, request):
+        """Thực thi hủy phê duyệt đề cương và cập nhật trạng thái chữ ký."""
         syllabus = self.get_object()
         if not self._can_approve_syllabus(request.user, syllabus):
             return Response(
-                {"error": "Chỉ Lãnh đạo Khoa phụ trách hoặc Quản trị viên mới có quyền hủy phê duyệt đề cương."},
+                {"err_msg": "Chỉ Lãnh đạo Khoa phụ trách hoặc Quản trị viên mới có quyền hủy phê duyệt đề cương."},
                 status=status.HTTP_403_FORBIDDEN
             )
         reason = str(request.data.get('reason') or '').strip()
@@ -359,7 +432,7 @@ class SyllabusView(viewsets.ModelViewSet):
         )
 
         return Response({
-            "message": "Đã hủy phê duyệt, đề cương đã chuyển về trạng thái Bản nháp.",
+            "msg": "Đã hủy phê duyệt, đề cương đã chuyển về trạng thái Bản nháp.",
             "status": syllabus.status,
             "reason": reason
         }, status=status.HTTP_200_OK)
@@ -382,27 +455,61 @@ class ExportSyllabusDocxView(APIView):
 
     def get(self, request, syllabus_id):
         """Xuất file DOCX chính thức cho đề cương đã được phê duyệt."""
-        syllabus = Syllabus.objects.filter(id=syllabus_id).first()
+        syllabus = Syllabus.objects.select_related('template').filter(id=syllabus_id).first()
         if not syllabus:
             return HttpResponse("Không tìm thấy đề cương.", status=404)
 
         if not syllabus.is_approved:
             return HttpResponse(
-                "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất file ban hành chính thức.",
-                status=400,
+                "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất tệp ban hành chính thức.",
+                status=status.HTTP_409_CONFLICT,
                 content_type="text/plain; charset=utf-8"
             )
 
-        try:
-            buffer = self._render_docx(syllabus)
+        cache_key = DocxCacheService.build_export_key(syllabus, getattr(syllabus, 'template', None))
+        cached_bytes = DocxCacheService.get_docx_bytes(cache_key)
+        if cached_bytes is not None:
             response = HttpResponse(
-                buffer.getvalue(),
+                cached_bytes,
                 content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
             )
             response['Content-Disposition'] = f'attachment; filename="DeCuong_ChiTiet_{syllabus_id}.docx"'
+            response['X-Docx-Cache'] = 'HIT'
+            return response
+
+        try:
+            full_syllabus = (
+                Syllabus.objects.select_related(
+                    'subject__credit',
+                    'faculty',
+                    'lecturer__user',
+                    'lecturer__faculty',
+                    'approved_by',
+                    'template',
+                )
+                .prefetch_related(
+                    'training_programs',
+                    'main_sections__sub_sections__textsubsection',
+                    'main_sections__sub_sections__selectionsubsection__attribute_group',
+                    'main_sections__sub_sections__selectionsubsection__selected_values__attribute_group',
+                    'main_sections__sub_sections__referencesubsection',
+                    'main_sections__sub_sections__tablesubsection',
+                )
+                .filter(id=syllabus_id)
+                .first()
+            )
+            buffer = self._render_docx(full_syllabus or syllabus)
+            docx_bytes = buffer.getvalue()
+            DocxCacheService.set_docx_bytes(cache_key, docx_bytes)
+            response = HttpResponse(
+                docx_bytes,
+                content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            )
+            response['Content-Disposition'] = f'attachment; filename="DeCuong_ChiTiet_{syllabus_id}.docx"'
+            response['X-Docx-Cache'] = 'MISS'
             return response
         except Exception as e:
-            return HttpResponse(f"Đã xảy ra lỗi xuất file: {str(e)}", status=500)
+            return HttpResponse(f"Đã xảy ra lỗi khi xuất tệp: {str(e)}", status=500)
 
     @staticmethod
     def _render_docx(syllabus):

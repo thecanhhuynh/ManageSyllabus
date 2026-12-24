@@ -154,6 +154,66 @@ class TemplateEditNotifyUnitPositiveTestCase(TestCase):
             Notification.objects.filter(recipient=self.lecturer_user).exists()
         )
 
+    @patch("services.notify_service._redis_client")
+    def test_delete_template_notifies_lecturers_with_deleted_syllabus_name(self, mock_redis):
+        syl = Syllabus.objects.create(
+            name="De cuong bi xoa",
+            subject=self.subject,
+            lecturer=self.lecturer,
+            faculty=self.faculty,
+            template=self.active_template,
+        )
+        res = self.client.delete(f"/templates/{self.active_template.id}/")
+        self.assertEqual(res.status_code, 204)
+        self.assertFalse(Syllabus.objects.filter(id=syl.id).exists())
+        notif = Notification.objects.filter(recipient=self.lecturer_user).first()
+        self.assertIsNotNone(notif)
+        self.assertIn("De cuong bi xoa", notif.message)
+        self.assertIn("đã bị xóa", notif.message)
+        self.assertEqual(notif.redirect_url, "/")
+        mock_redis.publish.assert_called_once()
+
+    @patch("services.notify_service._redis_client")
+    def test_notify_published_endpoint_notifies_lecturers_with_new_syllabus_name(self, mock_redis):
+        syl = Syllabus.objects.create(
+            name="De cuong moi ban hanh",
+            subject=self.subject,
+            lecturer=self.lecturer,
+            faculty=self.faculty,
+            template=self.active_template,
+        )
+        res = self.client.post(f"/templates/{self.active_template.id}/notify-published/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["notified_count"], 1)
+        notif = Notification.objects.filter(recipient=self.lecturer_user).first()
+        self.assertIsNotNone(notif)
+        self.assertIn("De cuong moi ban hanh", notif.message)
+        self.assertIn("vừa được thêm mới", notif.message)
+        self.assertEqual(notif.redirect_url, f"/syllabuses/{syl.id}")
+        mock_redis.publish.assert_called_once()
+
+    def test_template_list_includes_syllabuses_and_publish_counts(self):
+        Syllabus.objects.create(
+            name="DC goc",
+            subject=self.subject,
+            lecturer=self.lecturer,
+            faculty=self.faculty,
+            template=self.active_template,
+        )
+        child_tpl = TemplateSyllabus.objects.create(
+            name="Mau con",
+            version="2.0",
+            is_active=False,
+            parent=self.active_template,
+        )
+        res = self.client.get("/templates/")
+        self.assertEqual(res.status_code, 200)
+        items = res.data.get("results", res.data)
+        by_id = {row["id"]: row for row in items}
+        self.assertEqual(by_id[self.active_template.id]["syllabuses_count"], 1)
+        self.assertEqual(by_id[child_tpl.id]["syllabuses_count"], 0)
+        self.assertEqual(by_id[child_tpl.id]["publish_syllabuses_count"], 1)
+
     def test_custom_column_generates_standard_key_allows_10_and_soft_deletes(self):
         for idx in range(9):
             CustomColumn.objects.create(

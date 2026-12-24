@@ -119,9 +119,22 @@ class SignatureService:
         missing.extend(cls._validate_content_sections(syllabus))
         return len(missing) == 0, missing
 
+    @staticmethod
+    def get_syllabus_subsection_codes(syllabus: Syllabus) -> set[str]:
+        """Lấy tập mã tiểu mục hiện có của đề cương (rỗng nếu là dữ liệu cũ chưa có section)."""
+        codes = syllabus.main_sections.values_list("sub_sections__code", flat=True)
+        return {str(c).strip() for c in codes if c}
+
+    @classmethod
+    def _has_section_code(cls, active_codes: set[str], *target_codes: str) -> bool:
+        """Kiểm tra đề cương có chứa một trong các mã tiểu mục hay không."""
+        if not active_codes:
+            return True
+        return any(code in active_codes for code in target_codes)
+
     @classmethod
     def _validate_reference_sections(cls, syllabus: Syllabus) -> list[str]:
-        """Kiểm tra các mục dữ liệu tham chiếu bắt buộc của đề cương."""
+        """Kiểm tra các mục dữ liệu tham chiếu có mặt trong biểu mẫu của đề cương."""
         from syllabuses.models import (
             CourseLearningOutcome,
             CourseObjective,
@@ -130,35 +143,48 @@ class SignatureService:
             TeachingSession,
         )
 
+        active_codes = cls.get_syllabus_subsection_codes(syllabus)
         missing = []
-        if not TeachingSession.objects.filter(syllabus=syllabus).exists():
-            missing.append("Kế hoạch giảng dạy (chưa có buổi học nào)")
 
-        methods = Method.objects.filter(assessment__syllabus=syllabus)
-        total_weight = sum(m.weight for m in methods if m.weight is not None)
-        if not methods.exists() or total_weight != 100:
-            missing.append(f"Phương pháp đánh giá (tổng trọng số = {total_weight}%, yêu cầu 100%)")
+        if cls._has_section_code(active_codes, "teaching_sessions", "teaching_schedule"):
+            if not TeachingSession.objects.filter(syllabus=syllabus).exists():
+                missing.append("Kế hoạch giảng dạy (chưa có buổi học nào)")
 
-        if not CourseObjective.objects.filter(syllabus=syllabus).exists():
-            missing.append("Mục tiêu môn học (CO)")
-        if not CourseLearningOutcome.objects.filter(course_objective__syllabus=syllabus).exists():
-            missing.append("Chuẩn đầu ra môn học (CLO)")
+        if cls._has_section_code(active_codes, "assessment_method", "assessment_methods"):
+            methods = Method.objects.filter(assessment__syllabus=syllabus)
+            total_weight = sum(m.weight for m in methods if m.weight is not None)
+            if not methods.exists() or total_weight != 100:
+                missing.append(f"Phương pháp đánh giá (tổng trọng số = {total_weight}%, yêu cầu 100%)")
 
-        credit = Credit.objects.filter(subject=syllabus.subject).first()
-        if not credit or (credit.number_theory + credit.number_practice <= 0):
-            missing.append("Số tín chỉ môn học")
+        if cls._has_section_code(active_codes, "objective_outcomes", "objectives_and_outcomes"):
+            if not CourseObjective.objects.filter(syllabus=syllabus).exists():
+                missing.append("Mục tiêu môn học (CO)")
 
-        if not syllabus.learning_materials_rel.exists():
-            missing.append("Tài liệu học tập / Giáo trình tham khảo")
+        if cls._has_section_code(active_codes, "course_learning_outcomes"):
+            if not CourseLearningOutcome.objects.filter(course_objective__syllabus=syllabus).exists():
+                missing.append("Chuẩn đầu ra môn học (CLO)")
+
+        if cls._has_section_code(active_codes, "credit"):
+            credit = Credit.objects.filter(subject=syllabus.subject).first()
+            if not credit or (credit.number_theory + credit.number_practice <= 0):
+                missing.append("Số tín chỉ môn học")
+
+        if cls._has_section_code(active_codes, "learning_material"):
+            if not syllabus.learning_materials_rel.exists():
+                missing.append("Tài liệu học tập / Giáo trình tham khảo")
+
         return missing
 
     @classmethod
     def _validate_content_sections(cls, syllabus: Syllabus) -> list[str]:
         """Kiểm tra nội dung tất cả tiểu mục trong các mục chính đề cương."""
-        from syllabuses.models import SelectionSubSection, TableSubSection, TextSubSection
-
         missing = []
-        for ms in syllabus.main_sections.all():
+        main_sections = syllabus.main_sections.prefetch_related(
+            "sub_sections__textsubsection",
+            "sub_sections__selectionsubsection__selected_values",
+            "sub_sections__tablesubsection",
+        ).all()
+        for ms in main_sections:
             for sub in ms.sub_sections.all():
                 item_err = cls._check_single_subsection(sub)
                 if item_err:
@@ -177,7 +203,7 @@ class SignatureService:
                 return f"Mục văn bản: {label}"
         if sub.type == "selection":
             sel = getattr(sub, "selectionsubsection", None) or SelectionSubSection.objects.filter(id=sub.id).first()
-            if not sel or not sel.selected_values.exists():
+            if not sel or not list(sel.selected_values.all()):
                 return f"Mục lựa chọn: {label}"
         if sub.type == "table":
             tbl = getattr(sub, "tablesubsection", None) or TableSubSection.objects.filter(id=sub.id).first()

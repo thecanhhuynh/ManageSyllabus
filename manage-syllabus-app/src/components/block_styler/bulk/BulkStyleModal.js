@@ -13,6 +13,7 @@ import {
 } from "antd";
 import { UndoOutlined } from "@ant-design/icons";
 import BlockService from "../../../services/blockService";
+import { getApiErrorMessage } from "../../../utils/apiMessage";
 import TemplateStyleService from "../../../services/templateStyleService";
 import StyleControls, { SpacingControls, ParagraphLayoutControls } from "../controls/StyleControls";
 
@@ -435,8 +436,21 @@ export const BulkSpacingModal = ({
   const effectiveBlocks = freshBlocks ?? blocks;
   const effectiveBlockLayout = freshBlockLayout ?? blockLayout;
   const namedStyles = effectiveBlockLayout?.named_styles || {};
-  const dbTitleBaseStyle = namedStyles.SYLLABUS_HEADING_2 || {};
-  const dbContentBaseStyle = namedStyles.SYLLABUS_BODY || {};
+  const dbTitleBaseStyle = namedStyles.SYLLABUS_HEADING_2 || {
+    font_name: "Times New Roman",
+    font_size_pt: 13,
+    alignment: "LEFT",
+    bold: true,
+  };
+  const dbContentBaseStyle = namedStyles.SYLLABUS_BODY || {
+    font_name: "Times New Roman",
+    font_size_pt: 13,
+    alignment: "JUSTIFY",
+    bold: false,
+    line_spacing: 1.15,
+    space_before_pt: 0,
+    space_after_pt: 6,
+  };
 
   const scopedBlocks = useMemo(
     () => getBlocksInScope(effectiveBlocks, mainSections, scope, scopeValue),
@@ -560,7 +574,7 @@ export const BulkSpacingModal = ({
       setPreviewData(res);
       if (res?.updated_count === 0) message.info("Không có tiểu mục nào khớp với phạm vi đã chọn.");
     } catch (err) {
-      message.error(err?.response?.data?.error || "Không thể xem trước.");
+      message.error(getApiErrorMessage(err, "Không thể xem trước."));
     } finally {
       setPreviewLoading(false);
     }
@@ -607,7 +621,7 @@ export const BulkSpacingModal = ({
       if (onApplied) onApplied(res, undoEntry);
       onClose();
     } catch (err) {
-      message.error(err?.response?.data?.error || "Áp dụng định dạng thất bại.");
+      message.error(getApiErrorMessage(err, "Áp dụng định dạng thất bại."));
     } finally {
       setApplyLoading(false);
     }
@@ -663,7 +677,7 @@ export const BulkSpacingModal = ({
           type="info"
           showIcon
           className="mb-3 rounded-[8px]"
-          message="Đã hoàn tác cấu hình trước đó lên form (chưa áp dụng vào dữ liệu hiện tại). Bấm «Áp dụng hàng loạt» nếu muốn lưu."
+          title="Đã hoàn tác cấu hình trước đó lên form (chưa áp dụng vào dữ liệu hiện tại). Bấm «Áp dụng hàng loạt» nếu muốn lưu."
         />
       )}
       <Form layout="vertical">
@@ -718,7 +732,7 @@ export const BulkSpacingModal = ({
             <Alert
               type="info"
               showIcon
-              message="Xóa các định dạng riêng của tiểu mục để trở về mặc định chung của Template (có thể Hoàn tác 1 bước)."
+              title="Xóa các định dạng riêng của tiểu mục để trở về mặc định chung của Template (có thể Hoàn tác 1 bước)."
             />
             <div className="flex flex-wrap items-center gap-6">
               <Checkbox checked={applyTitle} onChange={(e) => setApplyTitle(e.target.checked)}>

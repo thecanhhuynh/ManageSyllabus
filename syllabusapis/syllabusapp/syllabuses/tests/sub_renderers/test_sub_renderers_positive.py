@@ -1232,9 +1232,48 @@ class MaterialSubRendererIsolationTestCase(TestCase):
                 "• Giáo trình / Textbooks:",
                 "[1]. Giáo trình Python",
                 "• Tài liệu tham khảo / Other Materials:",
-                "[1]. Tài liệu tham khảo SQL",
+                "[2]. Tài liệu tham khảo SQL",
             ],
         )
+
+    def test_schedule_renderer_maps_material_indices_matching_material_section(self):
+        from handlers.renderers.complex.material_renderer import MaterialSubRenderer
+        from handlers.renderers.complex.schedule_renderer import ScheduleSubRenderer
+
+        doc = Document()
+        ctx = {}
+        materials_sub = {
+            "code": "learning_material",
+            "reference_data": [
+                {"id": 10, "name": "Giáo trình CTDL", "type_material": {"name": "Giáo trình"}},
+                {"id": 25, "name": "CLRS 4th", "type_material": {"name": "Tài liệu tham khảo"}},
+                {"id": 31, "name": "Sedgewick", "type_material": {"name": "Tài liệu tham khảo"}},
+            ],
+        }
+        MaterialSubRenderer().render(doc, materials_sub, ctx)
+
+        sched_sub = {
+            "code": "teaching_schedule",
+            "reference_data": [
+                {
+                    "schedule_group": {"name": "Sáng"},
+                    "teaching_sessions": [
+                        {
+                            "session_no": 1,
+                            "content": "Chương 1",
+                            "learning_materials": [
+                                {"id": 31, "name": "Sedgewick"},
+                                {"id": 25, "name": "CLRS 4th"},
+                            ],
+                        }
+                    ],
+                }
+            ],
+        }
+        ScheduleSubRenderer().render(doc, sched_sub, ctx)
+        tbl = doc.tables[-1]
+        data_row = tbl.rows[4]
+        self.assertEqual(data_row.cells[-1].text, "[3][2]")
 
 
 

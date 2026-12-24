@@ -18,12 +18,47 @@ const extractHexColor = (color) => {
   return String(color).toUpperCase();
 };
 
+const BASE_LINE_SPACING_OPTIONS = [
+  { label: "1.0", value: 1.0 },
+  { label: "1.15", value: 1.15 },
+  { label: "1.5", value: 1.5 },
+  { label: "2.0", value: 2.0 },
+];
+
+const buildLineSpacingOptions = (activeVal, defaultVal) => {
+  const options = [...BASE_LINE_SPACING_OPTIONS];
+  const extras = [defaultVal, activeVal]
+    .map((v) => Number(v))
+    .filter((v) => Number.isFinite(v) && v > 0);
+
+  extras.forEach((num) => {
+    if (options.some((opt) => Math.abs(opt.value - num) < 0.001)) return;
+    const isTemplateDefault =
+      Number.isFinite(Number(defaultVal)) && Math.abs(Number(defaultVal) - num) < 0.001;
+    options.push({
+      label: isTemplateDefault ? `${num} (Mặc định)` : String(num),
+      value: num,
+    });
+  });
+
+  return options.sort((a, b) => a.value - b.value);
+};
+
 export const SpacingControls = ({
   style = {},
   defaultStyle = {},
   onUpdate,
   neutralEmpty = false,
-}) => (
+}) => {
+  const effectiveLineSpacing = neutralEmpty
+    ? (style.line_spacing ?? undefined)
+    : (style.line_spacing || defaultStyle.line_spacing || 1.15);
+  const lineSpacingOptions = buildLineSpacingOptions(
+    effectiveLineSpacing,
+    defaultStyle.line_spacing,
+  );
+
+  return (
   <div className="space-y-2 pt-2 border-t border-gray-200 mt-2">
     <div className="text-xs font-semibold text-gray-700">Khoảng cách:</div>
     <div className="grid grid-cols-3 gap-2">
@@ -39,17 +74,8 @@ export const SpacingControls = ({
           style={{ opacity: style.line_spacing ? 1 : 0.65 }}
           allowClear={neutralEmpty}
           placeholder={neutralEmpty ? "Mặc định" : undefined}
-          value={
-            neutralEmpty
-              ? (style.line_spacing ?? undefined)
-              : (style.line_spacing || defaultStyle.line_spacing || 1.15)
-          }
-          options={[
-            { label: "1.0", value: 1.0 },
-            { label: "1.15", value: 1.15 },
-            { label: "1.5", value: 1.5 },
-            { label: "2.0", value: 2.0 },
-          ]}
+          value={effectiveLineSpacing}
+          options={lineSpacingOptions}
           onChange={(val) => onUpdate("line_spacing", val)}
         />
       </div>
@@ -101,7 +127,8 @@ export const SpacingControls = ({
       </div>
     </div>
   </div>
-);
+  );
+};
 
 export const ParagraphLayoutControls = ({
   style = {},

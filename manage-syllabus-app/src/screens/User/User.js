@@ -33,6 +33,7 @@ import MySpinner from "../../components/common/LoadingSpinner";
 import LazySelect from "../../components/common/LazySelect";
 import CleanInput from "../../components/common/CleanInput";
 import { cleanFormData } from "../../utils/stringUtils";
+import { getApiErrorMessage, getApiSuccessMessage } from "../../utils/apiMessage";
 
 const FACULTY_ROLE_MAP = {
   dean: { label: "Trưởng khoa", color: "volcano" },
@@ -267,7 +268,7 @@ const User = () => {
       }
     } catch (err) {
       console.error(err);
-      message.error("Lỗi khi lưu chữ ký cá nhân!");
+      message.error(getApiErrorMessage(err, "Lỗi khi lưu chữ ký cá nhân!"));
     } finally {
       setSignatureLoading(false);
       setSignatureModalOpen(false);
@@ -282,7 +283,7 @@ const User = () => {
       message.success("Đã xóa chữ ký cá nhân.");
     } catch (err) {
       console.error(err);
-      message.error("Lỗi khi xóa chữ ký cá nhân!");
+      message.error(getApiErrorMessage(err, "Lỗi khi xóa chữ ký cá nhân!"));
     } finally {
       setSignatureLoading(false);
     }
@@ -310,12 +311,11 @@ const User = () => {
         old_password: values.old_password,
         new_password: values.new_password,
       });
-      message.success(res.data?.message || "Đổi mật khẩu thành công!");
+      message.success(getApiSuccessMessage(res, "Đổi mật khẩu thành công!"));
       setPasswordModalOpen(false);
       passwordForm.resetFields();
     } catch (err) {
-      const errMsg = err?.response?.data?.error || "Đổi mật khẩu thất bại!";
-      message.error(typeof errMsg === "string" ? errMsg : JSON.stringify(errMsg));
+      message.error(getApiErrorMessage(err, "Đổi mật khẩu thất bại!"));
     } finally {
       setPasswordLoading(false);
     }
@@ -348,7 +348,7 @@ const User = () => {
       }
     } catch (err) {
       console.error(err);
-      message.error("Lỗi khi tải lên ảnh đại diện!");
+      message.error(getApiErrorMessage(err, "Lỗi khi tải lên ảnh đại diện!"));
     } finally {
       setAvatarUploading(false);
     }
@@ -366,7 +366,7 @@ const User = () => {
       }
     } catch (error) {
       console.error(error);
-      message.error("Có lỗi xảy ra khi lưu thông tin!");
+      message.error(getApiErrorMessage(error, "Có lỗi xảy ra khi lưu thông tin!"));
     } finally {
       setSubmitLoading(false);
     }
@@ -669,7 +669,7 @@ const User = () => {
           setPasswordModalOpen(false);
           passwordForm.resetFields();
         }}
-        destroyOnClose
+        destroyOnHidden
         footer={
           <div className="flex items-center justify-end gap-2 pt-2">
             <Button

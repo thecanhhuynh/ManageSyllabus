@@ -41,6 +41,7 @@ export const endpoints = {
   "publish-template": (templateId) => `/publish-template/${templateId}`,
   "template-style-config": (templateId) => `/templates/${templateId}/style-config/`,
   "template-publish-style": (templateId) => `/templates/${templateId}/publish-style/`,
+  "template-notify-published": (templateId) => `/templates/${templateId}/notify-published/`,
   "template-upload-docx": (templateId) => `/templates/${templateId}/upload-docx/`,
   "template-preview": (templateId) => `/templates/${templateId}/preview/`,
   "template-blocks": (templateId) => `/templates/${templateId}/blocks/`,
@@ -148,6 +149,7 @@ export const authApis = () => {
 
   const instance = axios.create({
     baseURL: process.env.REACT_APP_BASE_URL,
+    timeout: 30000,
     headers,
   });
 
@@ -200,6 +202,7 @@ export {CLIENT_ID, CLIENT_SECRET};
 export const springApi = () => {
   const instance = axios.create({
     baseURL: process.env.REACT_APP_SPRING_API_URL,
+    timeout: 60000,
   });
 
   instance.interceptors.request.use(

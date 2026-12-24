@@ -9,7 +9,7 @@ import {
 } from "antd";
 import { StatusTag, SuccessAlert, WarningAlert } from "../../components/common";
 import {useEffect, useState, useRef, useContext, useTransition} from "react";
-import {useParams} from "react-router-dom";
+import {useParams, useSearchParams} from "react-router-dom";
 import {
   CheckCircleOutlined,
   FileWordOutlined,
@@ -18,13 +18,14 @@ import {
   SaveOutlined,
 } from "@ant-design/icons";
 import {authApis, endpoints} from "../../config/Apis";
-import cookies from "react-cookies";
 import {MyUserContext} from "../../config/contexts/MyContext";
+import {useNotifications} from "../../config/contexts/NotificationContext";
 import MySpinner from "../../components/common/LoadingSpinner";
 import MainSectionForm from "./MainSectionForm";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
 import CustomColumnService from "../../services/customColumnService";
 import SignatureService from "../../services/signatureService";
+import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
 import SignaturePadModal from "../../components/signature/SignaturePadModal";
 import {resolveMediaUrl} from "../../utils/mediaUtils";
 
@@ -34,6 +35,7 @@ import {resolveMediaUrl} from "../../utils/mediaUtils";
 const SyllabusEdit = () => {
   const [notifyApi, notifyContextHolder] = notification.useNotification();
   const params = useParams();
+  const [searchParams] = useSearchParams();
   const syllabusId = params.syllabusId;
   const [loading, setLoading] = useState(true);
   const [syllabusData, setSyllabusData] = useState({});
@@ -63,6 +65,8 @@ const SyllabusEdit = () => {
   const [unapproveReason, setUnapproveReason] = useState("");
   const [leaderSignature, setLeaderSignature] = useState(null);
   const [user] = useContext(MyUserContext);
+  const notificationCtx = useNotifications();
+  const subscribeSseEvent = notificationCtx?.subscribeSseEvent;
   const templateIdRef = useRef(null);
 
   const isFacultyLeader =
@@ -86,9 +90,15 @@ const SyllabusEdit = () => {
     syllabusData?.approved_by,
   );
   const isSubmitted = syllabusData?.status === "Submitted";
-  const isReadOnly = isApproved || isSubmitted;
+  const isApproverPreview =
+    searchParams.get("preview") === "1" ||
+    Boolean(isFacultyLeader && !isSelfAuthored && !isAdmin);
+  const isReadOnly = isApproved || isSubmitted || isApproverPreview;
   const canSignAndSubmit =
-    (isSelfAuthored || isAdmin) && !isApproved && !isSubmitted;
+    (isSelfAuthored || isAdmin) &&
+    !isApproved &&
+    !isSubmitted &&
+    !isApproverPreview;
 
   /**
    * Kiểm tra điều kiện hoàn thiện nội dung đề cương trước khi mở modal ký xác nhận và nộp duyệt.
@@ -120,18 +130,18 @@ const SyllabusEdit = () => {
   const handleConfirmSignAndSubmit = async (sigData) => {
     try {
       setSigning(true);
-      await SignatureService.signSyllabus(syllabusId, {
+      const res = await SignatureService.signSyllabus(syllabusId, {
         role: "lecturer",
         signature_image: sigData,
       });
-      message.success("Ký xác nhận và nộp duyệt đề cương thành công!");
+      message.success(
+        getApiSuccessMessage(res, "Ký xác nhận và nộp duyệt đề cương thành công!"),
+      );
       setSignModalOpen(false);
       await loadSyllabusDetail(syllabusId);
     } catch (err) {
       console.error(err);
-      message.error(
-        err?.response?.data?.error || "Lỗi khi ký và nộp duyệt đề cương!",
-      );
+      message.error(getApiErrorMessage(err, "Lỗi khi ký và nộp duyệt đề cương!"));
     } finally {
       setSigning(false);
     }
@@ -153,15 +163,15 @@ const SyllabusEdit = () => {
   const handleApproveSyllabus = async () => {
     try {
       setApproving(true);
-      await SignatureService.approveSyllabus(syllabusId);
-      message.success("Phê duyệt đề cương thành công!");
+      const res = await SignatureService.approveSyllabus(syllabusId);
+      message.success(
+        getApiSuccessMessage(res, "Phê duyệt đề cương thành công!"),
+      );
       setApproveModalOpen(false);
       await loadSyllabusDetail(syllabusId);
     } catch (err) {
       console.error(err);
-      message.error(
-        err?.response?.data?.error || "Lỗi khi phê duyệt đề cương!",
-      );
+      message.error(getApiErrorMessage(err, "Lỗi khi phê duyệt đề cương!"));
     } finally {
       setApproving(false);
     }
@@ -177,21 +187,22 @@ const SyllabusEdit = () => {
     }
     try {
       setUnapproving(true);
-      await SignatureService.unapproveSyllabus(
+      const res = await SignatureService.unapproveSyllabus(
         syllabusId,
         unapproveReason.trim(),
       );
       message.success(
-        "Đã hủy phê duyệt, đề cương đã chuyển về Bản nháp để chỉnh sửa.",
+        getApiSuccessMessage(
+          res,
+          "Đã hủy phê duyệt, đề cương đã chuyển về Bản nháp để chỉnh sửa.",
+        ),
       );
       setUnapproveModalOpen(false);
       setUnapproveReason("");
       await loadSyllabusDetail(syllabusId);
     } catch (err) {
       console.error(err);
-      message.error(
-        err?.response?.data?.error || "Lỗi khi hủy phê duyệt đề cương!",
-      );
+      message.error(getApiErrorMessage(err, "Lỗi khi hủy phê duyệt đề cương!"));
     } finally {
       setUnapproving(false);
     }
@@ -203,14 +214,14 @@ const SyllabusEdit = () => {
   const handleExportDocx = async () => {
     if (!isApproved) {
       message.warning(
-        "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất file chính thức.",
+        "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất tệp chính thức.",
       );
       return;
     }
     try {
       setExporting(true);
       message.loading({
-        content: "Đang tạo file Word...",
+        content: "Đang tạo tệp Word...",
         key: `export_${syllabusId}`,
       });
       const url = endpoints["export-docx"](syllabusId);
@@ -228,13 +239,13 @@ const SyllabusEdit = () => {
       link.parentNode.removeChild(link);
       window.URL.revokeObjectURL(downloadUrl);
       message.success({
-        content: "Đã tải file Word thành công!",
+        content: "Đã tải tệp Word thành công!",
         key: `export_${syllabusId}`,
       });
     } catch (err) {
       console.error(err);
       message.error({
-        content: "Lỗi khi xuất file docx!",
+        content: "Lỗi khi xuất tệp Word!",
         key: `export_${syllabusId}`,
       });
     } finally {
@@ -313,12 +324,7 @@ const SyllabusEdit = () => {
   };
 
   useEffect(() => {
-    const BASE_URL = process.env.REACT_APP_BASE_URL;
-    const token = cookies.load("token");
-    if (!token) return;
-    const eventSource = new EventSource(
-      `${BASE_URL}${endpoints["sse/sync-stream/"]}?token=${encodeURIComponent(token)}`,
-    );
+    if (!subscribeSseEvent) return undefined;
     const SYNC_NOTIFICATION_KEY = "template_sync_completed";
 
     const handleReloadFromNotification = async () => {
@@ -334,9 +340,8 @@ const SyllabusEdit = () => {
       }
     };
 
-    eventSource.onmessage = (event) => {
-      if (!event?.data) return;
-      const data = JSON.parse(event.data);
+    const handleSsePayload = (data) => {
+      if (!data || typeof data !== "object") return;
 
       if (data.action === "sync_completed") {
         const currentTplId = templateIdRef.current;
@@ -387,16 +392,16 @@ const SyllabusEdit = () => {
           description: `Chuyên viên vừa cập nhật mẫu "${data.template_name || ""}". Giao diện đã được tự động làm mới.`,
           duration: 5,
         });
-        return;
       }
     };
 
+    const unsubscribe = subscribeSseEvent(handleSsePayload);
     return () => {
       notifyApi.destroy(SYNC_NOTIFICATION_KEY);
-      eventSource.close();
+      unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [syllabusId]);
+  }, [syllabusId, subscribeSseEvent]);
 
   useEffect(() => {
     if (syllabusId) {
@@ -502,14 +507,16 @@ const SyllabusEdit = () => {
               </div>
 
               <div className="flex items-center flex-wrap gap-2.5">
-                <Button
-                  icon={<FileWordOutlined />}
-                  loading={exporting}
-                  onClick={handleExportDocx}
-                  className="h-9 px-4 rounded-lg font-medium"
-                >
-                  Xuất file Word
-                </Button>
+                {!isApproverPreview && (
+                  <Button
+                    icon={<FileWordOutlined />}
+                    loading={exporting}
+                    onClick={handleExportDocx}
+                    className="h-9 px-4 rounded-lg font-medium"
+                  >
+                    Xuất file Word
+                  </Button>
+                )}
 
                 {!isReadOnly && activeMainSection && (
                   <Button
@@ -600,7 +607,7 @@ const SyllabusEdit = () => {
           )}
 
           {activeMainSection && (
-            <Spin spinning={isSwitchingTab} tip="Đang chuyển mục...">
+            <Spin spinning={isSwitchingTab} description="Đang chuyển mục...">
               <MainSectionForm
                 ref={activeFormRef}
                 key={activeMainSection.id}

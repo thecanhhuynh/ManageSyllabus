@@ -45,13 +45,25 @@ export const NotificationProvider = ({ children, userOverride }) => {
   const [loadingMore, setLoadingMore] = useState(false);
 
   const isFetchingMoreRef = useRef(false);
+  const seenIdsRef = useRef(new Set());
+  const sseListenersRef = useRef(new Set());
+
+  const subscribeSseEvent = useCallback((listener) => {
+    if (typeof listener !== "function") return () => {};
+    sseListenersRef.current.add(listener);
+    return () => {
+      sseListenersRef.current.delete(listener);
+    };
+  }, []);
 
   const fetchFirstPage = useCallback(async () => {
     if (!userId) return;
     try {
       setLoading(true);
       const data = await NotificationService.getNotifications(1, PAGE_SIZE);
-      setItems(Array.isArray(data?.results) ? data.results : []);
+      const loaded = Array.isArray(data?.results) ? data.results : [];
+      seenIdsRef.current = new Set(loaded.map((item) => item?.id).filter((id) => id != null));
+      setItems(loaded);
       setUnreadCount(Number(data?.unread_count || 0));
       setPage(1);
       setHasMore(Boolean(data?.next));
@@ -70,6 +82,9 @@ export const NotificationProvider = ({ children, userOverride }) => {
       const nextPage = page + 1;
       const data = await NotificationService.getNotifications(nextPage, PAGE_SIZE);
       const nextItems = Array.isArray(data?.results) ? data.results : [];
+      nextItems.forEach((item) => {
+        if (item?.id != null) seenIdsRef.current.add(item.id);
+      });
       setItems((prev) => mergeUniqueNotifications(prev, nextItems, false));
       if (typeof data?.unread_count === "number") {
         setUnreadCount(data.unread_count);
@@ -86,6 +101,7 @@ export const NotificationProvider = ({ children, userOverride }) => {
 
   useEffect(() => {
     if (!userId) {
+      seenIdsRef.current = new Set();
       setItems([]);
       setUnreadCount(0);
       setPage(1);
@@ -105,27 +121,48 @@ export const NotificationProvider = ({ children, userOverride }) => {
     const es = new EventSource(streamUrl);
 
     es.onmessage = (event) => {
+      if (!event?.data) return;
+      let payload;
       try {
-        const payload = JSON.parse(event.data);
-        if (payload?.action !== "user_notification" || !payload.notification) {
-          return;
-        }
-        const incoming = payload.notification;
-        setItems((prev) => {
-          const exists = prev.some((x) => x.id === incoming.id);
-          if (!exists && !incoming.is_read) {
-            setUnreadCount((cnt) => cnt + 1);
-          }
-          return mergeUniqueNotifications(prev, [incoming], true);
-        });
-        notification.info({
-          title: "Thông báo mới",
-          description: incoming.message,
-          placement: "bottomRight",
-          duration: 4,
-        });
+        payload = JSON.parse(event.data);
       } catch {
-        // Bỏ qua payload SSE không hợp lệ
+        return;
+      }
+
+      sseListenersRef.current.forEach((listener) => {
+        try {
+          listener(payload);
+        } catch {
+          // Cô lập lỗi của từng subscriber để không làm gián đoạn luồng SSE chung
+        }
+      });
+
+      if (payload?.action !== "user_notification" || !payload.notification) {
+        return;
+      }
+      const incoming = payload.notification;
+      const isNewUnread =
+        incoming.id != null &&
+        !seenIdsRef.current.has(incoming.id) &&
+        !incoming.is_read;
+      if (incoming.id != null) {
+        seenIdsRef.current.add(incoming.id);
+      }
+      setItems((prev) => mergeUniqueNotifications(prev, [incoming], true));
+      if (isNewUnread) {
+        setUnreadCount((cnt) => cnt + 1);
+      }
+      notification.info({
+        title: "Thông báo mới",
+        description: incoming.message,
+        placement: "bottomRight",
+        duration: 4,
+      });
+    };
+
+    es.onerror = () => {
+      if (!cookies.load("token")) {
+        es.close();
       }
     };
 
@@ -167,6 +204,7 @@ export const NotificationProvider = ({ children, userOverride }) => {
       fetchNextPage,
       markAsRead,
       markAllAsRead,
+      subscribeSseEvent,
     }),
     [
       items,
@@ -178,6 +216,7 @@ export const NotificationProvider = ({ children, userOverride }) => {
       fetchNextPage,
       markAsRead,
       markAllAsRead,
+      subscribeSseEvent,
     ],
   );
 

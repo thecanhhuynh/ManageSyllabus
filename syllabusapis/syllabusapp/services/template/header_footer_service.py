@@ -40,14 +40,14 @@ class TemplateHeaderFooterService:
     def upload_logo(cls, template, logo_file) -> tuple[str | None, str | None]:
         """Kiểm tra, lưu file logo mới và dọn file logo cũ trong storage."""
         if not logo_file:
-            return None, "Thiếu file logo."
+            return None, "Vui lòng chọn tệp ảnh logo."
 
         ext = os.path.splitext(logo_file.name)[1].lower()
         if ext not in ALLOWED_LOGO_EXTENSIONS:
-            return None, f"Định dạng không hỗ trợ: {ext}."
+            return None, f"Định dạng ảnh không được hỗ trợ: {ext}."
 
         if logo_file.size > MAX_LOGO_SIZE_BYTES:
-            return None, "File quá lớn (max 5MB)."
+            return None, "Dung lượng tệp vượt quá giới hạn tối đa (5MB)."
 
         old_hf = cls.get_config(template)
         old_logo_url = old_hf.get("header", {}).get("logo_url") or old_hf.get("logo_url")

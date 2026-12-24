@@ -11,6 +11,7 @@ import {authApis, endpoints} from "../../config/Apis";
 import {useNavigate} from "react-router-dom";
 import CleanInput from "../../components/common/CleanInput";
 import {cleanFormData} from "../../utils/stringUtils";
+import {getApiErrorMessage} from "../../utils/apiMessage";
 
 /**
  * Trang quản lý danh mục các Khoa trong trường, hỗ trợ tìm kiếm, thêm và chỉnh sửa.
@@ -42,7 +43,7 @@ const FacultyManagement = () => {
       setTotal(res.data.count || (res.data.results ? res.data.results.length : 0));
       setPage(currentPage);
     } catch (err) {
-      message.error("Lỗi tải danh sách Khoa");
+      message.error(getApiErrorMessage(err, "Lỗi tải danh sách Khoa"));
     } finally {
       setLoading(false);
     }
@@ -72,7 +73,7 @@ const FacultyManagement = () => {
       setIsModalVisible(false);
       loadFaculties(page, searchText);
     } catch (err) {
-      message.error("Có lỗi xảy ra!");
+      message.error(getApiErrorMessage(err));
     }
   };
 
@@ -82,7 +83,7 @@ const FacultyManagement = () => {
       message.success("Xóa thành công!");
       loadFaculties();
     } catch (err) {
-      message.error("Lỗi xóa dữ liệu!");
+      message.error(getApiErrorMessage(err, "Lỗi xóa dữ liệu!"));
     }
   };
 

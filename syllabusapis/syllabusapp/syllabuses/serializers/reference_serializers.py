@@ -51,7 +51,7 @@ class CourseObjectiveSerializer(serializers.ModelSerializer):
 
 
 class CloPloAssociationSerializer(serializers.ModelSerializer):
-    plo_id = serializers.IntegerField(source='plo.id', read_only=True)
+    plo_id = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = CloPloAssociation

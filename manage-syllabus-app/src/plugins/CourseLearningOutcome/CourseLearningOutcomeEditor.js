@@ -36,11 +36,10 @@ const CloItemRow = ({
         </div>
         <TextArea
           autoSize={{minRows: 2, maxRows: 4}}
-          variant="borderless"
           placeholder="Thêm nội dung chuẩn đầu ra..."
           value={clo.content ?? ""}
           onChange={(e) => onContentChange(e.target.value)}
-          className="p-0 text-sm font-normal text-[#1f2937] bg-transparent resize-none focus:bg-white focus:p-2 focus:rounded-md transition-all flex-1"
+          className="text-sm font-normal text-[#1f2937] resize-none flex-1"
         />
         <div className="flex items-center gap-1 shrink-0">
           <Button

@@ -8,7 +8,6 @@ from django.views.decorators.csrf import csrf_exempt
 from django_filters.rest_framework import DjangoFilterBackend
 from oauth2_provider.views import TokenView
 from rest_framework import (
-    mixins,
     parsers,
     permissions,
     status,
@@ -40,18 +39,12 @@ from syllabuses.serializer import (
 from syllabuses.throttles import AuthIntervalThrottle
 
 
-class UserView(mixins.ListModelMixin,
-               mixins.RetrieveModelMixin,
-               mixins.CreateModelMixin,
-               mixins.UpdateModelMixin,
-               mixins.DestroyModelMixin,
-               viewsets.GenericViewSet):
+class UserView(viewsets.ModelViewSet):
     queryset = User.objects.all()
     pagination_class = UserPaginator
     parser_classes = [parsers.MultiPartParser, parsers.JSONParser]
     filter_backends = [DjangoFilterBackend]
     filterset_class = UserFilter
-    http_method_names = ['get', 'post', 'patch', 'put', 'delete']
 
     def get_queryset(self):
         """Trả về danh sách người dùng theo vai trò của tài khoản hiện tại."""
@@ -111,13 +104,13 @@ class UserView(mixins.ListModelMixin,
                 lecturer.signature_image.delete(save=False)
                 lecturer.signature_image = None
                 lecturer.save(update_fields=['signature_image'])
-            return Response({'signature_url': None}, status=status.HTTP_200_OK)
+            return Response(status=status.HTTP_204_NO_CONTENT)
 
         image_data = request.data.get('signature_image') or request.FILES.get('signature_image')
         from services.signature_service import SignatureService
         resolved = SignatureService.process_signature_image(image_data)
         if not resolved:
-            return Response({'error': 'Dữ liệu chữ ký không hợp lệ.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'err_msg': 'Dữ liệu chữ ký không hợp lệ.'}, status=status.HTTP_400_BAD_REQUEST)
 
         if lecturer.signature_image:
             lecturer.signature_image.delete(save=False)
@@ -145,17 +138,14 @@ class UserView(mixins.ListModelMixin,
         instance = self.get_object()
         if instance.id == request.user.id:
             return Response(
-                {"error": "Admin không thể tự vô hiệu hóa tài khoản của chính mình."},
-                status=status.HTTP_400_BAD_REQUEST
+                {"err_msg": "Quản trị viên không thể tự vô hiệu hóa tài khoản của chính mình."},
+                status=status.HTTP_403_FORBIDDEN
             )
 
         instance.is_active = False
         instance.active = False
         instance.save(update_fields=['is_active', 'active'])
-        return Response(
-            {"message": "Vô hiệu hóa tài khoản thành công."},
-            status=status.HTTP_200_OK
-        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['post'], url_path='activate', permission_classes=[perms.IsAdmin])
     def activate(self, request, pk=None):
@@ -165,7 +155,7 @@ class UserView(mixins.ListModelMixin,
         instance.active = True
         instance.save(update_fields=['is_active', 'active'])
         return Response(
-            {"message": "Kích hoạt tài khoản thành công."},
+            {"msg": "Kích hoạt tài khoản thành công."},
             status=status.HTTP_200_OK
         )
 
@@ -192,17 +182,17 @@ class UserView(mixins.ListModelMixin,
 
         if not old_password or not new_password:
             return Response(
-                {"error": "Vui lòng cung cấp mật khẩu cũ và mật khẩu mới."},
+                {"err_msg": "Vui lòng cung cấp mật khẩu cũ và mật khẩu mới."},
                 status=status.HTTP_400_BAD_REQUEST
             )
         if not user.check_password(old_password):
             return Response(
-                {"error": "Mật khẩu hiện tại không chính xác."},
+                {"err_msg": "Mật khẩu hiện tại không chính xác."},
                 status=status.HTTP_400_BAD_REQUEST
             )
         if old_password == new_password:
             return Response(
-                {"error": "Mật khẩu mới không được trùng với mật khẩu hiện tại."},
+                {"err_msg": "Mật khẩu mới không được trùng với mật khẩu hiện tại."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -211,15 +201,15 @@ class UserView(mixins.ListModelMixin,
             validate_password(new_password, user=user)
         except Exception as e:
             msg = list(e.messages)[0] if hasattr(e, 'messages') and e.messages else str(e)
-            return Response({"error": msg}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"err_msg": msg}, status=status.HTTP_400_BAD_REQUEST)
 
         user.set_password(new_password)
         user.save()
-        return Response({"message": "Đổi mật khẩu thành công."}, status=status.HTTP_200_OK)
+        return Response({"msg": "Đổi mật khẩu thành công."}, status=status.HTTP_200_OK)
 
 
 class LecturerView(viewsets.ReadOnlyModelViewSet):
-    queryset = Lecturer.objects.select_related('user', 'faculty').filter(user__is_active=True)
+    queryset = Lecturer.objects.select_related('user', 'faculty').filter(user__is_active=True).order_by('id')
     serializer_class = LecturerBasicSerializer
     pagination_class = LecturerPagination
     permission_classes = [permissions.IsAuthenticated]
@@ -252,19 +242,22 @@ class CustomOauth2TokenView(TokenView):
             if not clean_username:
                 return JsonResponse({
                     "error": "invalid_request",
-                    "error_description": "Tên đăng nhập không được để trống hoặc chỉ chứa khoảng trắng."
+                    "error_description": "Tên đăng nhập không được để trống hoặc chỉ chứa khoảng trắng.",
+                    "err_msg": "Tên đăng nhập không được để trống hoặc chỉ chứa khoảng trắng.",
                 }, status=400)
 
             if len(clean_username) < 3:
                 return JsonResponse({
                     "error": "invalid_request",
-                    "error_description": "Tên đăng nhập phải có ít nhất 3 ký tự."
+                    "error_description": "Tên đăng nhập phải có ít nhất 3 ký tự.",
+                    "err_msg": "Tên đăng nhập phải có ít nhất 3 ký tự.",
                 }, status=400)
 
             if not password:
                 return JsonResponse({
                     "error": "invalid_request",
-                    "error_description": "Mật khẩu không được để trống."
+                    "error_description": "Mật khẩu không được để trống.",
+                    "err_msg": "Mật khẩu không được để trống.",
                 }, status=400)
 
             request.POST._mutable = True

@@ -423,7 +423,7 @@ const SyllabusesProgram = () => {
         `${endpoints["syllabuses"]}bulk-update-deadlines/`,
         payload,
       );
-      message.success(`Đã cập nhật deadline cho ${finalIds.length} đề cương.`);
+      message.success(`Đã cập nhật thời hạn biên soạn cho ${finalIds.length} đề cương.`);
 
       await loadSyllabuses();
       setIsBulkModalOpen(false);
@@ -745,7 +745,7 @@ const SyllabusesProgram = () => {
           form.resetFields();
         }}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form layout="vertical" form={form} onFinish={handleCreateSyllabus}>
           <Form.Item
@@ -823,7 +823,7 @@ const SyllabusesProgram = () => {
         onCancel={() => setIsBulkModalOpen(false)}
         okText="Áp dụng"
         cancelText="Hủy"
-        destroyOnClose
+        destroyOnHidden
       >
         <div className="flex flex-col gap-4 mt-4">
           <div>
@@ -864,7 +864,7 @@ const SyllabusesProgram = () => {
         onCancel={() => setIsModalOpen(false)}
         footer={null}
         width={800}
-        destroyOnClose
+        destroyOnHidden
       >
         <div className="mb-4">
           <Input.Search

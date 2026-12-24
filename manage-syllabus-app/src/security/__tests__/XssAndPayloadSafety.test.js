@@ -41,10 +41,11 @@ describe("Security & XSS Payload Safety", () => {
       },
     });
 
-    const { container } = render(<LecturerInfoEditor item={{ code: "lecturer_info" }} />);
+    render(<LecturerInfoEditor item={{ code: "lecturer_info" }} />);
 
-    expect(container.querySelector("script")).toBeNull();
-    expect(container.querySelector("img")).toBeNull();
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(document.scripts.length).toBe(0);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(window.__xss).toBeUndefined();
     expect(screen.getByText(xssPayload)).toBeInTheDocument();
   });
@@ -72,10 +73,11 @@ describe("Security & XSS Payload Safety", () => {
       customValues: { 99: xssVal },
     });
 
-    const { container } = render(<CreditEditor item={{ code: "credit" }} />);
+    render(<CreditEditor item={{ code: "credit" }} />);
 
-    expect(container.querySelector("script")).toBeNull();
-    expect(container.querySelector("img")).toBeNull();
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(document.scripts.length).toBe(0);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByDisplayValue(xssVal)).toBeInTheDocument();
   });
 });

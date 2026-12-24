@@ -58,7 +58,7 @@ class TestBlockStyleValidator(TestCase):
         layout['section_display_types']['CREDITS'] = 'INVALID_TYPE'
         err = validate_block_layout(layout)
         self.assertIsNotNone(err)
-        self.assertIn("chỉ nhận 'TABLE' hoặc 'TEXT'", err)
+        self.assertIn("chỉ nhận dạng Bảng hoặc Văn bản", err)
 
     def test_invalid_symbol_style(self):
         from handlers.block_style_validator import get_default_block_layout, validate_block_layout
@@ -66,7 +66,21 @@ class TestBlockStyleValidator(TestCase):
         layout['symbol_style'] = 'TRIANGLE'
         err = validate_block_layout(layout)
         self.assertIsNotNone(err)
-        self.assertIn("chỉ nhận 'CHECKBOX' hoặc 'RADIO'", err)
+        self.assertIn("chỉ nhận dạng Ô đánh dấu hoặc Nút chọn tròn", err)
+
+    def test_missing_required_styles_returns_clear_vietnamese_message(self):
+        from handlers.block_style_validator import validate_block_layout
+        layout = {
+            "named_styles": {
+                "SYLLABUS_TITLE": {"word_style_id": "Title", "alignment": "CENTER"},
+            },
+        }
+        err = validate_block_layout(layout)
+        self.assertIsNotNone(err)
+        self.assertIn("Không thể ban hành đề cương mẫu", err)
+        self.assertIn("Nội dung văn bản", err)
+        self.assertIn("Tiêu đề mục chính", err)
+        self.assertNotIn("SYLLABUS_BODY", err)
 
 
 

@@ -114,7 +114,7 @@ const TemplatePickerModal = ({ open, mode = "studio", onClose, onSelectTemplate,
       open={open}
       onCancel={onClose}
       width={620}
-      destroyOnClose
+      destroyOnHidden
       title={
         <div className="pr-6">
           <div className="text-[16px] font-bold text-[#1f2937]">{config.title}</div>

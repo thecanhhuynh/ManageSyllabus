@@ -1,0 +1,85 @@
+{
+  "title": "ManageSyllabus - SSE Performance & Resource Monitoring",
+  "uid": "managesyllabus-sse-perf",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Active SSE Connections (Server Gauge)",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sse_active_connections", "legendFormat": "Active SSE" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "SSE Connection Attempts Rate by Status",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "rate(sse_connections_total[1m])", "legendFormat": "{{status}}" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Fan-out Events Emitted Per Second (EPS)",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum by (channel, action) (rate(sse_events_emitted_total[1m]))", "legendFormat": "{{channel}} / {{action}}" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Dropped Events Rate by Reason",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "rate(sse_events_dropped_total[1m])", "legendFormat": "{{reason}}" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Server Redis Publish Latency (P50 / P95 / P99)",
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum(rate(sse_publish_processing_seconds_bucket[1m])) by (le))", "legendFormat": "P50" },
+        { "expr": "histogram_quantile(0.95, sum(rate(sse_publish_processing_seconds_bucket[1m])) by (le))", "legendFormat": "P95" },
+        { "expr": "histogram_quantile(0.99, sum(rate(sse_publish_processing_seconds_bucket[1m])) by (le))", "legendFormat": "P99" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Redis Connected Clients & PubSub Channels",
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "redis_connected_clients", "legendFormat": "connected_clients" },
+        { "expr": "redis_pubsub_channels", "legendFormat": "pubsub_channels" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Process Open File Descriptors & Memory RSS (MB)",
+      "gridPos": { "x": 0, "y": 24, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "process_open_fds", "legendFormat": "open_fds" },
+        { "expr": "process_resident_memory_bytes / 1024 / 1024", "legendFormat": "RSS (MB)" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Container CPU Usage % (cAdvisor)",
+      "gridPos": { "x": 12, "y": 24, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[1m])) * 100", "legendFormat": "{{name}}" }
+      ]
+    }
+  ]
+}

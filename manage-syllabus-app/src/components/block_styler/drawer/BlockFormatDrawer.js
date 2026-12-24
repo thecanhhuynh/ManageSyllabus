@@ -685,7 +685,7 @@ export const BlockFormatDrawer = ({
       footer={null}
       closable={false}
       centered
-      destroyOnClose
+      destroyOnHidden
       width="min(94vw, 1340px)"
       styles={{body: {padding: 0, overflow: "hidden", borderRadius: 12}}}
     >
@@ -783,7 +783,7 @@ export const BlockFormatDrawer = ({
                 size="small"
                 onClick={() => {
                   setTitleStyle({});
-                  message.info("Đã khôi phục style Tiêu đề về mặc định.");
+                  message.info("Đã khôi phục định dạng tiêu đề về mặc định.");
                 }}
                 className="rounded-[6px] text-[12px]"
               >
@@ -793,7 +793,7 @@ export const BlockFormatDrawer = ({
                 size="small"
                 onClick={() => {
                   setContentStyle({});
-                  message.info("Đã khôi phục style Nội dung về mặc định.");
+                  message.info("Đã khôi phục định dạng nội dung về mặc định.");
                 }}
                 className="rounded-[6px] text-[12px]"
               >

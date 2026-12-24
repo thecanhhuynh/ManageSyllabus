@@ -72,7 +72,7 @@ public class TemplateCloneService {
     public void cloneOutlinesToNewTemplate(long templateId) {
         SyllabusCloneContext context = new SyllabusCloneContext();
         SyllabusesTemplatesyllabus currentTemplate = this.templateRepo.findById(templateId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy Template hiện tại"));
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đề cương mẫu hiện tại."));
         currentTemplate.setIsActive(true);
         this.templateRepo.save(currentTemplate);
 
@@ -81,7 +81,7 @@ public class TemplateCloneService {
         }
 
         SyllabusesTemplatesyllabus oldTemplate = this.templateRepo.findById(currentTemplate.getParentId().getId())
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy Template cũ"));
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đề cương mẫu gốc trước đó."));
 
         List<SyllabusesTemplatemainsection> newTemplateSections = this.templateMainRepo.findByTemplateIdOrderByPositionAsc(currentTemplate);
         List<SyllabusesSyllabus> syllabuses = this.syllabusRepo.findByTemplateId(oldTemplate);
@@ -217,7 +217,7 @@ public class TemplateCloneService {
         long actualTotal = this.subSectionRepo.countBySyllabus(newSyllabus);
         if (actualTotal != totalExpected) {
             throw new RuntimeException(String.format(
-                    "Lỗi Clone: Tổng số SubSection không khớp! Kỳ vọng: %d, Thực tế DB: %d",
+                    "Lỗi nhân bản đề cương: Tổng số tiểu mục không khớp! Kỳ vọng: %d, Thực tế: %d",
                     totalExpected, actualTotal));
         }
 
@@ -228,22 +228,22 @@ public class TemplateCloneService {
 
         if (actualText != expectedCounts.getOrDefault("text", 0)) {
             throw new RuntimeException(String.format(
-                    "Lỗi Clone: Thiếu bản ghi TextSubSection! Kỳ vọng: %d, Thực tế DB: %d",
+                    "Lỗi nhân bản đề cương: Thiếu dữ liệu tiểu mục văn bản! Kỳ vọng: %d, Thực tế: %d",
                     expectedCounts.get("text"), actualText));
         }
         if (actualSelection != expectedCounts.getOrDefault("selection", 0)) {
             throw new RuntimeException(String.format(
-                    "Lỗi Clone: Thiếu bản ghi SelectionSubSection! Kỳ vọng: %d, Thực tế DB: %d",
+                    "Lỗi nhân bản đề cương: Thiếu dữ liệu tiểu mục lựa chọn! Kỳ vọng: %d, Thực tế: %d",
                     expectedCounts.get("selection"), actualSelection));
         }
         if (actualTable != expectedCounts.getOrDefault("table", 0)) {
             throw new RuntimeException(String.format(
-                    "Lỗi Clone: Thiếu bản ghi TableSubSection! Kỳ vọng: %d, Thực tế DB: %d",
+                    "Lỗi nhân bản đề cương: Thiếu dữ liệu tiểu mục bảng! Kỳ vọng: %d, Thực tế: %d",
                     expectedCounts.get("table"), actualTable));
         }
         if (actualReference != expectedCounts.getOrDefault("reference", 0)) {
             throw new RuntimeException(String.format(
-                    "Lỗi Clone: Thiếu bản ghi ReferenceSubSection! Kỳ vọng: %d, Thực tế DB: %d",
+                    "Lỗi nhân bản đề cương: Thiếu dữ liệu tiểu mục tham chiếu! Kỳ vọng: %d, Thực tế: %d",
                     expectedCounts.get("reference"), actualReference));
         }
     }

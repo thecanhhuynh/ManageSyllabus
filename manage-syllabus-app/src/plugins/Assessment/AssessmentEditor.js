@@ -99,22 +99,20 @@ const AssessmentMethodRow = ({
     <tr className="border-b border-[#e2e8f0] hover:bg-[#f8fafc] transition-colors">
       <td className="px-3 py-2 align-top min-w-[280px] border-r border-[#e2e8f0]">
         <TextArea
-          variant="borderless"
           autoSize={{minRows: 1, maxRows: 6}}
           placeholder="VD: Chuyên cần & Bài tập thực hành trên lớp..."
           value={method.name ?? ""}
           onChange={(e) => onUpdateField("name", e.target.value)}
-          className="w-full resize-none px-2 py-1 text-[14px] text-[#1f2937] leading-relaxed hover:bg-slate-100/70 focus:bg-white rounded-md"
+          className="w-full resize-none text-[14px] text-[#1f2937] leading-relaxed"
         />
       </td>
       <td className="px-3 py-2 align-top min-w-[160px] w-[190px] border-r border-[#e2e8f0]">
         <TextArea
-          variant="borderless"
           autoSize={{minRows: 1, maxRows: 4}}
           placeholder="VD: Suốt học phần / 60 phút"
           value={method.time ?? ""}
           onChange={(e) => onUpdateField("time", e.target.value)}
-          className="w-full resize-none px-2 py-1 text-[13px] text-[#4b5563] leading-relaxed hover:bg-slate-100/70 focus:bg-white rounded-md"
+          className="w-full resize-none text-[13px] text-[#4b5563] leading-relaxed"
         />
       </td>
       <td className="px-3 py-2.5 align-top min-w-[230px] border-r border-[#e2e8f0]">
@@ -157,10 +155,9 @@ const AssessmentMethodRow = ({
               />
             ) : (
               <TextArea
-                variant="borderless"
                 autoSize={{minRows: 1, maxRows: 4}}
                 placeholder={`Nhập ${col.column_label}...`}
-                className="w-full resize-none px-2 py-1 rounded-md text-[13px] hover:bg-slate-100/70 focus:bg-white"
+                className="w-full resize-none text-[13px]"
                 value={val}
                 onChange={(e) => updateCustomValue(valKey, e.target.value)}
               />

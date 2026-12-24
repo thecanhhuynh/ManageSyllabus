@@ -231,7 +231,7 @@ class AuthUsersCatalogsEndpointPositiveTestCase(TestCase):
         self.client.force_authenticate(user=self.admin)
         grp_res = self.client.post(
             "/attribute-groups/",
-            data={"name": "Nhom Thuoc Tinh EP"},
+            data={"name": "Nhom Thuoc Tinh EP", "values": ["Gia tri khoi tao"]},
             format="json",
         )
         self.assertEqual(grp_res.status_code, 201)

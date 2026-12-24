@@ -21,6 +21,7 @@ import { WarningAlert } from "../../components/common";
 import { useAuth } from "../../config/contexts/MyContext";
 import { authApis, endpoints } from "../../config/Apis";
 import SignatureService from "../../services/signatureService";
+import { getApiErrorMessage, getApiSuccessMessage } from "../../utils/apiMessage";
 import { resolveMediaUrl } from "../../utils/mediaUtils";
 import MySpinner from "../../components/common/LoadingSpinner";
 import LazySelect from "../../components/common/LazySelect";
@@ -217,16 +218,19 @@ const FacultyApprovals = () => {
     if (!selectedSyllabus?.id) return;
     try {
       setActionLoading(true);
-      await SignatureService.approveSyllabus(selectedSyllabus.id);
+      const res = await SignatureService.approveSyllabus(selectedSyllabus.id);
       message.success(
-        `Đã phê duyệt đề cương: ${selectedSyllabus.name || selectedSyllabus.id}`,
+        getApiSuccessMessage(
+          res,
+          `Đã phê duyệt đề cương: ${selectedSyllabus.name || selectedSyllabus.id}`,
+        ),
       );
       setApproveModalOpen(false);
       setSelectedSyllabus(null);
       await loadSyllabuses();
     } catch (err) {
       console.error(err);
-      message.error(err?.response?.data?.error || "Lỗi khi phê duyệt đề cương!");
+      message.error(getApiErrorMessage(err, "Lỗi khi phê duyệt đề cương!"));
     } finally {
       setActionLoading(false);
     }
@@ -273,15 +277,18 @@ const FacultyApprovals = () => {
     }
     try {
       setUnapproveModal((prev) => ({ ...prev, loading: true }));
-      await SignatureService.unapproveSyllabus(record.id, reason.trim());
+      const res = await SignatureService.unapproveSyllabus(record.id, reason.trim());
       message.success(
-        `Đã chuyển đề cương #${record.id} về Bản nháp để giảng viên chỉnh sửa.`,
+        getApiSuccessMessage(
+          res,
+          `Đã chuyển đề cương #${record.id} về Bản nháp để giảng viên chỉnh sửa.`,
+        ),
       );
       setUnapproveModal({ open: false, record: null, reason: "", loading: false });
       await loadSyllabuses();
     } catch (err) {
       console.error(err);
-      message.error(err?.response?.data?.error || "Lỗi khi gửi yêu cầu chỉnh sửa!");
+      message.error(getApiErrorMessage(err, "Lỗi khi gửi yêu cầu chỉnh sửa!"));
       setUnapproveModal((prev) => ({ ...prev, loading: false }));
     }
   };
@@ -289,13 +296,13 @@ const FacultyApprovals = () => {
   const handleExportDocx = async (record) => {
     if (!isSyllabusApproved(record)) {
       message.warning(
-        "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất file chính thức.",
+        "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất tệp chính thức.",
       );
       return;
     }
     try {
       setExportingId(record.id);
-      message.loading({ content: "Đang tạo file Word...", key: `export_${record.id}` });
+      message.loading({ content: "Đang tạo tệp Word...", key: `export_${record.id}` });
       const url = endpoints["export-docx"](record.id);
       const res = await authApis().get(url, { responseType: "blob" });
       const blob = new Blob([res.data || res], {
@@ -309,10 +316,10 @@ const FacultyApprovals = () => {
       link.click();
       link.parentNode.removeChild(link);
       window.URL.revokeObjectURL(downloadUrl);
-      message.success({ content: "Đã tải file Word thành công!", key: `export_${record.id}` });
+      message.success({ content: "Đã tải tệp Word thành công!", key: `export_${record.id}` });
     } catch (err) {
       console.error(err);
-      message.error({ content: "Lỗi khi xuất file docx!", key: `export_${record.id}` });
+      message.error({ content: "Lỗi khi xuất tệp Word!", key: `export_${record.id}` });
     } finally {
       setExportingId(null);
     }
@@ -437,7 +444,7 @@ const FacultyApprovals = () => {
           <div className="flex items-center gap-2 whitespace-nowrap">
             <Button
               size="small"
-              onClick={() => nav(`/syllabuses/${record.id}`)}
+              onClick={() => nav(`/syllabuses/${record.id}?preview=1`)}
               className="h-8 px-3 rounded-[8px] font-semibold text-[#1f2937] border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
             >
               Xem trước

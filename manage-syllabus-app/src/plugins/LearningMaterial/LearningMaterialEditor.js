@@ -64,7 +64,7 @@ const MaterialTagItem = ({
           </span>
         </Tooltip>
         <CloseOutlined
-          className="cursor-pointer text-red-500 hover:text-red-600 ml-1 transition-colors"
+          className="cursor-pointer text-gray-400 hover:text-red-500 ml-1 transition-colors"
           onClick={(e) => {
             e.stopPropagation();
             onRemove();
@@ -84,7 +84,7 @@ const MaterialTagItem = ({
         value={material.name || ""}
         onSearch={onSearch}
         onPopupScroll={onPopupScroll}
-        dropdownRender={(menu) => (
+        popupRender={(menu) => (
           <>
             {menu}
             {loading && materialOptions.length > 0 && (
@@ -137,7 +137,6 @@ const MaterialTagItem = ({
       />
       <Button
         type="text"
-        danger
         shape="circle"
         icon={<CloseOutlined className="text-[11px]" />}
         onClick={(e) => {
@@ -145,7 +144,7 @@ const MaterialTagItem = ({
           onRemove();
         }}
         size="small"
-        className="w-6 h-6 min-w-0 flex items-center justify-center bg-gray-50 hover:bg-red-50 ml-1"
+        className="w-6 h-6 min-w-0 flex items-center justify-center text-gray-400 hover:!text-red-500 bg-gray-50 hover:!bg-red-50 ml-1"
       />
     </div>
   );

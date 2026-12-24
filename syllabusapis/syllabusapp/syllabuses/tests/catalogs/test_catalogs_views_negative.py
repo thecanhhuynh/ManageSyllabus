@@ -168,6 +168,10 @@ class AuthAndCatalogViewsNegativeTestCase(TestCase):
             self.client.post("/attribute-groups/", {"name": "   "}, format="json").status_code,
             status.HTTP_400_BAD_REQUEST,
         )
+        self.assertEqual(
+            self.client.post("/attribute-groups/", {"name": "Nhóm rỗng", "values": ["  "]}, format="json").status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
         group = AttributeGroup.objects.create(name="Ngôn ngữ test")
         self.assertEqual(
             self.client.post(

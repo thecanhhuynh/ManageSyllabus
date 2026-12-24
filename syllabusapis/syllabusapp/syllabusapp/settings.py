@@ -93,7 +93,9 @@ DATABASES = {
         'NAME': 'managesyllabusv2',
         'USER': 'root',
         'PASSWORD': '123456',
-        'HOST': ''
+        'HOST': '',
+        'CONN_MAX_AGE': 0 if 'test' in sys.argv else 60,
+        'CONN_HEALTH_CHECKS': True,
     }
 }
 
@@ -114,7 +116,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'vi'
 
 TIME_ZONE = 'Asia/Ho_Chi_Minh'
 
@@ -140,10 +142,16 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_CLASSES': (
         'syllabuses.throttles.ReadGreedyThrottle',
     ),
+    'EXCEPTION_HANDLER': 'syllabuses.exception_handler.custom_exception_handler',
+    'DEFAULT_RENDERER_CLASSES': (
+        'syllabuses.renderers.StandardMessageRenderer',
+        'rest_framework.renderers.BrowsableAPIRenderer',
+    ),
 }
 
 import sys
-RATE_LIMIT_ENABLED = 'test' not in sys.argv
+IS_TESTING = 'test' in sys.argv
+RATE_LIMIT_ENABLED = not IS_TESTING
 
 import cloudinary
 import cloudinary.uploader
@@ -158,12 +166,35 @@ cloudinary.config(
 CLIENT_ID = "ivb9uKsLIPFr5u9kRFSZYAG9xadcbKD9woDUXn3O"
 CLIENT_SECRET = "e3V5YCrisUHseVSgS5qkEjoGev7VDq3xGI2uVnQHENjWXAhthk7pTUdEYl8iUJLtghJRExGnnr9IxIzueo2yh6rm4opZ2BHVdPpOgiwhiNckBL7YWyLFHhKwOwUN9TUm"
 
-CACHES = {
-    "default": {
-        "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": "redis://127.0.0.1:6379/1",
-        "OPTIONS": {
-            "CLIENT_CLASS": "django_redis.client.DefaultClient",
-        },
+
+REDIS_HOST = os.getenv("REDIS_HOST", "127.0.0.1")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+REDIS_PUBSUB_DB = int(os.getenv("REDIS_PUBSUB_DB", "0"))
+REDIS_CACHE_DB = int(os.getenv("REDIS_CACHE_DB", "1"))
+
+SSE_HEARTBEAT_SECONDS = float(os.getenv("SSE_HEARTBEAT_SECONDS", "20.0"))
+SSE_MAX_CONNECTIONS_PER_USER = int(os.getenv("SSE_MAX_CONNECTIONS_PER_USER", "5"))
+SSE_QUEUE_MAX_SIZE = int(os.getenv("SSE_QUEUE_MAX_SIZE", "100"))
+METRICS_ENABLED = os.getenv("METRICS_ENABLED", "true").lower() == "true"
+
+
+if IS_TESTING:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "syllabus-test-cache",
+        }
     }
-}
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django_redis.cache.RedisCache",
+            "LOCATION": f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CACHE_DB}",
+            "OPTIONS": {
+                "CLIENT_CLASS": "django_redis.client.DefaultClient",
+                "IGNORE_EXCEPTIONS": True,
+                "SOCKET_CONNECT_TIMEOUT": 1,
+                "SOCKET_TIMEOUT": 2,
+            },
+        }
+    }

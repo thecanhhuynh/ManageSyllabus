@@ -4,6 +4,7 @@ import {useNavigate} from "react-router-dom";
 import {authApis, endpoints} from "../../config/Apis";
 import CleanInput from "../../components/common/CleanInput";
 import {cleanFormData} from "../../utils/stringUtils";
+import {getApiErrorMessage} from "../../utils/apiMessage";
 import {
   EditOutlined,
   DeleteOutlined,
@@ -85,7 +86,7 @@ const ProgrammeLearningOutcomeManagement = () => {
       setIsModalVisible(false);
       loadPLOs();
     } catch (err) {
-      message.error("Có lỗi xảy ra!");
+      message.error(getApiErrorMessage(err));
     }
   };
 
@@ -97,7 +98,7 @@ const ProgrammeLearningOutcomeManagement = () => {
       message.success("Xóa thành công!");
       loadPLOs();
     } catch (err) {
-      message.error("Lỗi xóa dữ liệu!");
+      message.error(getApiErrorMessage(err, "Lỗi xóa dữ liệu!"));
     }
   };
 

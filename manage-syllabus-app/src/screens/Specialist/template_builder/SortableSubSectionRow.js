@@ -4,18 +4,18 @@ import {DragOutlined, DeleteOutlined} from "@ant-design/icons";
 import {useSortable} from "@dnd-kit/sortable";
 import {CSS} from "@dnd-kit/utilities";
 
-const CUSTOM_DELETABLE_TYPES = new Set(["text", "selection", "table"]);
+const DELETABLE_BLOCK_TYPES = new Set(["text", "selection", "table", "reference"]);
 const PROTECTED_SYSTEM_CODES = new Set(["subject_name_vi", "subject_code"]);
 
 /**
- * Kiểm tra tiểu mục có được phép xóa trong Template Builder hay không
- * (chặn xóa các block reference và các mã liên kết Subject như subject_name_vi, subject_code).
+ * Kiểm tra tiểu mục có được phép xóa/gỡ trong Template Builder hay không
+ * (chỉ khóa 2 mã định danh môn học subject_name_vi, subject_code; các mục reference khác có thể gỡ và thêm lại).
  */
-const isCustomDeletableBlock = (resolvedType, code) => {
+const isDeletableBlock = (resolvedType, code) => {
   if (PROTECTED_SYSTEM_CODES.has(String(code || "").trim())) {
     return false;
   }
-  return CUSTOM_DELETABLE_TYPES.has((resolvedType || "").toLowerCase());
+  return DELETABLE_BLOCK_TYPES.has((resolvedType || "").toLowerCase());
 };
 
 const buildSubTitleStyle = (block) => {
@@ -78,7 +78,8 @@ const SortableSubSectionRow = ({
 
   const resolvedType = block?.block_type || sub.type || "text";
   const resolvedCode = sub.code || block?.config?.code || block?.code || "";
-  const canDeleteBlock = isCustomDeletableBlock(resolvedType, resolvedCode);
+  const isReferenceBlock = resolvedType.toLowerCase() === "reference";
+  const canDeleteBlock = isDeletableBlock(resolvedType, resolvedCode);
   const isPersistedBlock = typeof block?.id === "number";
   const titlePreviewStyle = buildSubTitleStyle(block);
 
@@ -116,9 +117,8 @@ const SortableSubSectionRow = ({
           onChange={handleChange}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
-          variant="borderless"
           style={titlePreviewStyle}
-          className={`font-medium flex-1 min-w-0 bg-transparent hover:bg-white/80 focus:bg-white rounded px-1.5 py-0.5 text-[14px] ${
+          className={`font-medium flex-1 min-w-0 text-[14px] ${
             isActive ? "text-[#1890ff]" : "text-[#1f2937]"
           }`}
           placeholder="Nhập tên tiêu đề hiển thị..."
@@ -130,7 +130,7 @@ const SortableSubSectionRow = ({
           title={
             isPersistedBlock
               ? "Định dạng Block & Bảng (Font, Size, Cột, Căn lề, Display Type)"
-              : "Lưu cấu trúc mẫu trước khi định dạng tiểu mục mới"
+              : "Định dạng tiểu mục mới (sẽ tự động lưu cấu trúc mẫu)"
           }
         >
           <Button
@@ -146,13 +146,17 @@ const SortableSubSectionRow = ({
         <div className="w-7 flex items-center justify-center shrink-0">
           {canDeleteBlock && (
             <Popconfirm
-              title="Ẩn/Xóa mục này?"
-              description="Khối này sẽ bị xóa khỏi danh sách mục của đề cương."
-              okText="Xóa"
+              title={isReferenceBlock ? "Gỡ mục hệ thống này?" : "Xóa tiểu mục này?"}
+              description={
+                isReferenceBlock
+                  ? "Bạn có thể thêm lại mục này bất cứ lúc nào qua nút «+ Tiểu mục» (định dạng cũ được giữ nguyên)."
+                  : "Khối này sẽ bị xóa khỏi danh sách tiểu mục của biểu mẫu."
+              }
+              okText={isReferenceBlock ? "Gỡ" : "Xóa"}
               cancelText="Hủy"
               onConfirm={() => onRemove(sectionId, sub.id)}
             >
-              <Tooltip title="Xóa mục">
+              <Tooltip title={isReferenceBlock ? "Gỡ khỏi biểu mẫu (có thể thêm lại)" : "Xóa mục"}>
                 <Button
                   size="small"
                   danger

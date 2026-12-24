@@ -11,6 +11,7 @@ jest.mock("../../../config/Apis", () => ({
   endpoints: {
     templates: "/templates/",
     "publish-template": (id) => `/api/publish-template/${id}`,
+    "template-notify-published": (id) => `/templates/${id}/notify-published/`,
   },
 }));
 
@@ -55,8 +56,8 @@ describe("TemplateManagement", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Mau Chuan 2025")).toBeInTheDocument();
-      expect(screen.getByText("Mau Nhap 2026")).toBeInTheDocument();
     });
+    expect(screen.getByText("Mau Nhap 2026")).toBeInTheDocument();
     expect(screen.getByText("Đã ban hành")).toBeInTheDocument();
     expect(screen.getByText("Bản nháp")).toBeInTheDocument();
   });
@@ -80,6 +81,9 @@ describe("TemplateManagement", () => {
 
     await waitFor(() => {
       expect(mockSpringPost).toHaveBeenCalledWith("/api/publish-template/2");
+    });
+    await waitFor(() => {
+      expect(mockPost).toHaveBeenCalledWith("/templates/2/notify-published/");
     });
     expect(message.success).toHaveBeenCalledWith("Đã ban hành Template thành công!");
   });

@@ -11,6 +11,7 @@ import {
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 
 import { authApis, endpoints, springApi } from "../../config/Apis";
+import { getApiErrorMessage, getApiSuccessMessage } from "../../utils/apiMessage";
 import TemplateStyleService from "../../services/templateStyleService";
 import BlockService from "../../services/blockService";
 import CustomColumnService from "../../services/customColumnService";
@@ -138,6 +139,7 @@ const TemplateBuilder = () => {
         version: tplRes.data?.version || "",
         status: tplRes.data?.status || "Draft",
         is_active: Boolean(tplRes.data?.is_active),
+        publish_syllabuses_count: Number(tplRes.data?.publish_syllabuses_count || 0),
       };
       setTemplateMeta(loadedMeta);
 
@@ -149,7 +151,18 @@ const TemplateBuilder = () => {
       setSyncStatus("synced");
 
       if (styleData?.block_layout) {
-        setBlockLayout({ ...DEFAULT_BLOCK_LAYOUT, ...styleData.block_layout });
+        setBlockLayout({
+          ...DEFAULT_BLOCK_LAYOUT,
+          ...styleData.block_layout,
+          named_styles: {
+            ...DEFAULT_BLOCK_LAYOUT.named_styles,
+            ...(styleData.block_layout.named_styles || {}),
+          },
+          table_structures: {
+            ...DEFAULT_BLOCK_LAYOUT.table_structures,
+            ...(styleData.block_layout.table_structures || {}),
+          },
+        });
       }
 
       setPublishedAt(styleData?.layout_published_at || tplRes.data?.layout_published_at || null);
@@ -163,7 +176,7 @@ const TemplateBuilder = () => {
       setAttributeGroups(attrRes?.data?.results || attrRes?.data || []);
     } catch (err) {
       console.error("Lỗi khi tải TemplateBuilder:", err);
-      message.error("Lỗi khi tải dữ liệu đề cương mẫu.");
+      message.error(getApiErrorMessage(err, "Lỗi khi tải dữ liệu đề cương mẫu."));
     } finally {
       setLoading(false);
     }
@@ -245,8 +258,7 @@ const TemplateBuilder = () => {
     } catch (err) {
       console.error("Save template sections error:", err?.response?.data || err);
       setSyncStatus("error");
-      const detail = err?.response?.data?.detail || err?.response?.data?.error;
-      message.error(detail || "Lỗi khi lưu cấu trúc đề cương mẫu!");
+      message.error(getApiErrorMessage(err, "Lỗi khi lưu cấu trúc đề cương mẫu!"));
       return false;
     }
   };
@@ -300,29 +312,33 @@ const TemplateBuilder = () => {
     }
 
     const isTempSub = typeof sub?.id !== "number";
-    if (isTempSub) {
-      message.warning(
-        "Vui lòng bấm \"Lưu thay đổi\" để lưu tiểu mục mới trước khi định dạng.",
-      );
-      return;
-    }
 
     try {
       setActionLoading(true);
+      if (isTempSub) {
+        const saved = await saveSectionsToServer(sections);
+        if (!saved) return;
+      }
       const refreshed = await BlockService.getBlocks(id);
       const freshList = Array.isArray(refreshed)
         ? refreshed
         : refreshed?.results || [];
       const foundAfterRefresh = freshList.find(
         (b) =>
-          Number(b.sub_section) === Number(sub.id) ||
-          (sub?.code && (b.code === sub.code || b.config?.code === sub.code)),
+          (!isTempSub && Number(b.sub_section) === Number(sub.id)) ||
+          (sub?.code && (b.code === sub.code || b.config?.code === sub.code)) ||
+          (sub?.name && b.name === sub.name),
       );
 
       if (foundAfterRefresh) {
         setBlocks(freshList);
         setSelectedBlock(foundAfterRefresh);
         setBlockDrawerOpen(true);
+        return;
+      }
+
+      if (isTempSub) {
+        message.error("Không tìm thấy tiểu mục vừa lưu để mở định dạng.");
         return;
       }
 
@@ -345,7 +361,7 @@ const TemplateBuilder = () => {
       setBlockDrawerOpen(true);
     } catch (err) {
       console.error("Open sub style drawer error:", err);
-      message.error("Không thể mở định dạng cho tiểu mục này.");
+      message.error(getApiErrorMessage(err, "Không thể mở định dạng cho tiểu mục này."));
     } finally {
       setActionLoading(false);
     }
@@ -383,10 +399,10 @@ const TemplateBuilder = () => {
 
       setHasPendingTemplateNotify(true);
       setSyncStatus("unsaved");
-      message.success("Đã lưu định dạng block thành công!");
+      message.success("Đã lưu định dạng tiểu mục thành công!");
       setBlockDrawerOpen(false);
-    } catch {
-      message.error("Lỗi khi lưu định dạng block.");
+    } catch (err) {
+      message.error(getApiErrorMessage(err, "Lỗi khi lưu định dạng tiểu mục."));
     }
   };
 
@@ -432,7 +448,7 @@ const TemplateBuilder = () => {
       setMainSectionDrawerOpen(false);
     } catch (err) {
       console.error("Save main section style error:", err);
-      message.error("Lỗi khi lưu định dạng Phần lớn.");
+      message.error(getApiErrorMessage(err, "Lỗi khi lưu định dạng Phần lớn."));
     }
   };
 
@@ -460,13 +476,13 @@ const TemplateBuilder = () => {
     }
     setRestoredBulkConfig(previousConfig);
     setBulkSpacingModalOpen(true);
-    message.info("Đã hoàn tác cấu hình cũ lên popup định dạng hàng loạt (chưa áp dụng vào dữ liệu).");
+    message.info("Đã khôi phục cấu hình cũ lên hộp thoại định dạng hàng loạt (chưa áp dụng vào dữ liệu).");
   };
 
   const handlePublish = async () => {
     if (!sections || sections.length === 0) {
       return message.error(
-        "Template chưa có phần lớn (MainSection) nào. Không thể ban hành!",
+        "Đề cương mẫu chưa có phần lớn nào. Không thể ban hành!",
       );
     }
     try {
@@ -475,18 +491,28 @@ const TemplateBuilder = () => {
       let cloneSuccess = false;
       try {
         await springApi().post(endpoints["publish-template"](id));
+        if (endpoints["template-notify-published"]) {
+          await authApis()
+            .post(endpoints["template-notify-published"](id))
+            .catch(() => {});
+        }
         cloneSuccess = true;
       } catch (springErr) {
-        const errorMsg = springErr?.response?.data || springErr.message;
+        const errorMsg = getApiErrorMessage(springErr, "Lỗi nhân bản đề cương.");
         message.warning(`Đã ban hành cấu hình mẫu, nhưng nhân bản đề cương thất bại: ${errorMsg}`);
       }
       setPublishedAt(res.layout_published_at || new Date().toISOString());
       setTemplateMeta((prev) => ({ ...prev, is_active: true, status: "Published" }));
       if (cloneSuccess) {
-        message.success("Ban hành đề cương mẫu và nhân bản toàn bộ đề cương thành công!");
+        message.success(
+          getApiSuccessMessage(
+            res,
+            "Ban hành đề cương mẫu và nhân bản toàn bộ đề cương thành công!",
+          ),
+        );
       }
-    } catch {
-      message.error("Lỗi khi ban hành đề cương mẫu.");
+    } catch (err) {
+      message.error(getApiErrorMessage(err, "Lỗi khi ban hành đề cương mẫu."));
     } finally {
       setActionLoading(false);
     }
@@ -520,9 +546,9 @@ const TemplateBuilder = () => {
           ? "Đã lưu và gửi thông báo cập nhật đề cương thành công!"
           : "Đã lưu bản nháp đề cương mẫu thành công!",
       );
-    } catch {
+    } catch (err) {
       setSyncStatus("error");
-      message.error("Lỗi khi lưu thay đổi đề cương mẫu.");
+      message.error(getApiErrorMessage(err, "Lỗi khi lưu thay đổi đề cương mẫu."));
     } finally {
       setActionLoading(false);
     }
@@ -570,6 +596,7 @@ const TemplateBuilder = () => {
         }}
         onRollbackBulkSpacing={handleRollbackBulkSpacing}
         onOpenDocxPreview={handleOpenDocxPreviewModal}
+        publishSyllabusesCount={templateMeta.publish_syllabuses_count || 0}
         onPublish={handlePublish}
       />
 
@@ -688,6 +715,9 @@ const TemplateBuilder = () => {
         onClose={() => setAddSubModalOpen(false)}
         onAdd={handleAddSubSection}
         attributeGroups={attributeGroups}
+        existingCodes={sections.flatMap((s) =>
+          (s.sub_sections || []).map((sub) => sub.code).filter(Boolean),
+        )}
         sectionId={activeSectionIdForSub}
         currentLength={
           sections.find((s) => s.id === activeSectionIdForSub)?.sub_sections?.length || 0

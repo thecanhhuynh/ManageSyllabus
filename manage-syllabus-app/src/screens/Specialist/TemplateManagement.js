@@ -21,6 +21,7 @@ import {
   WarningOutlined,
 } from "@ant-design/icons";
 import {authApis, endpoints, springApi} from "../../config/Apis";
+import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
 import {useNavigate} from "react-router-dom";
 import CleanInput from "../../components/common/CleanInput";
 import StatusTag from "../../components/common/StatusTag";
@@ -57,7 +58,7 @@ const TemplateManagement = () => {
         setPage(currentPage);
       }
     } catch (err) {
-      message.error("Lỗi tải danh sách Template");
+      message.error(getApiErrorMessage(err, "Lỗi tải danh sách đề cương mẫu."));
     } finally {
       setLoading(false);
     }
@@ -101,39 +102,56 @@ const TemplateManagement = () => {
           source_template_id: values.source_template_id,
         };
         await authApis().post(endpoints["templates"], payload);
-        message.success("Tạo mới Template từ Mẫu chuẩn thành công!");
+        message.success("Tạo mới đề cương mẫu từ mẫu chuẩn thành công!");
       }
       resetFormToCreate();
       loadTemplates(page, searchText);
     } catch (err) {
-      const errorData = err.response?.data;
-      if (errorData) {
-        const firstError = Object.values(errorData).flat()[0];
-        message.error(
-          typeof firstError === "string"
-            ? firstError
-            : "Dữ liệu không hợp lệ!",
-        );
-      } else {
-        message.error("Có lỗi xảy ra!");
-      }
+      message.error(getApiErrorMessage(err));
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (id, record) => {
+    if (Number(id) === 1) {
+      message.warning("Không thể xóa đề cương mẫu gốc (ID = 1) dùng để kế thừa.");
+      return;
+    }
+    const deleteCount = Number(record?.syllabuses_count ?? 0);
     Modal.confirm({
-      title: "Xác nhận xóa",
-      content: "Bạn có chắc chắn muốn xóa Template này không?",
+      title: "Xác nhận xóa Template",
+      content: (
+        <div className="space-y-2 mt-2 text-sm text-gray-600">
+          <p>
+            Bạn có chắc chắn muốn xóa mẫu{" "}
+            <strong className="text-gray-900">
+              {record?.name || `#${id}`}
+              {record?.version ? ` (${record.version})` : ""}
+            </strong>
+            ?
+          </p>
+          {deleteCount > 0 ? (
+            <p className="text-red-700 bg-red-50 p-2.5 rounded border border-red-200">
+              Cảnh báo: Sẽ có <strong>{deleteCount} đề cương</strong> đang sử
+              dụng mẫu này bị xóa vĩnh viễn và hệ thống sẽ gửi thông báo tới các
+              giảng viên liên quan.
+            </p>
+          ) : (
+            <p className="text-gray-500 bg-gray-50 p-2.5 rounded border border-gray-200">
+              Hiện chưa có đề cương nào sử dụng mẫu này.
+            </p>
+          )}
+        </div>
+      ),
       okText: "Xóa",
       okType: "danger",
       cancelText: "Hủy",
       onOk: async () => {
         try {
-          await authApis().delete(`${endpoints["templates"]}${id}/`);
-          message.success("Xóa thành công!");
+          const res = await authApis().delete(`${endpoints["templates"]}${id}/`);
+          message.success(getApiSuccessMessage(res, "Xóa thành công!"));
           loadTemplates(page, searchText);
         } catch (err) {
-          message.error("Lỗi khi xóa!");
+          message.error(getApiErrorMessage(err, "Lỗi khi xóa!"));
         }
       },
     });
@@ -141,15 +159,16 @@ const TemplateManagement = () => {
 
   const handleClone = async (id) => {
     try {
-      await authApis().post(endpoints["clone-templates"](id));
-      message.success("Nhân bản Template thành công!");
+      const res = await authApis().post(endpoints["clone-templates"](id));
+      message.success(getApiSuccessMessage(res, "Nhân bản đề cương mẫu thành công!"));
       loadTemplates(page, searchText);
     } catch (err) {
-      message.error("Lỗi khi nhân bản!");
+      message.error(getApiErrorMessage(err, "Lỗi khi nhân bản!"));
     }
   };
 
   const handlePublish = (id, record) => {
+    const publishCount = Number(record?.publish_syllabuses_count ?? 0);
     Modal.confirm({
       title: (
         <span className="flex items-center gap-2 text-amber-600 font-bold">
@@ -166,8 +185,15 @@ const TemplateManagement = () => {
             .
           </p>
           <p className="text-amber-700 bg-amber-50 p-2.5 rounded border border-amber-200">
-            Hành động này sẽ đồng bộ tự động cấu trúc mới nhất tới toàn bộ đề
-            cương đang áp dụng và không thể hoàn tác!
+            {publishCount > 0 ? (
+              <>
+                Hành động này sẽ nhân bản tạo mới{" "}
+                <strong>{publishCount} đề cương</strong> từ mẫu gốc, gửi thông
+                báo tới các giảng viên liên quan và không thể hoàn tác!
+              </>
+            ) : (
+              "Hành động này sẽ ban hành mẫu đề cương chính thức (không có đề cương nào được nhân bản thêm) và không thể hoàn tác!"
+            )}
           </p>
         </div>
       ),
@@ -176,12 +202,19 @@ const TemplateManagement = () => {
       okButtonProps: {className: "bg-green-600 hover:bg-green-700"},
       onOk: async () => {
         try {
-          await springApi().post(endpoints["publish-template"](id));
-          message.success("Đã ban hành Template thành công!");
+          const pubRes = await springApi().post(endpoints["publish-template"](id));
+          if (endpoints["template-notify-published"]) {
+            await authApis()
+              .post(endpoints["template-notify-published"](id))
+              .catch(() => {});
+          }
+          message.success(
+            getApiSuccessMessage(pubRes, "Đã ban hành đề cương mẫu thành công!"),
+          );
           loadTemplates(page, searchText);
         } catch (err) {
           console.log(err);
-          message.error("Lỗi khi ban hành!");
+          message.error(getApiErrorMessage(err, "Lỗi khi ban hành!"));
         }
       },
     });
@@ -233,8 +266,8 @@ const TemplateManagement = () => {
               {templates.map((record) => {
                 const isPublished = Boolean(
                   record?.status === "Published" ||
-                    record?.is_active ||
-                    record?.layout_published_at,
+                  record?.is_active ||
+                  record?.layout_published_at,
                 );
                 return (
                   <div
@@ -313,14 +346,28 @@ const TemplateManagement = () => {
                         />
                       </Tooltip>
 
-                      <Tooltip title="Xóa">
+                      <Tooltip
+                        title={
+                          Number(record.id) === 1
+                            ? "Đề cương mẫu gốc dùng để kế thừa, không thể xóa"
+                            : "Xóa"
+                        }
+                      >
                         <Button
                           size="small"
                           type="text"
-                          danger
+                          danger={Number(record.id) !== 1}
+                          disabled={Number(record.id) === 1}
                           icon={<DeleteOutlined />}
-                          className="hover:bg-red-50"
-                          onClick={() => handleDelete(record.id)}
+                          className={
+                            Number(record.id) === 1
+                              ? "text-[#9ca3af] cursor-not-allowed"
+                              : "hover:bg-red-50"
+                          }
+                          onClick={() => {
+                            if (Number(record.id) === 1) return;
+                            handleDelete(record.id, record);
+                          }}
                         />
                       </Tooltip>
                     </div>

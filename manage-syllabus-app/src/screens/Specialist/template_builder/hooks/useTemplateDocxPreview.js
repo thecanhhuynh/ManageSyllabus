@@ -1,6 +1,39 @@
 import { useState, useRef } from "react";
 import { message } from "antd";
 import TemplateStyleService from "../../../../services/templateStyleService";
+import { getApiErrorMessage } from "../../../../utils/apiMessage";
+import { createLruCache } from "../../../../utils/lruCache";
+
+const DOCX_BLOB_CACHE = createLruCache(5);
+
+export const clearDocxPreviewCache = () => {
+  DOCX_BLOB_CACHE.clear();
+};
+
+const waitForContainer = async (containerRef) => {
+  for (let i = 0; i < 10; i++) {
+    if (containerRef.current) return containerRef.current;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  }
+  return containerRef.current;
+};
+
+const renderDocxBlob = async (blob, containerRef) => {
+  const { renderAsync } = await import("docx-preview");
+  const container = await waitForContainer(containerRef);
+  if (!container) return false;
+  container.innerHTML = "";
+  await renderAsync(blob, container, null, {
+    className: "docx-preview",
+    inWrapper: true,
+    ignoreWidth: false,
+    ignoreHeight: false,
+    renderHeaders: true,
+    renderFooters: true,
+  });
+  syncRenderedPageNumbers(container);
+  return true;
+};
 
 const syncRenderedPageNumbers = (container) => {
   if (!container) return;
@@ -52,6 +85,29 @@ const buildPreviewSectionsPayload = (sections) => {
   }));
 };
 
+const buildPayloadLayout = (blocks, blockLayout, sections, layoutOverrides = {}) => {
+  const baseBlockStyles = (blocks || []).reduce((acc, b) => {
+    if (b?.code) acc[b.code] = b.style_config || {};
+    return acc;
+  }, {});
+  const mergedBlockStyles = { ...baseBlockStyles, ...(layoutOverrides?.block_styles || {}) };
+
+  const baseBlockConfigs = (blocks || []).reduce((acc, b) => {
+    if (b?.code) acc[b.code] = b.config || {};
+    return acc;
+  }, {});
+  const mergedBlockConfigs = { ...baseBlockConfigs, ...(layoutOverrides?.block_configs || {}) };
+
+  const previewSections = buildPreviewSectionsPayload(sections);
+  return {
+    ...blockLayout,
+    ...(layoutOverrides?.block_layout || {}),
+    block_styles: mergedBlockStyles,
+    block_configs: mergedBlockConfigs,
+    ...(previewSections !== undefined ? { preview_sections: previewSections } : {}),
+  };
+};
+
 export const useTemplateDocxPreview = (
   id,
   blocks,
@@ -63,66 +119,46 @@ export const useTemplateDocxPreview = (
   const [hasDocxRendered, setHasDocxRendered] = useState(false);
   const [docxPreviewModalOpen, setDocxPreviewModalOpen] = useState(false);
   const docxContainerRef = useRef(null);
+  const lastRenderedSigRef = useRef(null);
+
+  const fetchDocxEntry = async (payloadLayout) => {
+    const res = await TemplateStyleService.previewStyle(id, payloadLayout);
+    if (!res?.preview_url) {
+      message.warning("Không nhận được đường dẫn tệp xem trước!");
+      return null;
+    }
+    const response = await fetch(res.preview_url, { cache: "no-store" });
+    if (!response.ok) throw new Error("Không thể tải tệp xem trước.");
+    const blob = await response.blob();
+    return { previewUrl: res.preview_url, blob };
+  };
 
   const handlePreviewDocx = async (overrides = {}) => {
+    const { force = false, ...layoutOverrides } = overrides || {};
+    const payloadLayout = buildPayloadLayout(blocks, blockLayout, sections, layoutOverrides);
+    const signature = JSON.stringify({ id, payloadLayout });
+    const hasRenderedDom = Boolean(docxContainerRef.current?.childElementCount);
+
+    if (!force && hasDocxRendered && hasRenderedDom && lastRenderedSigRef.current === signature) {
+      return;
+    }
+
+    const cachedEntry = !force ? DOCX_BLOB_CACHE.get(signature) : null;
     try {
       setActionLoading(true);
-      const baseBlockStyles = (blocks || []).reduce((acc, b) => {
-        if (b?.code) acc[b.code] = b.style_config || {};
-        return acc;
-      }, {});
-      const mergedBlockStyles = { ...baseBlockStyles, ...(overrides?.block_styles || {}) };
+      const entry = cachedEntry || (await fetchDocxEntry(payloadLayout));
+      if (!entry) return;
+      setPreviewUrl(entry.previewUrl);
+      if (!cachedEntry) DOCX_BLOB_CACHE.set(signature, entry);
 
-      const baseBlockConfigs = (blocks || []).reduce((acc, b) => {
-        if (b?.code) acc[b.code] = b.config || {};
-        return acc;
-      }, {});
-      const mergedBlockConfigs = { ...baseBlockConfigs, ...(overrides?.block_configs || {}) };
-
-      const previewSections = buildPreviewSectionsPayload(sections);
-      const payloadLayout = {
-        ...blockLayout,
-        ...(overrides?.block_layout || {}),
-        block_styles: mergedBlockStyles,
-        block_configs: mergedBlockConfigs,
-        ...(previewSections !== undefined ? { preview_sections: previewSections } : {}),
-      };
-
-      const res = await TemplateStyleService.previewStyle(id, payloadLayout);
-      if (!res?.preview_url) {
-        message.warning("Không nhận được URL file xem trước!");
-        return;
-      }
-      setPreviewUrl(res.preview_url);
-
-      const response = await fetch(res.preview_url, { cache: "no-store" });
-      if (!response.ok) throw new Error("Không thể tải file xem trước.");
-      const blob = await response.blob();
-
-      const { renderAsync } = await import("docx-preview");
-      let container = docxContainerRef.current;
-      for (let i = 0; i < 10 && !container; i++) {
-        await new Promise((r) => setTimeout(r, 60));
-        container = docxContainerRef.current;
-      }
-
-      if (container) {
-        container.innerHTML = "";
-        await renderAsync(blob, container, null, {
-          className: "docx-preview",
-          inWrapper: true,
-          ignoreWidth: false,
-          ignoreHeight: false,
-          renderHeaders: true,
-          renderFooters: true,
-        });
-        syncRenderedPageNumbers(container);
+      const rendered = await renderDocxBlob(entry.blob, docxContainerRef);
+      if (rendered) {
+        lastRenderedSigRef.current = signature;
         setHasDocxRendered(true);
       }
-      message.success("Render xem trước DOCX thành công!");
+      if (!cachedEntry) message.success("Tạo bản xem trước tài liệu thành công!");
     } catch (err) {
-      const errMsg = err?.response?.data?.error || err?.message || "Lỗi khi render bản xem trước DOCX.";
-      message.error(errMsg);
+      message.error(getApiErrorMessage(err, "Lỗi khi tạo bản xem trước tài liệu."));
     } finally {
       setActionLoading(false);
     }

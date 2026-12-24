@@ -40,7 +40,7 @@ const AddMainSectionModal = ({ open, onClose, onAddSection, nextPosition }) => {
       }
       open={open}
       onCancel={onClose}
-      destroyOnClose
+      destroyOnHidden
       width={520}
       footer={
         <div className="flex items-center justify-end gap-2 pt-2">

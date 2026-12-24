@@ -1,7 +1,11 @@
 import copy
 import json
+import time
+import uuid
+from datetime import datetime, timezone
 
-import redis
+from services.redis_client import get_redis_client
+from services.sse_metrics import observe_publish_latency, record_event_dropped
 
 from syllabuses.models import (
     Syllabus, MainSection, SubSection, TextSubSection,
@@ -109,7 +113,7 @@ SYNC_STRATEGIES = {
     'table': TableSyncStrategy(),
 }
 
-redis_client = redis.StrictRedis(host='localhost', port=6379, db=0)
+redis_client = get_redis_client()
 
 class TemplateSyncService:
     @classmethod
@@ -171,10 +175,18 @@ class TemplateSyncService:
             cls._sync_single_syllabus(syllabus, tpl_mains, tpl_subs)
 
         print("--- Sync completed ---")
+        start_ts = time.perf_counter()
+        payload = {
+            'event_id': str(uuid.uuid4()),
+            'action': 'sync_completed',
+            'template_id': template_instance.id,
+            'emitted_at': datetime.now(tz=timezone.utc).isoformat(),
+        }
         try:
-            redis_client.publish('syllabus_sync_channel', json.dumps({
-                'action': 'sync_completed',
-                'template_id': template_instance.id
-            }))
+            redis_client.publish('syllabus_sync_channel', json.dumps(payload))
+            observe_publish_latency(
+                'syllabus_sync_channel', time.perf_counter() - start_ts
+            )
         except Exception as err:
+            record_event_dropped('redis_publish_error')
             print(f"Redis publish warning (template {template_instance.id}): {err}")

@@ -66,7 +66,7 @@ export const PageOrientationSection = ({
           type="warning"
           showIcon
           className="text-xs"
-          message={`Bảng có ${colCount} cột — khổ dọc sẽ rất hẹp.`}
+          title={`Bảng có ${colCount} cột — khổ dọc sẽ rất hẹp.`}
           action={
             <Button
               size="small"

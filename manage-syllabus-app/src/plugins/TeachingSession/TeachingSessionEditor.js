@@ -8,6 +8,7 @@ import {
   Col,
   Collapse,
   Modal,
+  Tooltip,
   message,
 } from "antd";
 import {PlusOutlined, DeleteOutlined, SearchOutlined} from "@ant-design/icons";
@@ -21,32 +22,42 @@ const {Panel} = Collapse;
 const EMPTY_ARRAY = [];
 const EMPTY_OBJECT = {};
 
-const COLOR_PALETTE = [
-  "text-blue-600",
-  "text-green-600",
-  "text-purple-600",
-  "text-amber-600",
-];
+/**
+ * Tạo nhãn rút gọn thống nhất cho loại hoạt động:
+ * ưu tiên phần trong ngoặc đơn; nếu không có thì ghép chữ cái đầu viết hoa của từng từ.
+ */
+const buildActivityShortLabel = (typeName) => {
+  const raw = String(typeName || "").trim();
+  if (!raw) return "HĐ";
+
+  const parenMatch = raw.match(/\(([^)]+)\)/);
+  if (parenMatch && parenMatch[1].trim()) {
+    return parenMatch[1].trim();
+  }
+
+  const words = raw.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return words[0];
+  return words.map((word) => word[0].toLocaleUpperCase("vi-VN")).join("");
+};
 
 /**
- * Xác định màu hiển thị, khóa nhãn tùy biến, nhãn rút gọn và cờ tự học
+ * Xác định khóa nhãn tùy biến, nhãn rút gọn và cờ tự học
  * dựa trên tên loại hoạt động giảng dạy.
  */
-const resolveActivityMeta = (typeName, idx = 0) => {
+const resolveActivityMeta = (typeName) => {
   const normalized = (typeName || "").trim().toLowerCase();
+  const shortLabel = buildActivityShortLabel(typeName);
   if (normalized.includes("tự học") || normalized.includes("self")) {
     return {
-      color: "text-purple-600",
       labelKey: "col_self_act",
-      shortLabel: "Tự học",
+      shortLabel,
       isSelfStudy: true,
     };
   }
   if (normalized.includes("trực tuyến") || normalized.includes("online")) {
     return {
-      color: "text-green-600",
       labelKey: "col_online_act",
-      shortLabel: "Online",
+      shortLabel,
       isSelfStudy: false,
     };
   }
@@ -57,16 +68,14 @@ const resolveActivityMeta = (typeName, idx = 0) => {
     normalized.includes("ftf")
   ) {
     return {
-      color: "text-blue-600",
       labelKey: "col_ftf_act",
-      shortLabel: "Offline",
+      shortLabel,
       isSelfStudy: false,
     };
   }
   return {
-    color: COLOR_PALETTE[idx % COLOR_PALETTE.length],
     labelKey: null,
-    shortLabel: (typeName || "Hoạt động").split(" ")[0],
+    shortLabel,
     isSelfStudy: false,
   };
 };
@@ -197,7 +206,7 @@ const ActivityInputsRow = ({
   return (
     <Row gutter={[16, 16]} className="mt-4">
       {columns.map((item, idx) => {
-        const meta = resolveActivityMeta(item.name, idx);
+        const meta = resolveActivityMeta(item.name);
         const found = findActivityRecord(session.session_activities, item.name);
         const currentContent = found?.content ?? "";
         const currentHours = Number(found?.hours ?? 0);
@@ -207,15 +216,13 @@ const ActivityInputsRow = ({
         return (
           <Col span={colSpan} key={`${item.name}_${idx}`}>
             <div className="bg-white border border-gray-200 p-3 rounded-lg shadow-sm">
-              <div
-                className={`text-[10px] font-bold uppercase tracking-wider mb-2 ${meta.color}`}
-              >
+              <div className="text-[10px] font-bold uppercase tracking-wider mb-2 text-gray-600">
                 {customTitle}
               </div>
               <TextArea
                 autoSize={{minRows: 2, maxRows: 4}}
                 placeholder="Mô tả hoạt động..."
-                className="rounded-md text-sm bg-gray-50/50 mb-3"
+                className="rounded-md text-sm mb-3"
                 value={currentContent}
                 disabled={readOnly}
                 onChange={(e) =>
@@ -450,13 +457,13 @@ const computeSessionTotalHours = (session) =>
 const summarizeGroupActivityHours = (sessions, activityTypes) => {
   const effectiveTypes =
     activityTypes.length > 0 ? activityTypes : DEFAULT_SCHEDULE_ACTIVITIES;
-  return effectiveTypes.map((act, idx) => {
-    const meta = resolveActivityMeta(act.name, idx);
+  return effectiveTypes.map((act) => {
+    const meta = resolveActivityMeta(act.name);
     const total = (sessions || []).reduce((sum, s) => {
       const rec = findActivityRecord(s?.session_activities, act.name);
       return sum + (Number(rec?.hours) || 0);
     }, 0);
-    return {name: meta.shortLabel, total, color: meta.color};
+    return {name: meta.shortLabel, fullName: act.name, total};
   });
 };
 
@@ -503,16 +510,6 @@ const ScheduleGroupCard = ({
       });
   }, [sessions, searchQuery]);
 
-  const getPillStyle = (idx) => {
-    const styles = [
-      "bg-[#eff6ff] text-[#1890ff]",
-      "bg-[#f0fdf4] text-[#16a34a]",
-      "bg-[#fffbeb] text-[#d97706]",
-      "bg-[#f5f3ff] text-[#7c3aed]",
-    ];
-    return styles[idx % styles.length];
-  };
-
   return (
     <div className="w-full flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -552,13 +549,12 @@ const ScheduleGroupCard = ({
           <span className="text-[12px] font-medium px-2.5 py-1 rounded-[6px] bg-slate-100 text-[#374151]">
             Tổng: {sessions.length} buổi
           </span>
-          {activitySummary.map((item, idx) => (
-            <span
-              key={item.name}
-              className={`text-[12px] font-medium px-2.5 py-1 rounded-[6px] ${getPillStyle(idx)}`}
-            >
-              {item.name}: {item.total}h
-            </span>
+          {activitySummary.map((item) => (
+            <Tooltip key={item.fullName || item.name} title={item.fullName}>
+              <span className="text-[12px] font-medium px-2.5 py-1 rounded-[6px] bg-slate-100 text-[#374151]">
+                {item.name}: {item.total}h
+              </span>
+            </Tooltip>
           ))}
           {sessions.length > 0 && (
             <Input
@@ -990,16 +986,21 @@ const TeachingSessionEditor = ({item, readOnly = false}) => {
                 quy định: <strong>{expectedTotalHours} giờ</strong>
               </div>
             </div>
-            <div className="flex items-center gap-4 text-xs font-semibold flex-wrap">
+            <div className="flex items-center gap-4 text-xs font-medium text-[#374151] flex-wrap">
               {activityTypes.map((t, idx) => {
-                const meta = resolveActivityMeta(t.name, idx);
+                const meta = resolveActivityMeta(t.name);
                 return (
-                  <span key={`${t.name}_${idx}`} className={meta.color}>
-                    {meta.shortLabel}: {hoursByName[normalizeName(t.name)] || 0}h
-                  </span>
+                  <Tooltip key={`${t.name}_${idx}`} title={t.name}>
+                    <span className="text-[#4b5563]">
+                      {meta.shortLabel}:{" "}
+                      <strong className="text-[#1f2937]">
+                        {hoursByName[normalizeName(t.name)] || 0}h
+                      </strong>
+                    </span>
+                  </Tooltip>
                 );
               })}
-              <span className="text-purple-700 bg-white px-2.5 py-1 rounded-md border border-gray-200 shadow-xs">
+              <span className="text-[#1f2937] font-semibold bg-white px-2.5 py-1 rounded-md border border-gray-200 shadow-xs">
                 Tổng: {totalTeachingHours}h / {expectedTotalHours}h
               </span>
             </div>

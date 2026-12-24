@@ -3,6 +3,7 @@ import {Card, Form, Input, Button, Typography, message, Divider, Row, Col} from 
 import {UserOutlined, LockOutlined, MailOutlined, BookOutlined} from "@ant-design/icons";
 import {useNavigate, Link} from "react-router-dom";
 import Apis, {endpoints} from "../../config/Apis";
+import {getApiErrorMessage} from "../../utils/apiMessage";
 
 const {Title, Text} = Typography;
 
@@ -85,12 +86,12 @@ const Register = () => {
         }, 1200);
       }
     } catch (error) {
-      const serverError = error.response?.data?.error;
-      const errorMsg =
-        typeof serverError === "string"
-          ? serverError
-          : "Đăng ký thất bại. Vui lòng kiểm tra lại thông tin!";
-      message.error(errorMsg);
+      message.error(
+        getApiErrorMessage(
+          error,
+          "Đăng ký thất bại. Vui lòng kiểm tra lại thông tin!",
+        ),
+      );
     } finally {
       setLoading(false);
     }

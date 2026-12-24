@@ -18,22 +18,23 @@ class UserService:
         Sử dụng Guard Clauses (Early Return) để xử lý điều kiện.
         """
         if not data:
-            return {"error": "Dữ liệu đăng ký không được để trống."}, status.HTTP_400_BAD_REQUEST
+            return {"err_msg": "Dữ liệu đăng ký không được để trống."}, status.HTTP_400_BAD_REQUEST
 
         username = (data.get("username") or "").strip()
         if not username:
-            return {"error": "Tên đăng nhập không được để trống."}, status.HTTP_400_BAD_REQUEST
+            return {"err_msg": "Tên đăng nhập không được để trống."}, status.HTTP_400_BAD_REQUEST
 
         if User.objects.filter(username=username).exists():
-            return {"error": "Tên đăng nhập đã tồn tại trong hệ thống."}, status.HTTP_409_CONFLICT
+            return {"err_msg": "Tên đăng nhập đã tồn tại trong hệ thống."}, status.HTTP_409_CONFLICT
 
         email = (data.get("email") or "").strip()
         if email and User.objects.filter(email=email).exists():
-            return {"error": "Email đã được sử dụng."}, status.HTTP_409_CONFLICT
+            return {"err_msg": "Email đã được sử dụng."}, status.HTTP_409_CONFLICT
 
         serializer = UserSerializer(data=data)
         if not serializer.is_valid():
-            return {"error": serializer.errors}, status.HTTP_400_BAD_REQUEST
+            from syllabuses.exception_handler import extract_error_message
+            return {"err_msg": extract_error_message(serializer.errors)}, status.HTTP_400_BAD_REQUEST
 
         try:
             with transaction.atomic():
@@ -42,5 +43,5 @@ class UserService:
         except Exception as exc:
             logger.error("Lỗi khi đăng ký người dùng: %s", exc, exc_info=True)
             return {
-                "error": "Đăng ký người dùng thất bại. Dữ liệu đã được hoàn tác."
+                "err_msg": "Đăng ký người dùng thất bại. Dữ liệu đã được hoàn tác."
             }, status.HTTP_400_BAD_REQUEST

@@ -113,10 +113,10 @@ code {
   box-sizing: border-box !important;
 }
 
-/* Ép buộc phông chữ Times New Roman cho toàn bộ nội dung preview */
-.docx-preview-container *,
-.docx-preview-scroll-container * {
-  font-family: 'Times New Roman', Times, serif !important;
+/* Font mặc định cho trang DOCX khi phần tử chưa chỉ định font riêng */
+.docx-preview-container section,
+.docx-preview-container .docx-preview {
+  font-family: 'Times New Roman', Times, serif;
 }
 
 /* Wrapper do thư viện docx-preview sinh ra */
@@ -423,6 +423,19 @@ code {
   font-weight: 700;
 }
 
+.ms-syllabus-table-grid .ag-header-cell {
+  border-right: 1px solid #cbd5e1 !important;
+}
+
+.ms-syllabus-table-grid .ag-cell {
+  border-right: 1px solid #cbd5e1 !important;
+}
+
+.ms-syllabus-table-grid .ag-center-cols-container .ag-cell:last-child,
+.ms-syllabus-table-grid .ag-header-viewport .ag-header-cell:last-child {
+  border-right: none !important;
+}
+
 .ms-teaching-collapse .ant-collapse-item-active {
   border-color: var(--ms-brand-primary) !important;
   box-shadow: 0 0 0 1px rgba(24, 144, 255, 0.12);
@@ -505,5 +518,17 @@ code {
 .credit-stat-container .ant-input-number-handler-wrap {
   display: none !important;
 }
+
+.ant-select-selection-item-remove,
+.ant-select .ant-tag .ant-tag-close-icon {
+  color: #9ca3af !important;
+  transition: color 0.15s ease;
+}
+
+.ant-select-selection-item-remove:hover,
+.ant-select .ant-tag .ant-tag-close-icon:hover {
+  color: #ef4444 !important;
+}
+
 
 

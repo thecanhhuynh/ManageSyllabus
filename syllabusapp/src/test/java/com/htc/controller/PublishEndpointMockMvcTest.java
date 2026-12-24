@@ -46,7 +46,7 @@ class PublishEndpointMockMvcTest {
 
         mockMvc.perform(post("/api/publish-template/10"))
                 .andExpect(status().isOk())
-                .andExpect(content().string("Nhân bản đề cương thành công"));
+                .andExpect(content().string("Nhân bản đề cương thành công."));
 
         verify(cloneService).cloneOutlinesToNewTemplate(10L);
     }
@@ -55,7 +55,7 @@ class PublishEndpointMockMvcTest {
     void publishTemplate_whenZeroId_shouldReturn400WithoutCallingService() throws Exception {
         mockMvc.perform(post("/api/publish-template/0"))
                 .andExpect(status().isBadRequest())
-                .andExpect(content().string("ID Template không hợp lệ"));
+                .andExpect(content().string("Mã đề cương mẫu không hợp lệ."));
 
         verifyNoInteractions(cloneService);
     }
@@ -64,7 +64,7 @@ class PublishEndpointMockMvcTest {
     void publishTemplate_whenNegativeId_shouldReturn400WithoutCallingService() throws Exception {
         mockMvc.perform(post("/api/publish-template/-5"))
                 .andExpect(status().isBadRequest())
-                .andExpect(content().string("ID Template không hợp lệ"));
+                .andExpect(content().string("Mã đề cương mẫu không hợp lệ."));
 
         verifyNoInteractions(cloneService);
     }
@@ -79,12 +79,12 @@ class PublishEndpointMockMvcTest {
 
     @Test
     void publishTemplate_whenServiceThrowsValidationMismatch_shouldReturn400WithMessage() throws Exception {
-        doThrow(new RuntimeException("Lỗi Clone: Tổng số SubSection không khớp!"))
+        doThrow(new RuntimeException("Lỗi nhân bản đề cương: Tổng số tiểu mục không khớp!"))
                 .when(cloneService).cloneOutlinesToNewTemplate(25L);
 
         mockMvc.perform(post("/api/publish-template/25"))
                 .andExpect(status().isBadRequest())
-                .andExpect(content().string(containsString("Lỗi Clone:")));
+                .andExpect(content().string(containsString("Lỗi nhân bản đề cương:")));
     }
 
     @Test

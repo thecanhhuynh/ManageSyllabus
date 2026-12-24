@@ -8,6 +8,7 @@ from .user_views import (
 from .notification_views import (
     _authenticate_sse_request,
     NotificationView,
+    prometheus_metrics_view,
     sse_sync_stream,
 )
 from .academic_views import (
@@ -39,6 +40,7 @@ __all__ = [
     "CustomOauth2TokenView",
     "_authenticate_sse_request",
     "NotificationView",
+    "prometheus_metrics_view",
     "sse_sync_stream",
     "FacultyView",
     "SubjectView",

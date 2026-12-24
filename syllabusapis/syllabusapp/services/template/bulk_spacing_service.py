@@ -38,13 +38,13 @@ class TemplateBulkSpacingService:
 
         if spacing is not None:
             if not isinstance(spacing, dict) or not spacing or not set(spacing.keys()).issubset(cls.BULK_SPACING_KEYS):
-                return {}, {}, "spacing không hợp lệ."
+                return {}, {}, "Thông số khoảng cách không hợp lệ."
 
         if title_raw is not None and (not isinstance(title_raw, dict) or not set(title_raw.keys()).issubset(cls.BULK_STYLE_KEYS)):
-            return {}, {}, "title_style không hợp lệ."
+            return {}, {}, "Cấu hình định dạng tiêu đề không hợp lệ."
 
         if content_raw is not None and (not isinstance(content_raw, dict) or not set(content_raw.keys()).issubset(cls.BULK_STYLE_KEYS)):
-            return {}, {}, "content_style không hợp lệ."
+            return {}, {}, "Cấu hình định dạng nội dung không hợp lệ."
 
         base_spacing = dict(spacing or {})
         title_updates = {**base_spacing, **(title_raw or {})}
@@ -146,14 +146,14 @@ class TemplateBulkSpacingService:
         """Hoàn tác định dạng hàng loạt từ snapshot trình duyệt hoặc backup trong block_layout."""
         if client_snapshot is not None:
             if not isinstance(client_snapshot, dict) or not client_snapshot:
-                return None, "Snapshot hoàn tác không hợp lệ."
+                return None, "Dữ liệu bản sao lưu hoàn tác không hợp lệ."
             restored = cls._restore_snapshot_blocks(template, client_snapshot, clear_layout_backup=False)
             return restored, None
 
         layout = dict(template.block_layout or {})
         snapshot = layout.get("bulk_spacing_backup")
         if not snapshot:
-            return None, "Không có snapshot để hoàn tác."
+            return None, "Không có bản sao lưu nào để hoàn tác."
 
         restored = cls._restore_snapshot_blocks(template, snapshot, clear_layout_backup=True)
         return restored, None
