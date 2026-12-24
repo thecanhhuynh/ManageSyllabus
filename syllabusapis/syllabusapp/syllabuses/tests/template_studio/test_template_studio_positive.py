@@ -1215,7 +1215,7 @@ class TemplateLogoUploadTestCase(TestCase):
         CustomColumn.objects.create(
             template=self.template, table_code="teaching_schedule", column_label="Ghi chú GV", default_value="-"
         )
-        from services.template_block_sync_service import TemplateBlockSyncService
+        from services.template.template_block_sync_service import TemplateBlockSyncService
         TemplateBlockSyncService.sync_blocks_for_template(self.template)
 
         res = self.client.post(
@@ -1425,7 +1425,7 @@ class TemplateBlockSyncServiceTestCase(TestCase):
         )
     def test_sync_creates_blocks_for_custom_subsections(self):
         """Kiểm tra khi thêm tiểu mục custom, service tự động tạo TemplateBlock tương ứng."""
-        from services.template_block_sync_service import TemplateBlockSyncService
+        from services.template.template_block_sync_service import TemplateBlockSyncService
 
         sub1 = TemplateSubSection.objects.create(
             main_section=self.main_sec,
@@ -1445,7 +1445,7 @@ class TemplateBlockSyncServiceTestCase(TestCase):
 
     def test_sync_updates_and_soft_deletes_orphans(self):
         """Kiểm tra cập nhật tên block và soft-delete khi subsection bị xóa."""
-        from services.template_block_sync_service import TemplateBlockSyncService
+        from services.template.template_block_sync_service import TemplateBlockSyncService
 
         sub1 = TemplateSubSection.objects.create(
             main_section=self.main_sec,
@@ -1525,7 +1525,7 @@ class TemplateBlockSyncServiceTestCase(TestCase):
 
     def test_sync_preserves_table_schema_and_selection_attribute_group(self):
         """Kiểm tra sync bảo toàn table_schema và attribute_group_id trong block config."""
-        from services.template_block_sync_service import TemplateBlockSyncService
+        from services.template.template_block_sync_service import TemplateBlockSyncService
         from syllabuses.models import TemplateTableSubSection, TemplateSelectionSubSection
 
         tbl_sub = TemplateTableSubSection.objects.create(
@@ -1744,7 +1744,7 @@ class TemplateSyncGuardTestCase(TestCase):
             "version": tpl_res.data["version"],
             "main_sections": tpl_res.data["main_sections"],
         }
-        with patch("services.synchronize_service.TemplateSyncService.sync") as mock_sync:
+        with patch("services.template.synchronize_service.TemplateSyncService.sync") as mock_sync:
             res = self.api_client.put(f"/templates/{self.template.id}/", payload, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         mock_sync.assert_not_called()
@@ -1762,14 +1762,14 @@ class TemplateSyncGuardTestCase(TestCase):
             "version": tpl_res.data["version"],
             "main_sections": changed_mains,
         }
-        with patch("services.synchronize_service.TemplateSyncService.sync") as mock_sync:
+        with patch("services.template.synchronize_service.TemplateSyncService.sync") as mock_sync:
             res = self.api_client.put(f"/templates/{self.template.id}/", payload, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         mock_sync.assert_called_once_with(self.template)
 
     def test_text_subsection_defaults_to_textarea_and_syncs_only_own_template(self):
         from syllabuses.models import MainSection, TemplateTextSubSection, TextSubSection
-        from services.synchronize_service import TemplateSyncService
+        from services.template.synchronize_service import TemplateSyncService
 
         old_tpl = TemplateSyllabus.objects.create(name="Template Old Text", version="v1.0", is_active=True)
         old_main = TemplateMainSection.objects.create(template=old_tpl, code="MAIN_01", name="I", position=1)
@@ -1946,8 +1946,8 @@ class SampleSyllabusPreviewTestCase(TestCase):
         self.template.save(update_fields=["is_active"])
 
         self.client.force_authenticate(user=self.admin_user)
-        with patch("services.notify_service.NotifyService.notify_template_updated") as mock_notify, \
-             patch("services.synchronize_service.TemplateSyncService.sync") as mock_sync:
+        with patch("services.realtime.notify_service.NotifyService.notify_template_updated") as mock_notify, \
+             patch("services.template.synchronize_service.TemplateSyncService.sync") as mock_sync:
             res = self.client.patch(
                 f"/templates/{self.template.id}/style-config/",
                 {
@@ -1968,8 +1968,8 @@ class SampleSyllabusPreviewTestCase(TestCase):
         self.template.save(update_fields=["is_active"])
 
         self.client.force_authenticate(user=self.admin_user)
-        with patch("services.notify_service.NotifyService.notify_template_updated") as mock_notify, \
-             patch("services.synchronize_service.TemplateSyncService.sync") as mock_sync:
+        with patch("services.realtime.notify_service.NotifyService.notify_template_updated") as mock_notify, \
+             patch("services.template.synchronize_service.TemplateSyncService.sync") as mock_sync:
             res = self.client.patch(
                 f"/templates/{self.template.id}/style-config/",
                 {

@@ -1146,7 +1146,7 @@ class TableManagerLabelOverridesTests(TestCase):
 
     def test_template_clone_full_data_preservation(self):
         from syllabuses.models import CustomColumn, TemplateMainSection, TemplateTextSubSection
-        from services.template_block_sync_service import TemplateBlockSyncService
+        from services.template.template_block_sync_service import TemplateBlockSyncService
 
         col = CustomColumn.objects.create(
             template=self.template,

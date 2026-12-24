@@ -17,39 +17,35 @@ from rest_framework import (
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from services.sse_broker import format_sse_frame, sse_broker
-from services.sse_metrics import (
+from services.realtime.sse_broker import format_sse_frame, sse_broker
+from services.realtime.sse_metrics import (
     SSE_ACTIVE_CONNECTIONS,
     SSE_CONNECTION_DURATION_SECONDS,
     record_connection_attempt,
     render_prometheus_metrics,
 )
 from syllabuses.models import Notification
-from syllabuses.paginators import NotificationPagination
+from syllabuses.core.paginators import NotificationPagination
 from syllabuses.serializer import NotificationSerializer
 
 logger = logging.getLogger(__name__)
 
 
 def _authenticate_sse_request(request):
-    """Xác thực người dùng cho kết nối SSE qua OAuth2 header hoặc query token."""
-    from oauth2_provider.contrib.rest_framework import OAuth2Authentication
-    from oauth2_provider.models import AccessToken
+    """Xác thực người dùng cho kết nối SSE qua OAuth2 header hoặc query token (có Redis cache)."""
+    from services.auth.token_auth_cache import (
+        CachedOAuth2Authentication,
+        TokenAuthCacheService,
+    )
 
-    auth_result = OAuth2Authentication().authenticate(request)
+    auth_result = CachedOAuth2Authentication().authenticate(request)
     if auth_result and auth_result[0] and auth_result[0].is_active:
         return auth_result[0]
 
-    raw_token = request.GET.get('token', '').strip()
+    raw_token = request.GET.get("token", "").strip()
     if not raw_token:
         return None
-
-    access_token = AccessToken.objects.select_related('user').filter(token=raw_token).first()
-    if not access_token or not access_token.is_valid():
-        return None
-    if not access_token.user or not access_token.user.is_active:
-        return None
-    return access_token.user
+    return TokenAuthCacheService.resolve_token_user(raw_token)
 
 
 class NotificationView(viewsets.GenericViewSet):

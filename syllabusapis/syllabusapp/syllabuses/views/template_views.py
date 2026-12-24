@@ -25,16 +25,16 @@ from rest_framework import (
 )
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from services.distributed_lock import RedisDistributedLock
-from services.docx_cache_service import DocxCacheService
-from services.notify_service import NotifyService
+from services.cache.distributed_lock import RedisDistributedLock
+from services.cache.docx_cache_service import DocxCacheService
+from services.realtime.notify_service import NotifyService
 from services.template import (
     TemplateBulkSpacingService,
     TemplateCloneService,
     TemplateHeaderFooterService,
 )
-from syllabuses import perms
-from syllabuses.filters import TemplateFilter
+from syllabuses.core import perms
+from syllabuses.core.filters import TemplateFilter
 from syllabuses.models import (
     CustomColumn,
     Syllabus,
@@ -43,21 +43,21 @@ from syllabuses.models import (
     TemplateSyllabus,
     generate_custom_column_key,
 )
-from syllabuses.paginators import TemplatePagination
+from syllabuses.core.paginators import TemplatePagination
 from syllabuses.serializer import (
     CustomColumnSerializer,
     TemplateBlockSerializer,
     TemplateSyllabusBasicSerializer,
     TemplateSyllabusSerializer,
 )
-from syllabuses.throttles import (
+from syllabuses.core.throttles import (
     BulkBroadcastIntervalThrottle,
     DocxExportIntervalThrottle,
     PreviewInlineGreedyThrottle,
     ReadGreedyThrottle,
     WriteGreedyThrottle,
 )
-from services.cache_service import CatalogCacheService
+from services.cache.cache_service import CatalogCacheService
 logger = logging.getLogger(__name__)
 PROTECTED_BASE_TEMPLATE_ID = 1
 
@@ -274,6 +274,8 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
             )
         template.block_layout = block_layout
         template.save(update_fields=['block_layout'])
+        from services.cache.syllabus_cache_service import SyllabusCacheService
+        SyllabusCacheService.invalidate_template(template.id)
 
         should_notify = bool(request.data.get('notify'))
         should_sync = bool(request.data.get('sync_syllabuses'))
@@ -313,6 +315,8 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
             template.layout_published_at = timezone.now()
             template.is_active = True
             template.save(update_fields=['block_layout', 'layout_published_at', 'is_active'])
+            from services.cache.syllabus_cache_service import SyllabusCacheService
+            SyllabusCacheService.invalidate_template(template.id)
 
             NotifyService.notify_template_updated(
                 template.id, template.name,
@@ -330,7 +334,7 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
         """Lấy danh sách block đã đồng bộ, sắp xếp lại hoặc tạo block mới."""
         template = self.get_object()
         if request.method == 'GET':
-            from services.template_block_sync_service import TemplateBlockSyncService
+            from services.template.template_block_sync_service import TemplateBlockSyncService
             items = TemplateBlockSyncService.sync_blocks_for_template(template)
             return Response(TemplateBlockSerializer(items, many=True).data)
 
@@ -564,7 +568,7 @@ class TemplateBlockView(viewsets.ModelViewSet):
         template_id = self.request.query_params.get('template_id') or self.request.query_params.get('template')
         if template_id:
             try:
-                from services.template_block_sync_service import TemplateBlockSyncService
+                from services.template.template_block_sync_service import TemplateBlockSyncService
                 from syllabuses.models import TemplateSyllabus
                 template = TemplateSyllabus.objects.filter(id=template_id).first()
                 if template:

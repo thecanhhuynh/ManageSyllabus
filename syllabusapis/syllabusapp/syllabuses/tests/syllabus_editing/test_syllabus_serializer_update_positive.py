@@ -374,7 +374,7 @@ class SyllabusEditingUnitPositiveTestCase(TestCase):
         self.assertEqual(saved.value, "Dat chuan")
         self.assertIsInstance(saved.object_id, str)
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_lecturer_info_reference_update_does_not_mutate_lecturer(self, _mock_redis):
         ref_sub = ReferenceSubSection.objects.create(
             main_section=self.main_sec_1,

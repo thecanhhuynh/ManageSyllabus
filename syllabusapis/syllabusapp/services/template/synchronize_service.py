@@ -4,8 +4,8 @@ import time
 import uuid
 from datetime import datetime, timezone
 
-from services.redis_client import get_redis_client
-from services.sse_metrics import observe_publish_latency, record_event_dropped
+from services.cache.redis_client import get_redis_client
+from services.realtime.sse_metrics import observe_publish_latency, record_event_dropped
 
 from syllabuses.models import (
     Syllabus, MainSection, SubSection, TextSubSection,
@@ -175,6 +175,8 @@ class TemplateSyncService:
             cls._sync_single_syllabus(syllabus, tpl_mains, tpl_subs)
 
         print("--- Sync completed ---")
+        from services.cache.syllabus_cache_service import SyllabusCacheService
+        SyllabusCacheService.invalidate_template(template_instance.id)
         start_ts = time.perf_counter()
         payload = {
             'event_id': str(uuid.uuid4()),

@@ -202,7 +202,7 @@ class AdminUserManagementTestCase(TestCase):
         from asgiref.sync import sync_to_async
         from django.test import AsyncClient
         from oauth2_provider.models import AccessToken, get_application_model
-        from services.sse_broker import sse_broker
+        from services.realtime.sse_broker import sse_broker
 
         def _create_token():
             Application = get_application_model()

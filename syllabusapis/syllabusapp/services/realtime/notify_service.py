@@ -3,8 +3,8 @@ import time
 import uuid
 from datetime import datetime, timezone
 
-from services.redis_client import get_redis_client
-from services.sse_metrics import observe_publish_latency, record_event_dropped
+from services.cache.redis_client import get_redis_client
+from services.realtime.sse_metrics import observe_publish_latency, record_event_dropped
 
 _redis_client = get_redis_client()
 

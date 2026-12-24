@@ -4,14 +4,14 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
-from services.notify_service import NotifyService, TEMPLATE_STYLE_CHANNEL
-from services.synchronize_service import (
+from services.realtime.notify_service import NotifyService, TEMPLATE_STYLE_CHANNEL
+from services.template.synchronize_service import (
     SelectionSyncStrategy,
     TableSyncStrategy,
     TemplateSyncService,
     TextSyncStrategy,
 )
-from services.user_service import UserService
+from services.auth.user_service import UserService
 from syllabuses.models import (
     AttributeGroup,
     Credit,
@@ -38,7 +38,7 @@ from syllabuses.models import (
 class NotifyServicePositiveTestCase(TestCase):
     """Kiểm thử positive cho NotifyService."""
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_notify_template_updated_publishes_expected_json(self, mock_redis):
         NotifyService.notify_template_updated(
             template_id=7,
@@ -92,7 +92,7 @@ class TemplateSyncServicePositiveTestCase(TestCase):
             syllabus=self.syllabus, name="Cũ", code="general_info", position=1
         )
 
-    @patch("services.synchronize_service.redis_client")
+    @patch("services.template.synchronize_service.redis_client")
     def test_sync_updates_revision_sections_and_publishes_event(self, mock_redis):
         TemplateTextSubSection.objects.create(
             main_section=self.tpl_main,

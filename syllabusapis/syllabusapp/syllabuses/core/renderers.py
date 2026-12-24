@@ -1,7 +1,7 @@
 """JSON Renderer chuẩn hóa khóa thông báo `msg` (200/201) và `err_msg` (4xx/5xx)."""
 from rest_framework.renderers import JSONRenderer
 
-from syllabuses.exception_handler import extract_error_message
+from syllabuses.core.exception_handler import extract_error_message
 
 
 class StandardMessageRenderer(JSONRenderer):

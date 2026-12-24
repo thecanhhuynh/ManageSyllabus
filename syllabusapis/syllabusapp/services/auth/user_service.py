@@ -33,7 +33,7 @@ class UserService:
 
         serializer = UserSerializer(data=data)
         if not serializer.is_valid():
-            from syllabuses.exception_handler import extract_error_message
+            from syllabuses.core.exception_handler import extract_error_message
             return {"err_msg": extract_error_message(serializer.errors)}, status.HTTP_400_BAD_REQUEST
 
         try:

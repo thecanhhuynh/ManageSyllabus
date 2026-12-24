@@ -182,7 +182,7 @@ class TemplateSyllabusSerializer(TemplateSyllabusBasicSerializer):
             for sub_data in sub_sections_data:
                 self._upsert_sub_section(main_sec, sub_data, {})
 
-        from services.template_block_sync_service import TemplateBlockSyncService
+        from services.template.template_block_sync_service import TemplateBlockSyncService
         TemplateBlockSyncService.sync_blocks_for_template(template)
         return template
 
@@ -220,7 +220,7 @@ class TemplateSyllabusSerializer(TemplateSyllabusBasicSerializer):
                 TemplateSubSection.objects.filter(main_section=main_sec).exclude(id__in=incoming_sub_ids).delete()
 
             TemplateMainSection.objects.filter(template=instance).exclude(id__in=incoming_main_ids).delete()
-            from services.template_block_sync_service import TemplateBlockSyncService
+            from services.template.template_block_sync_service import TemplateBlockSyncService
             TemplateBlockSyncService.sync_blocks_for_template(instance)
         instance.save()
         return instance

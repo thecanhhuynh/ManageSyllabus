@@ -4,14 +4,14 @@ from unittest.mock import patch
 from django.db import DatabaseError
 from django.test import TestCase
 
-from services.notify_service import NotifyService
-from services.synchronize_service import (
+from services.realtime.notify_service import NotifyService
+from services.template.synchronize_service import (
     SelectionSyncStrategy,
     TableSyncStrategy,
     TemplateSyncService,
     TextSyncStrategy,
 )
-from services.user_service import UserService
+from services.auth.user_service import UserService
 from syllabuses.models import (
     AttributeGroup,
     Credit,
@@ -36,7 +36,7 @@ from syllabuses.models import (
 class CoreServicesNegativeTestCase(TestCase):
     """Kiểm thử negative & mock failure cho NotifyService, TemplateSyncService và UserService."""
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_notify_template_updated_swallows_redis_connection_error(self, mock_redis):
         mock_redis.publish.side_effect = ConnectionError("Redis unavailable")
 
@@ -44,7 +44,7 @@ class CoreServicesNegativeTestCase(TestCase):
 
         mock_redis.publish.assert_called_once()
 
-    @patch("services.synchronize_service.redis_client")
+    @patch("services.template.synchronize_service.redis_client")
     def test_template_sync_handles_zero_linked_syllabuses(self, mock_redis):
         template = TemplateSyllabus.objects.create(name="T_Empty", version="v1.0", is_active=False)
 
@@ -116,7 +116,7 @@ class ServicesCoreExtendedNegativeTestCase(TestCase):
             syllabus=self.syllabus, name="Phần 1", code="sec_1", position=1
         )
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_notify_template_updated_without_label_overrides(self, mock_redis):
         NotifyService.notify_template_updated(1, "T2025", None)
         _, raw = mock_redis.publish.call_args[0]
@@ -126,7 +126,7 @@ class ServicesCoreExtendedNegativeTestCase(TestCase):
         payload = NotifyService._build_style_updated_payload(2, "CNTT", {})
         self.assertNotIn("label_overrides", payload)
 
-    @patch("services.synchronize_service.redis_client")
+    @patch("services.template.synchronize_service.redis_client")
     def test_sync_template_with_zero_syllabuses(self, mock_redis):
         empty_tpl = TemplateSyllabus.objects.create(name="Empty Tpl", version="1.0", is_active=False)
         mock_redis.publish.reset_mock()

@@ -19,11 +19,12 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from services.distributed_lock import RedisDistributedLock
-from services.docx_cache_service import DocxCacheService
-from services.notify_service import NotifyService
-from syllabuses import perms
-from syllabuses.filters import SyllabusFilter
+from services.cache.distributed_lock import RedisDistributedLock
+from services.cache.docx_cache_service import DocxCacheService
+from services.realtime.notify_service import NotifyService
+from services.cache.syllabus_cache_service import SyllabusCacheService
+from syllabuses.core import perms
+from syllabuses.core.filters import SyllabusFilter
 from syllabuses.models import (
     Assessment,
     CourseLearningOutcome,
@@ -32,13 +33,13 @@ from syllabuses.models import (
     LearningMaterial,
     Syllabus,
 )
-from syllabuses.paginators import SyllabusPagination
+from syllabuses.core.paginators import SyllabusPagination
 from syllabuses.serializer import (
     CustomColumnValueSerializer,
     SyllabusDetailSerializer,
     SyllabusSerializer,
 )
-from syllabuses.throttles import (
+from syllabuses.core.throttles import (
     DocxExportIntervalThrottle,
     ReadGreedyThrottle,
     WriteGreedyThrottle,
@@ -66,12 +67,21 @@ class SyllabusView(viewsets.ModelViewSet):
             return [(perms.IsAdmin | perms.IsSpecialist)()]
         return [permissions.IsAuthenticated()]
 
-    def get_queryset(self):
-        """Lọc danh sách đề cương theo quyền truy cập và prefetch sâu khi xem chi tiết."""
-        query = self.queryset
+    def _filter_queryset_by_role(self, query):
+        """Lọc queryset đề cương theo vai trò và quyền sở hữu của user hiện tại."""
         user = self.request.user
         if not user.is_authenticated:
             return query.none()
+        if user.is_superuser or getattr(user, 'user_role', None) in ['admin', 'specialist']:
+            return query
+        lecturer = getattr(user, 'lecturer_profile', None)
+        if lecturer and lecturer.is_leader and lecturer.faculty_id:
+            return query.filter(Q(lecturer__user=user) | Q(faculty_id=lecturer.faculty_id))
+        return query.filter(lecturer__user=user)
+
+    def get_queryset(self):
+        """Lọc danh sách đề cương theo quyền truy cập và prefetch sâu khi xem chi tiết."""
+        query = self._filter_queryset_by_role(self.queryset)
         if self.action in ['retrieve', 'update', 'partial_update']:
             query = query.prefetch_related(
                 'main_sections__sub_sections__textsubsection',
@@ -81,12 +91,38 @@ class SyllabusView(viewsets.ModelViewSet):
                 'main_sections__sub_sections__tablesubsection',
                 'signatures',
             )
-        if user.is_superuser or getattr(user, 'user_role', None) in ['admin', 'specialist']:
-            return query
-        lecturer = getattr(user, 'lecturer_profile', None)
-        if lecturer and lecturer.is_leader and lecturer.faculty_id:
-            return query.filter(Q(lecturer__user=user) | Q(faculty_id=lecturer.faculty_id))
-        return query.filter(lecturer__user=user)
+        return query
+
+    def retrieve(self, request, *args, **kwargs):
+        """Trả về chi tiết đề cương có Redis cache (1 SQL RBAC check khi cache hit)."""
+        pk = kwargs.get(self.lookup_field or 'pk')
+        meta = (
+            self._filter_queryset_by_role(Syllabus.objects.all())
+            .filter(pk=pk)
+            .values('id', 'revision', 'template_id')
+            .first()
+        )
+        if not meta:
+            return super().retrieve(request, *args, **kwargs)
+
+        cached = SyllabusCacheService.get_detail(
+            meta['id'], meta['revision'], meta['template_id']
+        )
+        if cached is not None:
+            return Response(cached, status=status.HTTP_200_OK)
+
+        response = super().retrieve(request, *args, **kwargs)
+        if response.status_code == status.HTTP_200_OK and isinstance(response.data, dict):
+            SyllabusCacheService.set_detail(
+                meta['id'], meta['revision'], meta['template_id'], dict(response.data)
+            )
+        return response
+
+    def perform_destroy(self, instance):
+        """Xóa đề cương và vô hiệu hóa cache chi tiết tương ứng."""
+        syllabus_id = instance.id
+        super().perform_destroy(instance)
+        SyllabusCacheService.invalidate_syllabus(syllabus_id)
 
     def _can_edit_syllabus(self, user, syllabus) -> bool:
         """Kiểm tra người dùng có quyền chỉnh sửa nội dung đề cương hay không."""
@@ -126,6 +162,7 @@ class SyllabusView(viewsets.ModelViewSet):
         old_end = instance.end_date_edition if instance else None
 
         syllabus = serializer.save(edit_date=edit_msg)
+        SyllabusCacheService.invalidate_syllabus(syllabus.id)
 
         new_user_id = getattr(getattr(syllabus, 'lecturer', None), 'user_id', None)
 
@@ -167,6 +204,7 @@ class SyllabusView(viewsets.ModelViewSet):
         msg = f"{user.last_name} {user.first_name} đã phân công deadline lúc {time_str}"
         Syllabus.objects.filter(id__in=ids).update(start_date_edition=start_date, end_date_edition=end_date,
                                                    edit_date=msg)
+        SyllabusCacheService.invalidate_syllabuses(ids)
         NotifyService.notify_bulk_deadlines_updated(syllabus_ids=ids)
         return Response({"msg": f"Đã cập nhật {len(ids)} đề cương."}, status=status.HTTP_200_OK)
 
@@ -280,7 +318,7 @@ class SyllabusView(viewsets.ModelViewSet):
     def validation_status(self, request, pk=None):
         """Kiểm tra mức độ hoàn thiện nội dung của đề cương trước khi ký."""
         syllabus = self.get_object()
-        from services.signature_service import SignatureService
+        from services.syllabus.signature_service import SignatureService
         is_complete, missing_items = SignatureService.validate_syllabus_completeness(syllabus)
         return Response({
             "is_complete": is_complete,
@@ -296,7 +334,7 @@ class SyllabusView(viewsets.ModelViewSet):
         image_data = request.data.get('signature_image') or request.FILES.get('signature_image')
         title = request.data.get('title')
 
-        from services.signature_service import SignatureService
+        from services.syllabus.signature_service import SignatureService
         sig, err = SignatureService.sign_syllabus(
             user=request.user,
             syllabus=syllabus,
@@ -307,6 +345,7 @@ class SyllabusView(viewsets.ModelViewSet):
         if not sig:
             return Response({'err_msg': err}, status=status.HTTP_400_BAD_REQUEST)
 
+        SyllabusCacheService.invalidate_syllabus(syllabus.id)
         from syllabuses.serializer import SyllabusSignatureSerializer
         return Response(SyllabusSignatureSerializer(sig).data, status=status.HTTP_200_OK)
 
@@ -338,7 +377,7 @@ class SyllabusView(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        from services.signature_service import SignatureService
+        from services.syllabus.signature_service import SignatureService
         from syllabuses.models import TeachingSession, Assessment, Method, SyllabusSignature
 
         active_codes = SignatureService.get_syllabus_subsection_codes(syllabus)
@@ -380,6 +419,7 @@ class SyllabusView(viewsets.ModelViewSet):
         syllabus.approved_by = request.user
         syllabus.approved_date = timezone.now()
         syllabus.save(update_fields=['status', 'approved_by', 'approved_date'])
+        SyllabusCacheService.invalidate_syllabus(syllabus.id)
         NotifyService.notify_lecturer_syllabus(
             syllabus,
             f'Đề cương "{syllabus.name}" đã được phê duyệt.',
@@ -416,6 +456,7 @@ class SyllabusView(viewsets.ModelViewSet):
         syllabus.approved_by = None
         syllabus.approved_date = None
         syllabus.save(update_fields=['status', 'approved_by', 'approved_date'])
+        SyllabusCacheService.invalidate_syllabus(syllabus.id)
 
         from syllabuses.models import SyllabusSignature
         SyllabusSignature.objects.filter(

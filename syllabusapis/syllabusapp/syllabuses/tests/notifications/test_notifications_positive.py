@@ -4,7 +4,7 @@ from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from services.notify_service import NotifyService
+from services.realtime.notify_service import NotifyService
 from syllabuses.models import (
     Credit,
     Faculty,
@@ -43,7 +43,7 @@ class NotificationPositiveTestCase(TestCase):
             lecturer=self.lecturer,
         )
 
-    @patch("services.notify_service._redis_client.publish")
+    @patch("services.realtime.notify_service._redis_client.publish")
     def test_notify_users_saves_db_and_publishes_user_channel(self, mock_publish):
         created = NotifyService.notify_users([
             {
@@ -107,7 +107,7 @@ class NotificationPositiveTestCase(TestCase):
         self.assertTrue(n2.is_read)
         self.assertEqual(res_all.data["unread_count"], 0)
 
-    @patch("services.notify_service._redis_client.publish")
+    @patch("services.realtime.notify_service._redis_client.publish")
     def test_unapprove_and_template_update_create_notifications(self, _mock_publish):
         self.client.force_authenticate(user=self.admin_user)
         res_unapprove = self.client.post(

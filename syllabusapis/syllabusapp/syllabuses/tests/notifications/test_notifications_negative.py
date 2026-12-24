@@ -4,7 +4,7 @@ from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from services.notify_service import NotifyService
+from services.realtime.notify_service import NotifyService
 from syllabuses.models import Notification, User
 
 
@@ -44,7 +44,7 @@ class NotificationNegativeTestCase(TestCase):
         res = self.client.get("/notifications/?page=99&page_size=10")
         self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
 
-    @patch("services.notify_service._redis_client.publish", side_effect=RuntimeError("Redis down"))
+    @patch("services.realtime.notify_service._redis_client.publish", side_effect=RuntimeError("Redis down"))
     def test_redis_error_still_persists_notification_to_db(self, _mock_publish):
         created = NotifyService.notify_users([
             {"recipient_id": self.user_b.id, "message": "Lưu DB khi Redis lỗi", "redirect_url": ""}

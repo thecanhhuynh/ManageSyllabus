@@ -17,9 +17,9 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from services.user_service import UserService
-from syllabuses import perms
-from syllabuses.filters import (
+from services.auth.user_service import UserService
+from syllabuses.core import perms
+from syllabuses.core.filters import (
     LecturerFilter,
     UserFilter,
 )
@@ -27,7 +27,7 @@ from syllabuses.models import (
     Lecturer,
     User,
 )
-from syllabuses.paginators import (
+from syllabuses.core.paginators import (
     LecturerPagination,
     UserPaginator,
 )
@@ -36,7 +36,7 @@ from syllabuses.serializer import (
     UserDetailSerializer,
     UserSerializer,
 )
-from syllabuses.throttles import AuthIntervalThrottle
+from syllabuses.core.throttles import AuthIntervalThrottle
 
 
 class UserView(viewsets.ModelViewSet):
@@ -107,7 +107,7 @@ class UserView(viewsets.ModelViewSet):
             return Response(status=status.HTTP_204_NO_CONTENT)
 
         image_data = request.data.get('signature_image') or request.FILES.get('signature_image')
-        from services.signature_service import SignatureService
+        from services.syllabus.signature_service import SignatureService
         resolved = SignatureService.process_signature_image(image_data)
         if not resolved:
             return Response({'err_msg': 'Dữ liệu chữ ký không hợp lệ.'}, status=status.HTTP_400_BAD_REQUEST)

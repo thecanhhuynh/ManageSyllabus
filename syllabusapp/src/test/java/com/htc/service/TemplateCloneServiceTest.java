@@ -353,4 +353,59 @@ class TemplateCloneServiceTest {
 
         assertTrue(ex.getMessage().contains("Thiếu dữ liệu tiểu mục tham chiếu"));
     }
+
+    @Test
+    void cloneOutlinesToNewTemplate_whenMultipleSyllabuses_shouldPreloadTemplateSubsOnceAndIsolateContext() {
+        SyllabusesTemplatesyllabus oldTpl = buildTemplate(1L, "V1", null);
+        SyllabusesTemplatesyllabus newTpl = buildTemplate(2L, "V2", oldTpl);
+        when(templateRepo.findById(2L)).thenReturn(Optional.of(newTpl));
+        when(templateRepo.findById(1L)).thenReturn(Optional.of(oldTpl));
+
+        SyllabusesTemplatemainsection tplSec = new SyllabusesTemplatemainsection(10L);
+        tplSec.setCode("SEC_1");
+        when(templateMainRepo.findByTemplateIdOrderByPositionAsc(newTpl)).thenReturn(List.of(tplSec));
+
+        SyllabusesTemplatesubsection tplRef = new SyllabusesTemplatesubsection(42L);
+        tplRef.setCode("objective_outcomes");
+        tplRef.setType("reference");
+        when(templateSubRepo.findByMainSectionId(tplSec)).thenReturn(List.of(tplRef));
+
+        SyllabusesSyllabus oldSyl1 = new SyllabusesSyllabus(101L);
+        oldSyl1.setName("CS101");
+        SyllabusesSyllabus oldSyl2 = new SyllabusesSyllabus(102L);
+        oldSyl2.setName("CS102");
+        when(syllabusRepo.findByTemplateId(oldTpl)).thenReturn(List.of(oldSyl1, oldSyl2));
+
+        SyllabusesMainsection oldSec1 = new SyllabusesMainsection(21L);
+        oldSec1.setCode("SEC_1");
+        SyllabusesMainsection oldSec2 = new SyllabusesMainsection(22L);
+        oldSec2.setCode("SEC_1");
+        when(mainSectionRepo.findBySyllabusId(oldSyl1)).thenReturn(List.of(oldSec1));
+        when(mainSectionRepo.findBySyllabusId(oldSyl2)).thenReturn(List.of(oldSec2));
+
+        SyllabusesSubsection oldRef1 = new SyllabusesSubsection(31L);
+        oldRef1.setCode("objective_outcomes");
+        oldRef1.setType("reference");
+        SyllabusesSubsection oldRef2 = new SyllabusesSubsection(32L);
+        oldRef2.setCode("objective_outcomes");
+        oldRef2.setType("reference");
+        when(subSectionRepo.findByMainSectionId(oldSec1)).thenReturn(List.of(oldRef1));
+        when(subSectionRepo.findByMainSectionId(oldSec2)).thenReturn(List.of(oldRef2));
+
+        ReferencePlugin coPlugin = mock(ReferencePlugin.class);
+        when(pluginRegistry.get("objective_outcomes")).thenReturn(coPlugin);
+        stubSavePassThrough();
+        when(subSectionRepo.countBySyllabus(any())).thenReturn(1L);
+        when(textSubSectionRepo.countBySyllabus(any())).thenReturn(0L);
+        when(selectionSubSectionRepo.countBySyllabus(any())).thenReturn(0L);
+        when(tableSubSectionRepo.countBySyllabus(any())).thenReturn(0L);
+        when(referenceSubSectionRepo.countBySyllabus(any())).thenReturn(1L);
+
+        cloneService.cloneOutlinesToNewTemplate(2L);
+
+        verify(templateSubRepo, times(1)).findByMainSectionId(tplSec);
+        ArgumentCaptor<SyllabusCloneContext> ctxCaptor = ArgumentCaptor.forClass(SyllabusCloneContext.class);
+        verify(coPlugin, times(2)).processSpecificData(any(), any(), ctxCaptor.capture());
+        assertTrue(ctxCaptor.getAllValues().get(0) != ctxCaptor.getAllValues().get(1));
+    }
 }

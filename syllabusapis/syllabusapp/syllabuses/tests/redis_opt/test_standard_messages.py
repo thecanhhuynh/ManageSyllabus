@@ -6,9 +6,9 @@ from rest_framework import exceptions, status
 from rest_framework.response import Response
 from rest_framework.test import APITestCase
 
-from syllabuses.exception_handler import custom_exception_handler, extract_error_message
+from syllabuses.core.exception_handler import custom_exception_handler, extract_error_message
 from syllabuses.models import AttributeGroup, AttributeValue, TemplateSyllabus, User
-from syllabuses.renderers import StandardMessageRenderer
+from syllabuses.core.renderers import StandardMessageRenderer
 
 
 class StandardMessageUnitTestCase(SimpleTestCase):

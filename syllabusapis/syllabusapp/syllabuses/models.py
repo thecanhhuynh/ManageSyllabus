@@ -627,5 +627,5 @@ def on_template_activated(sender, instance, created, **kwargs):
         if set(update_fields).issubset(ignored_fields):
             return
 
-    from services.synchronize_service import TemplateSyncService
+    from services.template.synchronize_service import TemplateSyncService
     TemplateSyncService.sync(instance)

@@ -194,7 +194,7 @@ class DigitalSignatureTestCase(TestCase):
 
     def test_permission_can_sign(self):
         self._make_complete_syllabus(self.syllabus)
-        from services.signature_service import SignatureService
+        from services.syllabus.signature_service import SignatureService
         allowed, _ = SignatureService.can_sign(self.user_gv, self.syllabus, "lecturer")
         self.assertTrue(allowed)
 
@@ -209,7 +209,7 @@ class DigitalSignatureTestCase(TestCase):
 
     def test_sign_syllabus_workflow(self):
         self._make_complete_syllabus(self.syllabus)
-        from services.signature_service import SignatureService
+        from services.syllabus.signature_service import SignatureService
         sample_b64 = (
             "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
         )
@@ -233,7 +233,7 @@ class DigitalSignatureTestCase(TestCase):
         self.assertEqual(self.syllabus.status, Syllabus.Status.APPROVED)
 
     def test_render_docx_with_signature(self):
-        from services.signature_service import SignatureService
+        from services.syllabus.signature_service import SignatureService
         sample_b64 = (
             "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
         )
@@ -437,7 +437,7 @@ class DigitalSignatureTestCase(TestCase):
         )
 
     def test_anti_self_approval_br04(self):
-        from services.signature_service import SignatureService
+        from services.syllabus.signature_service import SignatureService
         # Assign lecturer of syllabus to dean
         self.syllabus.lecturer = self.lecturer_dean
         self.syllabus.save()
@@ -816,7 +816,7 @@ class HeaderFooterSignatureIntegrationTestCase(TestCase):
     def test_resign_cleans_up_replaced_signature_file_and_isolates_media_root(self):
         from django.conf import settings
         from django.core.files.uploadedfile import SimpleUploadedFile
-        from services.signature_service import SignatureService
+        from services.syllabus.signature_service import SignatureService
         from syllabuses.models import SyllabusSignature
 
         real_media = settings.BASE_DIR / "media"

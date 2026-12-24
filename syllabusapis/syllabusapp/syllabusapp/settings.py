@@ -94,7 +94,7 @@ DATABASES = {
         'USER': 'root',
         'PASSWORD': '123456',
         'HOST': '',
-        'CONN_MAX_AGE': 0 if 'test' in sys.argv else 60,
+        'CONN_MAX_AGE': 0 if 'test' in sys.argv else int(os.getenv('DB_CONN_MAX_AGE', '0')),
         'CONN_HEALTH_CHECKS': True,
     }
 }
@@ -132,7 +132,7 @@ CKEDITOR_UPLOAD_PATH = "images/ckeditors/"
 REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'oauth2_provider.contrib.rest_framework.OAuth2Authentication',
+        'services.auth.token_auth_cache.CachedOAuth2Authentication',
         'rest_framework.authentication.SessionAuthentication',
         'rest_framework.authentication.BasicAuthentication',
     ),
@@ -140,11 +140,11 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.IsAuthenticated',
     ),
     'DEFAULT_THROTTLE_CLASSES': (
-        'syllabuses.throttles.ReadGreedyThrottle',
+        'syllabuses.core.throttles.ReadGreedyThrottle',
     ),
-    'EXCEPTION_HANDLER': 'syllabuses.exception_handler.custom_exception_handler',
+    'EXCEPTION_HANDLER': 'syllabuses.core.exception_handler.custom_exception_handler',
     'DEFAULT_RENDERER_CLASSES': (
-        'syllabuses.renderers.StandardMessageRenderer',
+        'syllabuses.core.renderers.StandardMessageRenderer',
         'rest_framework.renderers.BrowsableAPIRenderer',
     ),
 }

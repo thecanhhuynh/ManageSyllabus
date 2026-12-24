@@ -6,8 +6,8 @@ from collections import defaultdict
 
 from django.conf import settings
 
-from services.redis_client import get_async_redis_client
-from services.sse_metrics import (
+from services.cache.redis_client import get_async_redis_client
+from services.realtime.sse_metrics import (
     record_event_dropped,
     record_event_emitted,
 )

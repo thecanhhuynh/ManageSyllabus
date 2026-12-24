@@ -133,7 +133,7 @@ class SyllabusSerializer(serializers.ModelSerializer):
                 strategy = SUB_SECTION_STRATEGIES.get(tpl_sub.type, DefaultStrategy())
                 strategy.init_syllabus_sub_section(tpl_sub, main_sec)
 
-        from services.notify_service import NotifyService
+        from services.realtime.notify_service import NotifyService
         NotifyService.notify_lecturer_syllabus(
             syllabus,
             f'Bạn được phân công biên soạn đề cương "{syllabus.name}".',

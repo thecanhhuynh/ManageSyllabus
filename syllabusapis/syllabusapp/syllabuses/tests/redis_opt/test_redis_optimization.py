@@ -9,10 +9,10 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from services.cache_service import CatalogCacheService
-from services.distributed_lock import RedisDistributedLock
-from services.docx_cache_service import DocxCacheService
-from services.notify_service import NotifyService
+from services.cache.cache_service import CatalogCacheService
+from services.cache.distributed_lock import RedisDistributedLock
+from services.cache.docx_cache_service import DocxCacheService
+from services.realtime.notify_service import NotifyService
 from syllabuses.models import (
     AttributeGroup,
     AttributeValue,
@@ -101,15 +101,15 @@ class RedisOptimizationTestCase(APITestCase):
         res3 = self.client.get("/attribute-groups/")
         self.assertEqual(len(res3.data[0]["attribute_values"]), 2)
 
-    @patch("services.cache_service.cache.get", side_effect=ConnectionError("Redis down"))
-    @patch("services.cache_service.cache.set", side_effect=ConnectionError("Redis down"))
+    @patch("services.cache.cache_service.cache.get", side_effect=ConnectionError("Redis down"))
+    @patch("services.cache.cache_service.cache.set", side_effect=ConnectionError("Redis down"))
     def test_catalog_cache_fail_safe_when_redis_down(self, _mock_set, _mock_get):
         result = CatalogCacheService.get_or_set("catalog:test", lambda: ["ok"], timeout=60)
         self.assertEqual(result, ["ok"])
 
     # --- Giai đoạn 2: Distributed Lock ---
 
-    @patch("services.distributed_lock.get_redis_client")
+    @patch("services.cache.distributed_lock.get_redis_client")
     def test_distributed_lock_acquire_and_release_with_lua(self, mock_get_client):
         mock_redis = MagicMock()
         mock_redis.set.return_value = True
@@ -122,12 +122,12 @@ class RedisOptimizationTestCase(APITestCase):
         mock_redis.eval.assert_called_once()
         self.assertFalse(lock.acquired)
 
-    @patch("services.distributed_lock.get_redis_client", side_effect=ConnectionError("Redis down"))
+    @patch("services.cache.distributed_lock.get_redis_client", side_effect=ConnectionError("Redis down"))
     def test_distributed_lock_fail_open_when_redis_down(self, _mock_get_client):
         with RedisDistributedLock("lock:fail_open", timeout=10) as lock:
             self.assertTrue(lock.acquired)
 
-    @patch("services.distributed_lock.get_redis_client")
+    @patch("services.cache.distributed_lock.get_redis_client")
     def test_clone_template_returns_409_when_locked(self, mock_get_client):
         mock_redis = MagicMock()
         mock_redis.set.return_value = None
@@ -136,7 +136,7 @@ class RedisOptimizationTestCase(APITestCase):
         res = self.client.post(f"/templates/{self.template.id}/clone/", {}, format="json")
         self.assertEqual(res.status_code, status.HTTP_409_CONFLICT)
 
-    @patch("services.distributed_lock.get_redis_client")
+    @patch("services.cache.distributed_lock.get_redis_client")
     def test_approve_syllabus_returns_409_when_locked(self, mock_get_client):
         mock_redis = MagicMock()
         mock_redis.set.return_value = None
@@ -177,7 +177,7 @@ class RedisOptimizationTestCase(APITestCase):
 
     # --- Giai đoạn 4: Redis Notify phân công & đổi hạn ---
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_assignment_change_notifies_old_and_new_lecturers(self, mock_redis):
         created = NotifyService.notify_syllabus_assignment_changed(
             self.syllabus,
@@ -197,7 +197,7 @@ class RedisOptimizationTestCase(APITestCase):
         )
         self.assertEqual(mock_redis.publish.call_count, 2)
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_bulk_update_deadlines_notifies_lecturers(self, mock_redis):
         start_dt = timezone.now()
         end_dt = start_dt + timedelta(days=5)

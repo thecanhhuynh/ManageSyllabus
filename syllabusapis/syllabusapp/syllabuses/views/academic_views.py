@@ -10,8 +10,8 @@ from rest_framework import (
 )
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from syllabuses import perms
-from syllabuses.filters import (
+from syllabuses.core import perms
+from syllabuses.core.filters import (
     FacultyFilter,
     LearningMaterialsFilter,
     MajorFilter,
@@ -33,7 +33,7 @@ from syllabuses.models import (
     TypeLearningMaterial,
     TypeRequirement,
 )
-from syllabuses.paginators import (
+from syllabuses.core.paginators import (
     FacultyPagination,
     LearningMaterialsPagination,
     MajorPagination,
@@ -54,7 +54,7 @@ from syllabuses.serializer import (
     TypeRequirementSerializer,
 )
 
-from services.cache_service import CachedCatalogMixin
+from services.cache.cache_service import CachedCatalogMixin
 from syllabuses.views.base_viewsets import (
     CatalogCrudViewSet,
     ListCreateViewSet,
