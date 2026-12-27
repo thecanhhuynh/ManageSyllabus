@@ -1,15 +1,12 @@
-"""Tuần tự hóa phần tử OOXML (<w:p>, <w:r>, <w:tbl>, <w:tc>) sang JSON AST cho Live Preview."""
 from lxml import etree
 
 from handlers.docx_utils import wtag
 
 
 class OoxmlAstSerializer:
-    """Chuyển đổi body XML của python-docx sang cấu trúc JSON gồm paragraphs và tables."""
 
     @classmethod
     def serialize_body(cls, body_elem: etree._Element) -> list[dict]:
-        """Chuyển các phần tử đoạn văn và bảng trong body XML sang list."""
         elements = []
         for child in body_elem:
             tag = etree.QName(child.tag).localname
@@ -21,7 +18,6 @@ class OoxmlAstSerializer:
 
     @classmethod
     def serialize_paragraph(cls, p_elem: etree._Element) -> dict:
-        """Tuần tự hóa phần tử w:p sang dict gồm căn lề, giãn dòng và runs."""
         pPr = p_elem.find(wtag("pPr"))
         alignment = cls.extract_alignment(pPr)
         line_spacing, space_before, space_after = cls.extract_spacing(pPr)
@@ -41,7 +37,6 @@ class OoxmlAstSerializer:
 
     @staticmethod
     def extract_alignment(pPr: etree._Element | None) -> str:
-        """Trích xuất giá trị căn lề văn bản từ phần tử w:pPr."""
         if pPr is None:
             return "LEFT"
         jc = pPr.find(wtag("jc"))
@@ -58,7 +53,6 @@ class OoxmlAstSerializer:
 
     @staticmethod
     def extract_spacing(pPr: etree._Element | None) -> tuple[float, float, float]:
-        """Extract spacing từ pPr. Fallback theo Word Normal mặc định (1.0, 0, 0)."""
         if pPr is None:
             return 1.0, 0.0, 0.0
         spacing = pPr.find(wtag("spacing"))
@@ -76,7 +70,6 @@ class OoxmlAstSerializer:
 
     @classmethod
     def serialize_run(cls, r_elem: etree._Element) -> dict:
-        """Tuần tự hóa phần tử w:r sang dict chứa nội dung và style chữ."""
         parts = []
         for child in r_elem:
             local = etree.QName(child.tag).localname
@@ -119,7 +112,6 @@ class OoxmlAstSerializer:
 
     @staticmethod
     def extract_font(rPr: etree._Element) -> str | None:
-        """Trích xuất tên font ưu tiên từ phần tử w:rFonts trong w:rPr."""
         rFonts = rPr.find(wtag("rFonts"))
         if rFonts is None:
             return None
@@ -127,7 +119,6 @@ class OoxmlAstSerializer:
 
     @classmethod
     def serialize_table(cls, tbl_elem: etree._Element) -> dict:
-        """Tuần tự hóa phần tử w:tbl sang dict gồm các hàng, ô và cờ loại."""
         rows = []
         for idx, tr in enumerate(tbl_elem.findall(wtag("tr"))):
             is_header = idx == 0 or tr.find(f".//{wtag('tblHeader')}") is not None
@@ -155,7 +146,6 @@ class OoxmlAstSerializer:
 
     @staticmethod
     def measure_vertical_span(rows: list[dict], start_row_idx: int, start_col: int) -> int:
-        """Đếm số hàng liên tiếp phía dưới tiếp nối vMerge tại cùng cột lưới."""
         span = 1
         for next_row in rows[start_row_idx + 1:]:
             match = next((c for c in next_row["cells"] if c.get("_grid_col") == start_col), None)
@@ -166,7 +156,6 @@ class OoxmlAstSerializer:
 
     @classmethod
     def compute_rowspans(cls, rows: list[dict]) -> None:
-        """Tính toán rowspan và vị trí cột lưới cho các ô gộp dọc."""
         if not rows:
             return
         for r in rows:
@@ -185,7 +174,6 @@ class OoxmlAstSerializer:
 
     @classmethod
     def serialize_cell(cls, tc_elem: etree._Element, is_header: bool) -> dict:
-        """Tuần tự hóa ô bảng w:tc gồm đoạn văn, nền, bảng lồng và gộp ô."""
         paragraphs = [cls.serialize_paragraph(p) for p in tc_elem.findall(wtag("p"))]
         text = "\n".join(
             "".join(r["text"] for r in p["runs"])

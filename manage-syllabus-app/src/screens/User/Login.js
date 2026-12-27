@@ -15,9 +15,6 @@ import {cleanWhitespace} from "../../utils/stringUtils";
 
 const {Title} = Typography;
 
-/**
- * Trang đăng nhập hệ thống quản lý đề cương bằng OAuth2 password grant và điều hướng theo vai trò.
- */
 const Login = () => {
   const [loading, setLoading] = useState(false);
   const [, dispatch] = useContext(MyUserContext);
@@ -25,11 +22,6 @@ const Login = () => {
   const [params] = useSearchParams();
   const [form] = Form.useForm();
 
-  /**
-   * Chuẩn hóa và kiểm tra hợp lệ tên đăng nhập, mật khẩu trước khi gửi yêu cầu đăng nhập.
-   * @param {{username?: string, password?: string}} values - Giá trị người dùng nhập.
-   * @returns {{isValid: boolean, errors: object, cleanData: object}} Kết quả kiểm tra và dữ liệu đã chuẩn hóa.
-   */
   const validateLoginForm = (values) => {
     const errors = {};
     const cleanData = {};
@@ -61,10 +53,6 @@ const Login = () => {
     };
   };
 
-  /**
-   * Xử lý đăng nhập, lưu token vào cookie, tải hồ sơ người dùng và điều hướng sang trang phù hợp.
-   * @param {object} values - Dữ liệu biểu mẫu đăng nhập.
-   */
   const handleLogin = async (values) => {
     const {isValid, errors, cleanData} = validateLoginForm(values);
 

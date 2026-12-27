@@ -3,9 +3,6 @@ import { Drawer, Button, message } from "antd";
 import { UndoOutlined, EyeOutlined, FormatPainterOutlined } from "@ant-design/icons";
 import StyleControls from "../controls/StyleControls";
 
-/**
- * So sánh sâu 2 object style sau khi bỏ qua các khóa rỗng (null/undefined/"").
- */
 const areObjectsEqual = (a, b) => {
   if (a === b) return true;
   if (!a && !b) return true;

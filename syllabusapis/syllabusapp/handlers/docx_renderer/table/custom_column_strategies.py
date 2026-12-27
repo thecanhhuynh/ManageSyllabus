@@ -1,4 +1,3 @@
-"""Strategy Pattern chèn Custom Columns cho từng dạng bảng DOCX."""
 from abc import ABC, abstractmethod
 from docx.enum.table import WD_ALIGN_VERTICAL
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -12,14 +11,12 @@ CREDIT_NUMERIC_COLUMN_TYPES = {"int", "decimal", "float", "number"}
 
 
 def is_key_value_table(table) -> bool:
-    """Bảng key-value: 2 cột, mỗi row là [label, value]."""
     if not getattr(table, "rows", None) or len(table.rows) == 0:
         return False
     return len(table.rows[0].cells) == 2 and len(table.rows) >= 2
 
 
 def resolve_custom_value(col: dict, syllabus: Syllabus | None, object_id: str) -> str:
-    """Tra cứu giá trị cột tùy biến theo object_id hoặc trả về mặc định."""
     fallback = col.get("default_value", "") or "-"
     if not syllabus:
         return str(fallback)
@@ -38,7 +35,6 @@ def resolve_custom_value(col: dict, syllabus: Syllabus | None, object_id: str) -
 def split_credit_custom_columns(
     custom_columns: list[dict] | None,
 ) -> tuple[list[dict], list[dict]]:
-    """Tách custom columns của bảng credit: từ 2 cột trở lên thì cột text xuống hàng hybrid."""
     if not custom_columns or len(custom_columns) < 2:
         return list(custom_columns or []), []
     grid_cols, hybrid_cols = [], []
@@ -55,7 +51,6 @@ def append_horizontal_custom_columns(
     syllabus: Syllabus | None,
     object_ids: list[str] | None,
 ) -> None:
-    """Thêm các cột tùy biến theo chiều ngang vào bên phải bảng."""
     if not custom_columns:
         return
     for col in custom_columns:
@@ -67,11 +62,10 @@ def append_horizontal_custom_columns(
 
 
 class CustomColumnStrategy(ABC):
-    """Abstract Strategy chèn cột tùy biến vào một bảng DOCX cụ thể."""
 
     @abstractmethod
     def can_apply(self, table, table_code: str | None) -> bool:
-        """Kiểm tra chiến lược này có áp dụng cho bảng hiện tại hay không."""
+        pass
 
     @abstractmethod
     def append(
@@ -83,11 +77,10 @@ class CustomColumnStrategy(ABC):
         table_code: str | None = None,
         block_config: dict | None = None,
     ) -> None:
-        """Thực thi chèn cột tùy biến vào bảng."""
+        pass
 
 
 class KeyValueColumnStrategy(CustomColumnStrategy):
-    """Chèn cột tùy biến dạng hàng mới [nhãn, giá trị] vào cuối bảng Key-Value."""
 
     def can_apply(self, table, table_code: str | None) -> bool:
         return is_key_value_table(table)
@@ -103,7 +96,6 @@ class KeyValueColumnStrategy(CustomColumnStrategy):
 
 
 class ScheduleColumnStrategy(CustomColumnStrategy):
-    """Chèn cột tùy biến vào bảng kế hoạch giảng dạy có header 4 tầng và dòng tổng."""
 
     def can_apply(self, table, table_code: str | None) -> bool:
         return table_code in SCHEDULE_TABLE_CODES
@@ -143,7 +135,6 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
 
     @staticmethod
     def detect_group_key(table) -> str:
-        """Xác định nhóm lớp của bảng lịch giảng dạy từ đoạn văn đứng trước."""
         prev = table._element.getprevious()
         if prev is None:
             return "morning"
@@ -156,7 +147,6 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
 
     @staticmethod
     def resolve_row_value(col: dict, syllabus: Syllabus | None, group_key: str, session_no: str, fallback_obj_id: str) -> str:
-        """Tra cứu giá trị cột tùy biến cho từng dòng buổi học theo nhóm lớp."""
         fallback = col.get("default_value", "") or "-"
         col_key = col.get("column_key")
         if not syllabus or not col_key:
@@ -173,7 +163,6 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
 
     @staticmethod
     def detect_header_count(table) -> int:
-        """Xác định số dòng tiêu đề của bảng kế hoạch giảng dạy."""
         for idx, row in enumerate(table.rows):
             cell_0_text = row.cells[0].text.strip() if row.cells else ""
             if "(1)" in cell_0_text:
@@ -182,7 +171,6 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
 
     @staticmethod
     def has_total_row(table) -> bool:
-        """Kiểm tra dòng cuối bảng kế hoạch giảng dạy có phải dòng tổng không."""
         if len(table.rows) < 2:
             return False
         last_text = table.rows[-1].cells[0].text.strip().lower()
@@ -190,7 +178,6 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
 
     @classmethod
     def style_custom_cells(cls, table, header_count: int, has_total: bool) -> None:
-        """Căn chỉnh và định dạng font cho cột tùy biến mới thêm vào lịch học."""
         if not table.rows:
             return
         data_end_idx = len(table.rows) - 1 if has_total else len(table.rows)
@@ -211,7 +198,6 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
 
 
 class CreditColumnStrategy(CustomColumnStrategy):
-    """Chèn cột tùy biến cho bảng tín chỉ theo chiến lược Hybrid (số ngang, chữ xuống hàng gộp)."""
 
     def can_apply(self, table, table_code: str | None) -> bool:
         return table_code == "credit"
@@ -223,7 +209,6 @@ class CreditColumnStrategy(CustomColumnStrategy):
 
     @classmethod
     def append_hybrid_rows(cls, table, hybrid_cols: list[dict] | None, syllabus: Syllabus | None, object_ids: list[str] | None) -> None:
-        """Thêm các hàng gộp ô ở cuối bảng tín chỉ cho các cột văn bản."""
         if not hybrid_cols or not getattr(table, "rows", None):
             return
         grid_len = len(table.rows[0].cells)
@@ -243,7 +228,6 @@ class CreditColumnStrategy(CustomColumnStrategy):
 
     @staticmethod
     def _merge_and_fill_cell(row, start_col: int, end_col: int, col: dict, syllabus: Syllabus | None, obj_id: str) -> None:
-        """Gộp ô theo phạm vi cột và điền cặp nhãn-giá trị cho bảng tín chỉ."""
         cell = row.cells[start_col]
         if end_col > start_col:
             cell.merge(row.cells[end_col])
@@ -258,7 +242,6 @@ class CreditColumnStrategy(CustomColumnStrategy):
 
 
 class NestedColumnStrategy(CustomColumnStrategy):
-    """Chèn cột tùy biến ngang rồi gộp dọc cấp root cho bảng lồng (CLO, Assessment)."""
 
     def can_apply(self, table, table_code: str | None) -> bool:
         return table_code in NESTED_TABLES
@@ -269,7 +252,6 @@ class NestedColumnStrategy(CustomColumnStrategy):
 
     @classmethod
     def merge_nested_columns(cls, table, custom_columns: list[dict]) -> None:
-        """Gộp dọc các cột tùy biến cấp root theo nhóm của cột đầu tiên."""
         if not custom_columns or not table or not table.rows:
             return
         num_core_cols = len(table.rows[0].cells) - len(custom_columns)
@@ -283,7 +265,6 @@ class NestedColumnStrategy(CustomColumnStrategy):
 
     @staticmethod
     def detect_groups_in_column0(table) -> list[tuple[int, int]]:
-        """Phát hiện các khoảng hàng cùng nhóm dựa vào các ô gộp ở cột 0."""
         if not table.rows or len(table.rows) < 2:
             return []
         groups = []
@@ -299,7 +280,6 @@ class NestedColumnStrategy(CustomColumnStrategy):
 
     @staticmethod
     def merge_column_by_groups(table, col_idx: int, groups: list[tuple[int, int]]) -> None:
-        """Gộp các ô trong một cột theo danh sách khoảng hàng đã phát hiện."""
         for start_row, end_row in groups:
             if end_row <= start_row:
                 continue
@@ -314,7 +294,6 @@ class NestedColumnStrategy(CustomColumnStrategy):
 
 
 class HorizontalColumnStrategy(CustomColumnStrategy):
-    """Chiến lược mặc định: thêm các cột tùy biến theo chiều ngang vào bên phải bảng."""
 
     def can_apply(self, table, table_code: str | None) -> bool:
         return True

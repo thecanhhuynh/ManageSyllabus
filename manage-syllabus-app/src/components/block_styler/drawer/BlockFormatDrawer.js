@@ -37,9 +37,6 @@ const MOBILE_VIEW_TABS = [
   {label: "Xem trước", value: "preview"},
 ];
 
-/**
- * Drawer tùy chỉnh định dạng, cột tùy biến, căn lề và kéo viền độ rộng cột cho từng TemplateBlock.
- */
 export const BlockFormatDrawer = ({
   open,
   visible,
@@ -690,7 +687,6 @@ export const BlockFormatDrawer = ({
       styles={{body: {padding: 0, overflow: "hidden", borderRadius: 12}}}
     >
       <div className="bg-white rounded-[12px] overflow-hidden flex flex-col">
-        {/* Modal Header */}
         <div className="px-6 py-4 border-b border-[#e2e8f0] bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h3 className="text-[18px] font-bold text-[#1f2937] m-0 truncate">
@@ -745,7 +741,6 @@ export const BlockFormatDrawer = ({
           </div>
         </div>
 
-        {/* Mobile View Switcher */}
         <div className="lg:hidden px-4 pt-3 bg-[#f8fafc]">
           <div className="grid grid-cols-2 gap-2 w-full">
             {MOBILE_VIEW_TABS.map((tab) => {
@@ -769,7 +764,6 @@ export const BlockFormatDrawer = ({
           </div>
         </div>
 
-        {/* 2-Column Split Body: Left Controls + Right Live Preview */}
         <div className="grid grid-cols-1 lg:grid-cols-12 h-[76vh] max-h-[800px] overflow-hidden bg-[#f8fafc]">
           <div
             className={`lg:col-span-5 bg-white lg:border-r border-[#e2e8f0] overflow-y-auto custom-thin-scrollbar p-4 flex flex-col gap-3 ${

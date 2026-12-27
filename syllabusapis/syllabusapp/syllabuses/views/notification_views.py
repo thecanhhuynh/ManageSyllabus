@@ -1,4 +1,3 @@
-"""Views quản lý thông báo và luồng đồng bộ thời gian thực SSE."""
 import logging
 
 from services.redis_client import get_redis_client
@@ -21,7 +20,6 @@ from syllabuses.serializer import NotificationSerializer
 
 
 def _authenticate_sse_request(request):
-    """Xác thực người dùng cho kết nối SSE qua OAuth2 header hoặc query token."""
     from oauth2_provider.contrib.rest_framework import OAuth2Authentication
     from oauth2_provider.models import AccessToken
 
@@ -42,18 +40,15 @@ def _authenticate_sse_request(request):
 
 
 class NotificationView(viewsets.GenericViewSet):
-    """Quản lý thông báo của người dùng đăng nhập (sắp xếp mới nhất, có phân trang)."""
 
     serializer_class = NotificationSerializer
     permission_classes = [permissions.IsAuthenticated]
     pagination_class = NotificationPagination
 
     def get_queryset(self):
-        """Lấy danh sách thông báo của người dùng hiện tại theo thứ tự mới nhất."""
         return Notification.objects.filter(recipient=self.request.user).order_by('-created_at', '-id')
 
     def list(self, request, *args, **kwargs):
-        """Trả về danh sách thông báo có phân trang kèm số thông báo chưa đọc."""
         queryset = self.get_queryset()
         unread_count = queryset.filter(is_read=False).count()
         page = self.paginate_queryset(queryset)
@@ -67,7 +62,6 @@ class NotificationView(viewsets.GenericViewSet):
 
     @action(detail=True, methods=['patch'], url_path='read')
     def mark_read(self, request, pk=None):
-        """Đánh dấu một thông báo là đã đọc và trả về số chưa đọc còn lại."""
         notif = self.get_queryset().filter(pk=pk).first()
         if not notif:
             return Response({'err_msg': 'Không tìm thấy thông báo.'}, status=status.HTTP_404_NOT_FOUND)
@@ -81,13 +75,11 @@ class NotificationView(viewsets.GenericViewSet):
 
     @action(detail=False, methods=['post'], url_path='read-all')
     def read_all(self, request):
-        """Đánh dấu tất cả thông báo chưa đọc của người dùng là đã đọc."""
         updated = self.get_queryset().filter(is_read=False).update(is_read=True)
         return Response({'updated_count': updated, 'unread_count': 0}, status=status.HTTP_200_OK)
 
 
 def sse_sync_stream(request):
-    """Mở luồng SSE lắng nghe sự kiện đồng bộ và thông báo từ Redis."""
     user = _authenticate_sse_request(request)
     if not user:
         return HttpResponse("Unauthorized", status=401)
@@ -95,7 +87,6 @@ def sse_sync_stream(request):
     user_channel = f"user_notify:{user.id}"
 
     def event_stream():
-        """Lắng nghe các kênh Redis Pub/Sub và phát sự kiện SSE (fail-safe khi Redis tắt)."""
         pubsub = None
         try:
             r = get_redis_client()

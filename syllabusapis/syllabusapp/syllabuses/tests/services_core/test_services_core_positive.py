@@ -36,7 +36,6 @@ from syllabuses.models import (
 
 
 class NotifyServicePositiveTestCase(TestCase):
-    """Kiểm thử positive cho NotifyService."""
 
     @patch("services.notify_service._redis_client")
     def test_notify_template_updated_publishes_expected_json(self, mock_redis):
@@ -63,7 +62,6 @@ class NotifyServicePositiveTestCase(TestCase):
 
 
 class TemplateSyncServicePositiveTestCase(TestCase):
-    """Kiểm thử positive cho TemplateSyncService và các SyncStrategy."""
 
     def setUp(self):
         self.faculty = Faculty.objects.create(name="Khoa CNTT")
@@ -189,7 +187,6 @@ class TemplateSyncServicePositiveTestCase(TestCase):
 
 
 class UserServicePositiveTestCase(TestCase):
-    """Kiểm thử positive cho UserService.register_user."""
 
     def test_register_user_creates_user_and_lecturer_profile(self):
         data = {

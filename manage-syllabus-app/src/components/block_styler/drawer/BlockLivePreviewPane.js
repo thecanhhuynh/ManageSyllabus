@@ -3,9 +3,6 @@ import { Button, Tooltip } from "antd";
 import { EyeOutlined, QuestionCircleOutlined, ReloadOutlined } from "@ant-design/icons";
 import { BlockInlinePreview } from "../../block_preview";
 
-/**
- * Khung xem trước trực tiếp (Live Preview) trong BlockFormatDrawer, kèm nút đặt lại độ rộng cột mặc định.
- */
 export const BlockLivePreviewPane = ({
   block,
   resolvedTemplateId,

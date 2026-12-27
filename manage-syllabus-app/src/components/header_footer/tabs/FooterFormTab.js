@@ -12,9 +12,6 @@ const hasToken = (text, tokenKey) => {
   return pattern.test(text);
 };
 
-/**
- * Tính chỉ số ký tự trong ô input dựa theo tọa độ thả chuột (clientX) khi kéo thả token ngày tháng.
- */
 const getDropCharIndex = (inputEl, clientX) => {
   if (!inputEl) return null;
   const rect = inputEl.getBoundingClientRect();
@@ -361,7 +358,6 @@ const FooterFormTab = ({
         )}
       </div>
 
-      {/* SECTION 2: SIGNATURE COLUMNS */}
       <div className="flex flex-col gap-2.5 pt-3 border-t border-[#e2e8f0]">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[13px] font-semibold text-[#1f2937]">

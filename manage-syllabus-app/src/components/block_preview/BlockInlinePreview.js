@@ -101,9 +101,6 @@ const useBlockPreview = (
   return { previewData, loading, error };
 };
 
-/**
- * Gọi API preview-inline (debounce) và render cấu trúc AST đoạn văn/bảng của 1 TemplateBlock.
- */
 const BlockInlinePreview = ({
   blockId,
   templateId,

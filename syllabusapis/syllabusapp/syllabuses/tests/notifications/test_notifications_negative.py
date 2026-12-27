@@ -9,7 +9,6 @@ from syllabuses.models import Notification, User
 
 
 class NotificationNegativeTestCase(TestCase):
-    """Kiểm thử negative cho bảo mật, phân trang biên và chịu lỗi Redis của Notification."""
 
     def setUp(self):
         self.client = APIClient()

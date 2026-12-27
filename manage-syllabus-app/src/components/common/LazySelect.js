@@ -7,15 +7,6 @@ import MySpinner from "./LoadingSpinner";
 const DELAY_SPINNER_MS = 500;
 const DEFAULT_DEBOUNCE_MS = 400;
 
-/**
- * Chuẩn hóa một bản ghi dữ liệu thô thành đối tượng option cho Ant Design Select.
- *
- * @param {Object} item - Dữ liệu gốc từ API hoặc danh sách khởi tạo.
- * @param {string|Function} labelField - Tên trường nhãn hoặc hàm trích xuất nhãn.
- * @param {string} valueField - Tên trường giá trị định danh.
- * @param {Function} [optionRenderer] - Hàm tùy biến giao diện hiển thị của option.
- * @returns {{ value: *, label: *, raw: Object }|null} Option đã chuẩn hóa hoặc null nếu không hợp lệ.
- */
 const formatOptionItem = (item, labelField, valueField, optionRenderer) => {
   if (!item) return null;
   const val = item[valueField] ?? item.id;
@@ -36,10 +27,6 @@ const formatOptionItem = (item, labelField, valueField, optionRenderer) => {
   };
 };
 
-/**
- * Component Select dùng chung hỗ trợ tải dữ liệu lười (lazy load), tìm kiếm
- * có debounce và phân trang cuộn vô hạn từ API.
- */
 const LazySelect = ({
   endpoint,
   fetchData,
@@ -75,9 +62,6 @@ const LazySelect = ({
   const extraParamsRef = useRef(extraParams);
   extraParamsRef.current = extraParams;
 
-  /**
-   * Gọi API phân trang qua hàm fetchData tùy chỉnh hoặc endpoint mặc định kèm từ khóa và extraParams.
-   */
   const executeApiCall = useCallback(
     async (targetPage, keyword) => {
       if (typeof fetchData === "function") {
@@ -109,9 +93,6 @@ const LazySelect = ({
     [endpoint, fetchData],
   );
 
-  /**
-   * Tải dữ liệu theo trang, giữ thời gian hiển thị spinner tối thiểu và cập nhật danh sách mục.
-   */
   const loadData = useCallback(
     async (targetPage = 1, keyword = "", isReset = false) => {
       setLoading(true);
@@ -156,9 +137,6 @@ const LazySelect = ({
     loadData(1, searchQuery, true);
   };
 
-  /**
-   * Kiểm tra vị trí cuộn trong dropdown để tự động tải trang dữ liệu tiếp theo khi gần chạm đáy.
-   */
   const handlePopupScroll = (e) => {
     const {target} = e;
     const isNearBottom =
@@ -170,9 +148,6 @@ const LazySelect = ({
     loadData(page + 1, searchQuery, false);
   };
 
-  /**
-   * Tìm kiếm theo từ khóa với cơ chế debounce rồi tải lại dữ liệu từ trang đầu tiên.
-   */
   const handleSearch = (keyword) => {
     setSearchQuery(keyword);
     if (searchTimerRef.current) {

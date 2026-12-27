@@ -1,11 +1,3 @@
-"""
-handlers/block_style_validator.py
-
-Kiểm định và cung cấp schema mặc định cho cấu hình Block-based Template Styler (block_layout).
-Hỗ trợ kiểm tra Named Styles, Căn lề dòng tiêu đề, Định dạng khối (Table vs Text) và Kiểu ký hiệu (Symbol Style).
-Tuân thủ Clean Code: Guard Clauses, Early Return, hàm ngắn <= 30 dòng.
-"""
-
 from typing import Optional
 
 V3_REQUIRED_STYLE_KEYS = {
@@ -51,7 +43,6 @@ VALID_DISPLAY_TYPES = {"TABLE", "TEXT"}
 VALID_SYMBOL_STYLES = {"CHECKBOX", "RADIO"}
 
 def get_default_block_layout() -> dict:
-    """Trả về block_layout mặc định theo schema V2.1 chuẩn."""
     return {
         "schema_version": "2.1",
         "named_styles": {
@@ -163,12 +154,10 @@ def get_default_block_layout() -> dict:
     }
 
 def _format_style_label(key: str) -> str:
-    """Ánh xạ mã style kỹ thuật sang tên tiếng Việt dễ hiểu."""
     return STYLE_KEY_LABELS.get(key, key)
 
 
 def _check_required_style_keys(named_styles: dict) -> Optional[str]:
-    """Kiểm tra bộ style bắt buộc theo chuẩn V3 hoặc các chuẩn tương thích cũ."""
     keys = set(named_styles.keys())
     if (
         V3_REQUIRED_STYLE_KEYS.issubset(keys)
@@ -185,7 +174,6 @@ def _check_required_style_keys(named_styles: dict) -> Optional[str]:
 
 
 def _validate_named_styles(named_styles: dict) -> Optional[str]:
-    """Kiểm tra từng style config trong named_styles."""
     if not isinstance(named_styles, dict):
         return "Thiếu cấu hình kiểu chữ mặc định của đề cương mẫu. Vui lòng tải lại trang và thử lại."
 
@@ -205,7 +193,6 @@ def _validate_named_styles(named_styles: dict) -> Optional[str]:
     return None
 
 def _validate_section_display_types(display_types: dict) -> Optional[str]:
-    """Kiểm tra tính hợp lệ của section_display_types (TABLE hoặc TEXT)."""
     if not isinstance(display_types, dict):
         return "Cấu hình kiểu hiển thị các mục (bảng/văn bản) không hợp lệ."
 
@@ -216,16 +203,11 @@ def _validate_section_display_types(display_types: dict) -> Optional[str]:
     return None
 
 def _validate_symbol_style(symbol_style: str) -> Optional[str]:
-    """Kiểm tra tính hợp lệ của symbol_style (CHECKBOX hoặc RADIO)."""
     if str(symbol_style).upper() not in VALID_SYMBOL_STYLES:
         return "Kiểu ký hiệu lựa chọn không hợp lệ (chỉ nhận dạng Ô đánh dấu hoặc Nút chọn tròn)."
     return None
 
 def validate_block_layout(block_layout) -> Optional[str]:
-    """
-    Validate toàn diện block_layout trước khi lưu hoặc publish.
-    Sử dụng Guard Clauses, trả về chuỗi thông báo lỗi nếu không hợp lệ, None nếu đạt.
-    """
     if not isinstance(block_layout, dict):
         return "Dữ liệu cấu hình định dạng đề cương mẫu không hợp lệ. Vui lòng tải lại trang và thử lại."
 

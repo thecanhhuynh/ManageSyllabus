@@ -1,4 +1,3 @@
-"""DRF Exception Handler chuẩn hóa mọi phản hồi lỗi về cấu trúc `{"err_msg": "..."}`."""
 import math
 
 FIELD_LABELS = {
@@ -36,7 +35,6 @@ ENGLISH_DETAIL_MAP = {
 
 
 def _flatten_error_value(value) -> str:
-    """Rút gọn giá trị lỗi lồng nhau (list/dict/ErrorDetail) thành chuỗi gọn."""
     if value is None:
         return ""
     if isinstance(value, str):
@@ -50,7 +48,6 @@ def _flatten_error_value(value) -> str:
 
 
 def _translate_standard_exception(exc, raw_msg: str) -> str:
-    """Chuyển đổi các exception mặc định của DRF sang thông báo tiếng Việt thống nhất."""
     from django.http import Http404
     from rest_framework import exceptions
 
@@ -73,7 +70,6 @@ def _translate_standard_exception(exc, raw_msg: str) -> str:
 
 
 def extract_error_message(data) -> str:
-    """Trích xuất chuỗi thông báo lỗi rõ nghĩa nhất từ payload lỗi DRF."""
     if isinstance(data, str):
         return data.strip()
     if isinstance(data, list):
@@ -97,7 +93,6 @@ def extract_error_message(data) -> str:
 
 
 def custom_exception_handler(exc, context):
-    """Chuẩn hóa mọi exception DRF (400/401/403/404/409/429) về khóa `err_msg` tiếng Việt."""
     from rest_framework.views import exception_handler
 
     response = exception_handler(exc, context)

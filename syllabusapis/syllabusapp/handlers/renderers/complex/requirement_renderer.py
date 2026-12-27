@@ -1,25 +1,16 @@
-"""
-handlers/renderers/complex/requirement_renderer.py
-
-Sub-Renderer xử lý bảng Môn học điều kiện (Table 1: Requirements).
-"""
-
 from docx import Document
 from handlers.renderers.base_sub_renderer import BaseSubRenderer
 
 
 class RequirementSubRenderer(BaseSubRenderer):
-    """Điền danh sách môn tiên quyết, học trước, song hành vào Table 1."""
 
     def can_render(self, sub_section: dict) -> bool:
-        """Kiểm tra tiểu mục có phải môn học điều kiện không."""
         if not isinstance(sub_section, dict):
             return False
         code = (sub_section.get("code") or "").strip().lower()
         return code == "requirement_subject"
 
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
-        """Render bảng môn học điều kiện vào tài liệu."""
         table = self._find_requirements_table(doc)
         if not table:
             table = self._create_table(doc)
@@ -33,7 +24,6 @@ class RequirementSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _create_table(doc: Document):
-        """Tạo bảng môn học điều kiện mặc định 3 cột."""
         table = doc.add_table(rows=1, cols=3)
         table.style = "Table Grid"
         headers = ["STT/No.", "Môn học điều kiện/Requirements", "Mã môn học/Code"]
@@ -46,7 +36,6 @@ class RequirementSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _find_requirements_table(doc: Document):
-        """Tìm bảng môn học điều kiện có sẵn trong tài liệu."""
         for table in doc.tables:
             if not table.rows:
                 continue
@@ -57,7 +46,6 @@ class RequirementSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _render_empty(table) -> None:
-        """Điền trạng thái 'Không có' khi không có môn điều kiện."""
         while len(table.rows) > 2:
             tr = table.rows[-1]._tr
             tr.getparent().remove(tr)
@@ -70,7 +58,6 @@ class RequirementSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _render_items(table, items: list) -> None:
-        """Xóa dòng cũ và điền danh sách môn học điều kiện."""
         while len(table.rows) > 1:
             tr = table.rows[-1]._tr
             tr.getparent().remove(tr)

@@ -1,4 +1,3 @@
-"""Package services/syllabus/ chứa các Strategy cập nhật dữ liệu reference của Syllabus."""
 from .reference_updaters import (
     REFERENCE_UPDATERS,
     AssessmentReferenceUpdater,

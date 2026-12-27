@@ -33,7 +33,6 @@ from syllabuses.models import (
 
 
 class SyllabusLifecycleEndpointPositiveTestCase(TestCase):
-    """Endpoint tests positive phủ đầy đủ vòng đời Syllabus và cả 8 Reference SubSections."""
 
     def setUp(self):
         self.faculty = Faculty.objects.create(name="Khoa Syl EP Pos")

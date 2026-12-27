@@ -15,22 +15,10 @@ class CustomColumnService {
     return res.data;
   }
 
-  static async updateCustomColumn(columnId, data) {
-    if (!columnId || !data) return null;
-    const res = await authApis().patch(endpoints["custom-column-detail"](columnId), data);
-    return res.data;
-  }
-
   static async delete(columnId) {
     if (!columnId) return null;
     const res = await authApis().delete(endpoints["custom-column-detail"](columnId));
     return res.data;
-  }
-
-  static async deleteCustomColumn(columnId) {
-    if (!columnId) return false;
-    await authApis().delete(endpoints["custom-column-detail"](columnId));
-    return true;
   }
 
   static async getCustomValues(syllabusId, tableCode = null, objectId = null) {

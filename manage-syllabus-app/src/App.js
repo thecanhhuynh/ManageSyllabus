@@ -31,17 +31,10 @@ import TemplateManagement from "./screens/Specialist/TemplateManagement";
 import SpecialistManagement from "./screens/Specialist/SpecialistManagement";
 import TemplateBuilder from "./screens/Specialist/TemplateBuilder";
 import AttributeGroupManagement from "./screens/admin/AttributeGroupManagement";
-/**
- * Component gốc của ứng dụng, quản lý tự động đăng nhập, tải dữ liệu danh mục
- * dùng chung và cấu hình toàn bộ tuyến đường (routes).
- */
 const App = () => {
   const [user, dispatch] = useReducer(MyUserReducer, null);
   const [authLoading, setAuthLoading] = useState(true);
 
-  /**
-   * Tự động khôi phục phiên người dùng từ cookie token khi khởi chạy ứng dụng.
-   */
   const autoLogin = async () => {
     const token = cookies.load("token");
     if (token) {

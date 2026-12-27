@@ -8,9 +8,6 @@ import {
 } from "@ant-design/icons";
 import {getMediaUrl} from "./config/headerFooterDefaults";
 
-/**
- * Quy đổi cấu hình style đầu/cuối trang sang đối tượng CSS inline để xem trước sát khổ Word.
- */
 const buildInlineStyle = (
   style = {},
   defaultAlign = "CENTER",
@@ -31,9 +28,6 @@ const buildInlineStyle = (
   };
 };
 
-/**
- * Thay thế các macro ngày tháng ({DD}, {MM}, {YYYY}) bằng ngày hiện tại để hiển thị bản xem trước.
- */
 const formatPreviewDate = (rawText) => {
   if (!rawText) {
     return {
@@ -88,8 +82,7 @@ const HeaderFooterPreview = ({
   activeColIdx = 0,
   onSelectColIdx,
 }) => {
-  // Sync viewMode automatically with left activeTab
-  const [viewMode, setViewMode] = useState(activeTab || "header"); // "all" | "header" | "footer"
+  const [viewMode, setViewMode] = useState(activeTab || "header");
 
   useEffect(() => {
     if (activeTab === "header" || activeTab === "footer") {
@@ -120,7 +113,6 @@ const HeaderFooterPreview = ({
 
     return (
       <div className="w-full">
-        {/* Appendix Box (Góc trên phải) */}
         {header.appendix_text && (
           <div className="flex justify-end mb-2">
             <div
@@ -132,7 +124,6 @@ const HeaderFooterPreview = ({
           </div>
         )}
 
-        {/* Logo and Main Lines Layout according to logoAlign */}
         {logoAlign === "CENTER" ? (
           <div className="mb-2">
             {logoElement && (
@@ -187,10 +178,8 @@ const HeaderFooterPreview = ({
           </div>
         )}
 
-        {/* Solid divider line */}
         <div className="border-t-2 border-black my-2.5 mx-auto w-3/5" />
 
-        {/* Title Lines */}
         <div className="text-center my-2">
           {(header.title_lines || []).map((line, idx) => (
             <p
@@ -212,14 +201,12 @@ const HeaderFooterPreview = ({
 
     return (
       <div className="w-full mt-4">
-        {/* Date line with simulated macro preview */}
         <div className="mb-3 text-right">
           <p style={buildInlineStyle(dateLine.style, "RIGHT", 12)}>
             {formattedDate.text || "\u00A0"}
           </p>
         </div>
 
-        {/* Signature Table */}
         <table
           style={{
             width: "100%",
@@ -307,7 +294,6 @@ const HeaderFooterPreview = ({
 
   return (
     <div className="h-full flex flex-col">
-      {/* Top Controls Toolbar: Synchronized with Left UI Tab */}
       <div className="flex flex-wrap justify-between items-center gap-2 mb-3 pb-2 border-b border-gray-200">
         <div className="flex items-center gap-2">
           <EyeOutlined className="text-blue-600" />
@@ -323,7 +309,6 @@ const HeaderFooterPreview = ({
           </Tag>
         </div>
 
-        {/* View Mode Switcher matching Header/Footer Editor pill buttons */}
         <div className="flex items-center gap-2">
           {[
             {key: "header", label: "Header", icon: <BankOutlined />},
@@ -350,7 +335,6 @@ const HeaderFooterPreview = ({
         </div>
       </div>
 
-      {/* Document Canvas Preview: Dynamic hug height for Header/Footer, full page for 'all' */}
       <div className="flex-1 overflow-y-auto pr-1 flex justify-center items-start bg-slate-100/80 p-4 rounded-lg">
         <div
           className={`w-full max-w-[580px] bg-white shadow-md border border-gray-200 rounded p-6 font-serif text-black transition-all ${

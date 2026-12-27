@@ -1,4 +1,3 @@
-"""Renderer chèn trường động số trang (Trang X / Y) vào footer các section DOCX."""
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
@@ -7,11 +6,9 @@ from docx.shared import Pt
 
 
 class PageNumberRenderer:
-    """Tạo trường OOXML PAGE/NUMPAGES căn giữa ở chân mỗi section."""
 
     @staticmethod
     def append_word_field(paragraph, field_name: str, placeholder: str = "1") -> None:
-        """Chèn trường động Word (như PAGE, NUMPAGES) vào cuối đoạn văn."""
         run_begin = paragraph.add_run()
         run_begin.font.name = "Times New Roman"
         run_begin.font.size = Pt(11)
@@ -41,7 +38,6 @@ class PageNumberRenderer:
 
     @classmethod
     def populate_footer(cls, footer, page_num: int = 1, total_pages: int = 1) -> None:
-        """Xóa footer cũ và chèn số trang dạng Trang X / Y vào footer."""
         footer.is_linked_to_previous = False
         el = footer._element
         for child in list(el):
@@ -65,7 +61,6 @@ class PageNumberRenderer:
 
     @classmethod
     def render(cls, doc: Document) -> None:
-        """Thêm đánh dấu số trang (Trang X / Y) vào footer cuối mỗi trang cho tất cả section."""
         sections = getattr(doc, "sections", None)
         if not sections:
             return

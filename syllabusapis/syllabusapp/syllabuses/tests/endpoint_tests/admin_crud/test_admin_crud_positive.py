@@ -13,7 +13,6 @@ from syllabuses.models import (
 
 
 class AdminCrudEndpointPositiveTestCase(TestCase):
-    """Endpoint tests positive cho vòng đời CRUD đầy đủ của role Admin trên 7 resource."""
 
     def setUp(self):
         self.admin = User.objects.create_user(

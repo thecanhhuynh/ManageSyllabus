@@ -30,7 +30,6 @@ from handlers.data_mapper import (
 
 
 class DataMapperAndActivityNegativeTestCase(TestCase):
-    """Kiểm thử negative & edge cho data_mapper.py và activity_utils.py."""
 
     def test_data_mapper_extractors_handle_invalid_types_and_empty_inputs(self):
         ctx = {}

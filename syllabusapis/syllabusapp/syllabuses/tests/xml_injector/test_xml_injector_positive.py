@@ -38,14 +38,9 @@ from handlers.preview_builder import PreviewBuilder
 _W_STYLES_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 
 def _wts(name):
-    """Helper tag builder for injector tests."""
     return f'{{{_W_STYLES_NS}}}{name}'
 
 def _build_docx_with_styles(styles_xml_body: str) -> bytes:
-    """
-    Helper: Tạo DOCX tối giản với word/styles.xml tuỳ chỉnh.
-    Dùng để kiểm thử StylesXmlInjector mà không cần file thật.
-    """
     W = _W_STYLES_NS
     full_styles = (
         f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -67,13 +62,11 @@ def _build_docx_with_styles(styles_xml_body: str) -> bytes:
     return output.getvalue()
 
 def _parse_styles_xml(docx_buf: io.BytesIO) -> etree._Element:
-    """Helper: Parse word/styles.xml từ kết quả inject."""
     docx_buf.seek(0)
     with zipfile.ZipFile(docx_buf) as z:
         return etree.fromstring(z.read('word/styles.xml'))
 
 def _find_style(root, style_id: str):
-    """Helper: Tìm <w:style w:styleId='...'>."""
     for s in root.findall(_wts('style')):
         if s.get(_wts('styleId')) == style_id:
             return s
@@ -82,9 +75,7 @@ def _find_style(root, style_id: str):
 
 
 class TestStylesXmlInjector_Input(TestCase):
-    """Kiểm thử validation input."""
     def test_unknown_style_id_is_silently_skipped(self):
-        """word_style_id không tồn tại trong styles.xml → bỏ qua, không crash."""
         from handlers.styles_xml_injector import StylesXmlInjector
         docx = _build_docx_with_styles(
             '<w:style xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" w:styleId="Normal"/>'
@@ -96,7 +87,6 @@ class TestStylesXmlInjector_Input(TestCase):
 
 
 class TestStylesXmlInjector_FontAndSize(TestCase):
-    """Kiểm thử inject font name và font size."""
     def _inject_and_get_rPr(self, style_id: str, config: dict):
         from handlers.styles_xml_injector import StylesXmlInjector
         W = _W_STYLES_NS
@@ -108,7 +98,6 @@ class TestStylesXmlInjector_FontAndSize(TestCase):
         style_el = _find_style(root, style_id)
         return style_el.find(_wts('rPr'))
     def test_sets_font_name_on_rFonts(self):
-        """font_name phải được ghi vào w:rFonts ascii/hAnsi/cs."""
         rPr = self._inject_and_get_rPr('Normal', {'font_name': 'Times New Roman'})
         rFonts = rPr.find(_wts('rFonts'))
         self.assertIsNotNone(rFonts, "w:rFonts không được tạo")
@@ -117,7 +106,6 @@ class TestStylesXmlInjector_FontAndSize(TestCase):
         self.assertEqual(rFonts.get(_wts('cs')), 'Times New Roman')
 
     def test_sets_font_size_as_half_points(self):
-        """13pt → w:sz val='26', w:szCs val='26'."""
         rPr = self._inject_and_get_rPr('Normal', {'font_size_pt': 13})
         sz = rPr.find(_wts('sz'))
         szCs = rPr.find(_wts('szCs'))
@@ -126,7 +114,6 @@ class TestStylesXmlInjector_FontAndSize(TestCase):
         self.assertEqual(szCs.get(_wts('val')), '26')
 
     def test_replaces_existing_font_size(self):
-        """Size cũ trong styles.xml phải bị thay thế, không bị duplicate."""
         from handlers.styles_xml_injector import StylesXmlInjector
         W = _W_STYLES_NS
         styles_body = (
@@ -146,7 +133,6 @@ class TestStylesXmlInjector_FontAndSize(TestCase):
 
 
 class TestStylesXmlInjector_BoldItalic(TestCase):
-    """Kiểm thử inject bold và italic."""
     def _inject_style(self, existing_rpr_body: str, config: dict):
         from handlers.styles_xml_injector import StylesXmlInjector
         W = _W_STYLES_NS
@@ -161,25 +147,21 @@ class TestStylesXmlInjector_BoldItalic(TestCase):
         root = _parse_styles_xml(result)
         return _find_style(root, 'TestStyle').find(_wts('rPr'))
     def test_adds_bold_when_true(self):
-        """bold=True → w:b phải có mặt trong rPr."""
         rPr = self._inject_style('', {'bold': True})
         self.assertIsNotNone(rPr.find(_wts('b')), "w:b không được tạo")
 
     def test_removes_bold_when_false(self):
-        """bold=False và style gốc đang có w:b → phải bị xóa."""
         W = _W_STYLES_NS
         rPr = self._inject_style(f'<w:b xmlns:w="{W}"/>', {'bold': False})
         self.assertIsNone(rPr.find(_wts('b')), "w:b không bị xóa")
 
     def test_adds_italic_when_true(self):
-        """italic=True → w:i phải có mặt trong rPr."""
         rPr = self._inject_style('', {'italic': True})
         self.assertIsNotNone(rPr.find(_wts('i')), "w:i không được tạo")
 
 
 
 class TestStylesXmlInjector_Alignment(TestCase):
-    """Kiểm thử inject alignment."""
     def _inject_and_get_pPr(self, alignment: str, existing_ppr_body: str = ''):
         from handlers.styles_xml_injector import StylesXmlInjector
         W = _W_STYLES_NS
@@ -194,24 +176,20 @@ class TestStylesXmlInjector_Alignment(TestCase):
         root = _parse_styles_xml(result)
         return _find_style(root, 'MyStyle').find(_wts('pPr'))
     def test_justify_maps_to_both(self):
-        """JUSTIFY → w:jc val='both'."""
         pPr = self._inject_and_get_pPr('JUSTIFY')
         jc = pPr.find(_wts('jc'))
         self.assertIsNotNone(jc)
         self.assertEqual(jc.get(_wts('val')), 'both')
 
     def test_center_maps_to_center(self):
-        """CENTER → w:jc val='center'."""
         pPr = self._inject_and_get_pPr('CENTER')
         self.assertEqual(pPr.find(_wts('jc')).get(_wts('val')), 'center')
 
     def test_left_maps_to_left(self):
-        """LEFT → w:jc val='left'."""
         pPr = self._inject_and_get_pPr('LEFT')
         self.assertEqual(pPr.find(_wts('jc')).get(_wts('val')), 'left')
 
     def test_replaces_existing_alignment(self):
-        """Style gốc có jc='center', inject LEFT → phải đổi thành 'left', không duplicate."""
         W = _W_STYLES_NS
         pPr = self._inject_and_get_pPr('LEFT', f'<w:jc xmlns:w="{W}" w:val="center"/>')
         jc_elements = pPr.findall(_wts('jc'))
@@ -221,7 +199,6 @@ class TestStylesXmlInjector_Alignment(TestCase):
 
 
 class TestStylesXmlInjector_Spacing(TestCase):
-    """Kiểm thử inject line/paragraph spacing."""
     def _inject_spacing(self, space_before=None, space_after=None, line_spacing=None):
         from handlers.styles_xml_injector import StylesXmlInjector
         W = _W_STYLES_NS
@@ -240,18 +217,15 @@ class TestStylesXmlInjector_Spacing(TestCase):
         pPr = _find_style(root, 'S1').find(_wts('pPr'))
         return pPr.find(_wts('spacing')) if pPr is not None else None
     def test_space_before_converts_pt_to_twips(self):
-        """12pt → before='240' (12 * 20 twips)."""
         spacing = self._inject_spacing(space_before=12)
         self.assertIsNotNone(spacing)
         self.assertEqual(spacing.get(_wts('before')), '240')
 
     def test_space_after_converts_pt_to_twips(self):
-        """6pt → after='120'."""
         spacing = self._inject_spacing(space_after=6)
         self.assertEqual(spacing.get(_wts('after')), '120')
 
     def test_line_spacing_double_is_480(self):
-        """line_spacing=2.0 → line='480', lineRule='auto'."""
         spacing = self._inject_spacing(line_spacing=2.0)
         self.assertEqual(spacing.get(_wts('line')), '480')
         self.assertEqual(spacing.get(_wts('lineRule')), 'auto')
@@ -259,9 +233,7 @@ class TestStylesXmlInjector_Spacing(TestCase):
 
 
 class TestStylesXmlInjector_Integration(TestCase):
-    """Integration test trên file template_master_final.docx thật."""
     def test_inject_on_real_template(self):
-        """Inject block_layout vào file thật → styles.xml phải được cập nhật."""
         import os
         from handlers.styles_xml_injector import StylesXmlInjector
 

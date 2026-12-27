@@ -2,7 +2,6 @@ import re
 
 
 def validate_date_line(text: str) -> tuple[bool, str]:
-    """Kiểm tra định dạng thẻ {DD}, {MM}, {YYYY} trong dòng ngày tháng."""
     if not text or not text.strip():
         return True, ""
 

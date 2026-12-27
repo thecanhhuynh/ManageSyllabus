@@ -1,4 +1,3 @@
-"""Views quản lý tài khoản, giảng viên và xác thực OAuth2."""
 import logging
 
 from django.http import JsonResponse
@@ -47,7 +46,6 @@ class UserView(viewsets.ModelViewSet):
     filterset_class = UserFilter
 
     def get_queryset(self):
-        """Trả về danh sách người dùng theo vai trò của tài khoản hiện tại."""
         base_query = User.objects.select_related(
             'lecturer_profile', 'lecturer_profile__faculty'
         ).order_by('-id')
@@ -62,19 +60,16 @@ class UserView(viewsets.ModelViewSet):
         return base_query.filter(is_active=True)
 
     def get_serializer_class(self):
-        """Chọn serializer tương ứng cho tạo mới hoặc xem/cập nhật người dùng."""
         if self.action == 'create':
             return UserSerializer
         return UserDetailSerializer
 
     def get_permissions(self):
-        """Áp dụng phân quyền đăng nhập cho thao tác cá nhân và Admin cho quản trị."""
         if self.action in ['current_user', 'user_signature', 'change_password']:
             return [permissions.IsAuthenticated()]
         return [perms.IsAdmin()]
 
     def update(self, request, *args, **kwargs):
-        """Cập nhật thông tin tài khoản người dùng và ghi log nếu lỗi validation."""
         partial = kwargs.pop('partial', False)
         instance = self.get_object()
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
@@ -90,7 +85,6 @@ class UserView(viewsets.ModelViewSet):
     @action(detail=False, methods=['get', 'post', 'delete'], url_path='signature',
             permission_classes=[permissions.IsAuthenticated])
     def user_signature(self, request):
-        """Xem, tải lên hoặc xóa ảnh chữ ký cá nhân của người dùng hiện tại."""
         lecturer = getattr(request.user, 'lecturer_profile', None)
         if not lecturer:
             lecturer, _ = Lecturer.objects.get_or_create(user=request.user)
@@ -120,7 +114,6 @@ class UserView(viewsets.ModelViewSet):
         return Response({'signature_url': sig_url}, status=status.HTTP_200_OK)
 
     def _build_absolute_sig_url(self, request, lecturer) -> str | None:
-        """Tạo URL tuyệt đối cho ảnh chữ ký cá nhân của giảng viên."""
         if not lecturer or not lecturer.signature_image:
             return None
         try:
@@ -129,12 +122,10 @@ class UserView(viewsets.ModelViewSet):
             return lecturer.signature_image.url
 
     def partial_update(self, request, *args, **kwargs):
-        """Cập nhật một phần thông tin tài khoản người dùng."""
         kwargs['partial'] = True
         return self.update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
-        """Vô hiệu hóa tài khoản người dùng thay vì xóa cứng."""
         instance = self.get_object()
         if instance.id == request.user.id:
             return Response(
@@ -149,7 +140,6 @@ class UserView(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='activate', permission_classes=[perms.IsAdmin])
     def activate(self, request, pk=None):
-        """Kích hoạt lại tài khoản người dùng đã bị vô hiệu hóa."""
         instance = self.get_object()
         instance.is_active = True
         instance.active = True
@@ -162,7 +152,6 @@ class UserView(viewsets.ModelViewSet):
     @action(detail=False, methods=['get', 'patch'], url_path='current-user',
             permission_classes=[permissions.IsAuthenticated])
     def current_user(self, request):
-        """Lấy hoặc cập nhật thông tin cá nhân của người dùng đang đăng nhập."""
         u = request.user
         if request.method == 'PATCH':
             serializer = self.get_serializer(u, data=request.data, partial=True)
@@ -175,7 +164,6 @@ class UserView(viewsets.ModelViewSet):
     @action(detail=False, methods=['post'], url_path='change-password',
             permission_classes=[permissions.IsAuthenticated])
     def change_password(self, request):
-        """Xác thực mật khẩu cũ và đổi mật khẩu cho người dùng hiện tại."""
         user = request.user
         old_password = request.data.get('old_password')
         new_password = request.data.get('new_password')
@@ -222,7 +210,6 @@ class RegisterView(APIView):
     throttle_classes = [AuthIntervalThrottle]
 
     def post(self, request):
-        """Đăng ký tài khoản người dùng mới thông qua UserService."""
         result, status_code = UserService.register_user(request.data)
         return Response(result, status=status_code)
 
@@ -230,7 +217,6 @@ class RegisterView(APIView):
 @method_decorator(csrf_exempt, name='dispatch')
 class CustomOauth2TokenView(TokenView):
     def post(self, request, *args, **kwargs):
-        """Kiểm tra thông tin đăng nhập, cấp phát OAuth2 token và cập nhật thời gian đăng nhập cuối."""
         grant_type = request.POST.get('grant_type') or request.POST.get('grand_type')
         clean_username = ""
 

@@ -45,27 +45,6 @@ describe('Frontend API Services', () => {
     expect(await BlockService.createBlock(1, { name: 'B1' })).toEqual({ id: 1, name: 'B1' });
   });
 
-  test('BlockService.updateBlock patches block detail', async () => {
-    expect(await BlockService.updateBlock(null, {})).toBeNull();
-    mockClient.patch.mockResolvedValue({ data: { id: 10 } });
-    expect(await BlockService.updateBlock(10, { style_config: {} })).toEqual({ id: 10 });
-  });
-
-  test('BlockService.deleteBlock deletes or returns false when blockId is null', async () => {
-    expect(await BlockService.deleteBlock(null)).toBe(false);
-    mockClient.delete.mockResolvedValue({});
-    expect(await BlockService.deleteBlock(10)).toBe(true);
-  });
-
-  test('BlockService.reorderBlocks posts blocks list', async () => {
-    expect(await BlockService.reorderBlocks(null, [])).toBeNull();
-    mockClient.post.mockResolvedValue({ data: { ok: true } });
-    expect(await BlockService.reorderBlocks(1, [{ id: 1, position: 2 }])).toEqual({ ok: true });
-    expect(mockClient.post).toHaveBeenCalledWith(expect.stringContaining('/templates/1/'), {
-      blocks: [{ id: 1, position: 2 }],
-    });
-  });
-
   test('BlockService.batchSaveBlock posts batch payload or returns null', async () => {
     expect(await BlockService.batchSaveBlock(1, null, {})).toBeNull();
     mockClient.post.mockResolvedValue({ data: { saved: true } });
@@ -73,13 +52,11 @@ describe('Frontend API Services', () => {
     expect(mockClient.post).toHaveBeenCalledWith('/templates/1/blocks/2/batch-save/', { style_config: {} });
   });
 
-  test('BlockService.bulkSpacing and rollbackBulkSpacing call expected endpoints', async () => {
+  test('BlockService.bulkSpacing calls bulk spacing endpoint', async () => {
     expect(await BlockService.bulkSpacing(null, {})).toBeNull();
-    expect(await BlockService.rollbackBulkSpacing(null)).toBeNull();
 
     mockClient.post.mockResolvedValue({ data: { updated_count: 4 } });
     expect(await BlockService.bulkSpacing(1, { scope: 'all' })).toEqual({ updated_count: 4 });
-    expect(await BlockService.rollbackBulkSpacing(1)).toEqual({ updated_count: 4 });
   });
 
   test('previewInlineBlock posts style_config, custom_columns, with_context, config', async () => {
@@ -126,25 +103,19 @@ describe('Frontend API Services', () => {
     expect(await TemplateStyleService.publishStyle(1, { v: 1 })).toEqual({ published: true });
   });
 
-  test('TemplateStyleService.uploadAndCleanDocx uploads FormData with multipart header', async () => {
-    await expect(TemplateStyleService.uploadAndCleanDocx(1, null)).rejects.toThrow();
-    mockClient.post.mockResolvedValue({ data: { cleaned: true } });
-    const file = new File(['x'], 'a.docx');
-    expect(await TemplateStyleService.uploadAndCleanDocx(1, file)).toEqual({ cleaned: true });
-    expect(mockClient.post).toHaveBeenCalledWith(
-      expect.stringContaining('/templates/1/'),
-      expect.any(FormData),
-      { headers: { 'Content-Type': 'multipart/form-data' } },
-    );
-  });
-
   test('TemplateStyleService.previewStyle and updateMainSectionStyle call endpoints', async () => {
     await expect(TemplateStyleService.previewStyle(null)).rejects.toThrow();
     await expect(TemplateStyleService.updateMainSectionStyle(1, null, {})).rejects.toThrow();
 
-    mockClient.post.mockResolvedValue({ data: { preview_url: '/p.docx' } });
+    const fakeBlob = new Blob(['PK']);
+    mockClient.post.mockResolvedValue({ data: fakeBlob });
     mockClient.patch.mockResolvedValue({ data: { id: 3 } });
-    expect(await TemplateStyleService.previewStyle(1, { a: 1 }, 5)).toEqual({ preview_url: '/p.docx' });
+    expect(await TemplateStyleService.previewStyle(1, { a: 1 }, 5)).toBe(fakeBlob);
+    expect(mockClient.post).toHaveBeenCalledWith(
+      '/templates/1/preview/',
+      { syllabus_id: 5, block_layout: { a: 1 } },
+      { responseType: 'blob' },
+    );
     expect(await TemplateStyleService.updateMainSectionStyle(1, 3, { bold: true })).toEqual({ id: 3 });
   });
 
@@ -163,18 +134,10 @@ describe('Frontend API Services', () => {
     expect(await CustomColumnService.createCustomColumn(1, { table_code: 'credit' })).toEqual({ id: 5 });
   });
 
-  test('CustomColumnService.updateCustomColumn patches detail', async () => {
-    expect(await CustomColumnService.updateCustomColumn(null, {})).toBeNull();
-    mockClient.patch.mockResolvedValue({ data: { id: 5 } });
-    expect(await CustomColumnService.updateCustomColumn(5, { column_label: 'Mới' })).toEqual({ id: 5 });
-  });
-
-  test('CustomColumnService.delete and deleteCustomColumn call delete', async () => {
+  test('CustomColumnService.delete calls delete endpoint', async () => {
     expect(await CustomColumnService.delete(null)).toBeNull();
-    expect(await CustomColumnService.deleteCustomColumn(null)).toBe(false);
     mockClient.delete.mockResolvedValue({ data: { deleted: true } });
     expect(await CustomColumnService.delete(5)).toEqual({ deleted: true });
-    expect(await CustomColumnService.deleteCustomColumn(5)).toBe(true);
   });
 
   test('CustomColumnService.getCustomValues and saveCustomValues', async () => {
@@ -237,8 +200,7 @@ describe('Frontend API Services', () => {
     expect(mockClient.post).toHaveBeenCalledWith(expect.stringContaining('/1/'), { reason: 'Thiếu CLO' });
   });
 
-  test('SignatureService.getSyllabusSignatures and checkValidationStatus', async () => {
-    expect(await SignatureService.getSyllabusSignatures(null)).toEqual([]);
+  test('SignatureService.checkValidationStatus returns status or default', async () => {
     expect(await SignatureService.checkValidationStatus(null)).toEqual({ is_complete: false, missing_items: [] });
     mockClient.get.mockResolvedValue({ data: { is_complete: true, missing_items: [] } });
     expect(await SignatureService.checkValidationStatus(1)).toEqual({ is_complete: true, missing_items: [] });

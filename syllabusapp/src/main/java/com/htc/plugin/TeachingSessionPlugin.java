@@ -18,10 +18,6 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-/**
- * Plugin nhân bản dữ liệu Kế hoạch giảng dạy (TeachingSession & TeachingSessionActivity)
- * khi phát hành phiên bản Template đề cương mới.
- */
 @Component
 public class TeachingSessionPlugin implements ReferencePlugin {
 
@@ -36,24 +32,11 @@ public class TeachingSessionPlugin implements ReferencePlugin {
     @Autowired
     private SessionMaterialRepository sessionMaterialRepo;
 
-    /**
-     * Lấy mã tham chiếu của plugin kế hoạch giảng dạy.
-     *
-     * @return chuỗi mã {@code "teaching_sessions"}
-     */
     @Override
     public String getReferenceCode() {
         return "teaching_sessions";
     }
 
-    /**
-     * Nhân bản toàn bộ buổi học và các liên kết (Hoạt động, CLO, Đánh giá, Tài liệu)
-     * từ đề cương cũ sang đề cương mới.
-     *
-     * @param oldSyllabus đề cương gốc
-     * @param newSyllabus đề cương đích được nhân bản
-     * @param context ngữ cảnh ánh xạ ID đối tượng liên quan
-     */
     @Override
     public void processSpecificData(
             SyllabusesSyllabus oldSyllabus,

@@ -1,4 +1,3 @@
-"""Serializers đề cương môn học, mục lớn/tiểu mục và chi tiết đề cương."""
 import copy
 
 from .academic_serializers import (
@@ -91,14 +90,12 @@ class SyllabusSerializer(serializers.ModelSerializer):
         ]
 
     def get_approved_by_name(self, obj):
-        """Trả về họ tên hoặc username người phê duyệt đề cương."""
         if not obj or not obj.approved_by:
             return ""
         name = f"{obj.approved_by.last_name} {obj.approved_by.first_name}".strip()
         return name if name else obj.approved_by.username
 
     def validate(self, attrs):
-        """Kiểm tra môn học chưa có đề cương trùng trong cùng CTĐT."""
         subject = attrs.get('subject')
         tp = attrs.get('training_program_obj')
         if subject and tp and not self.instance:
@@ -110,7 +107,6 @@ class SyllabusSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
-        """Tạo đề cương mới từ biểu mẫu và gửi thông báo cho giảng viên."""
         training_program = validated_data.pop('training_program_obj', None)
 
         syllabus = Syllabus.objects.create(status="Draft", **validated_data)
@@ -160,19 +156,16 @@ class SyllabusBasicSerializer(serializers.ModelSerializer):
         ]
 
     def get_lecturer_name(self, obj):
-        """Trả về họ tên giảng viên phụ trách đề cương."""
         if not obj.lecturer or not obj.lecturer.user:
             return "N/A"
         return f"{obj.lecturer.user.last_name} {obj.lecturer.user.first_name}"
 
     def get_lecturer_id(self, obj):
-        """Trả về mã người dùng của giảng viên phụ trách."""
         if not obj.lecturer or not obj.lecturer.user:
             return "N/A"
         return obj.lecturer.user.id
 
     def get_approved_by_name(self, obj):
-        """Trả về họ tên hoặc username người phê duyệt đề cương."""
         if not obj or not obj.approved_by:
             return ""
         name = f"{obj.approved_by.last_name} {obj.approved_by.first_name}".strip()
@@ -218,7 +211,6 @@ class ReferenceSubSectionSerializer(BaseSubSectionSerializer):
         fields = BaseSubSectionSerializer.Meta.fields + ['reference_data']
 
     def get_reference_data(self, obj):
-        """Lấy dữ liệu tham chiếu đã serialize theo mã của mục con."""
         syllabus = obj.main_section.syllabus
         code = obj.code
 
@@ -272,14 +264,12 @@ class TableSubSectionSerializer(serializers.ModelSerializer):
         fields = BaseSubSectionSerializer.Meta.fields + ['table_schema']
 
     def get_table_schema(self, obj):
-        """Trả về schema bảng của đề cương hoặc fallback từ biểu mẫu."""
         data = copy.deepcopy(obj.data) if isinstance(obj.data, dict) else {}
         if data.get('rows'):
             return data
         return self._fallback_template_schema(obj, data)
 
     def _fallback_template_schema(self, obj, data):
-        """Bổ sung cột, dòng và tiêu đề cột đầu từ bảng biểu mẫu gốc."""
         template = getattr(getattr(obj.main_section, 'syllabus', None), 'template', None)
         if not template:
             return data
@@ -305,7 +295,6 @@ class SubSectionSerializer(BaseSubSectionSerializer):
         fields = ['id', 'name', 'position', 'type', 'code', 'requires_update']
 
     def to_representation(self, instance):
-        """Chọn serializer con phù hợp theo loại của mục con."""
         strategy_map = {
             'text': (TextSubSectionSerializer, 'textsubsection'),
             'selection': (SelectionSubSectionSerializer, 'selectionsubsection'),
@@ -359,20 +348,17 @@ class SyllabusDetailSerializer(serializers.ModelSerializer):
         ]
 
     def get_lecturer_name(self, obj):
-        """Trả về họ tên đầy đủ của giảng viên biên soạn."""
         if not obj.lecturer or not obj.lecturer.user:
             return "N/A"
         return f"{obj.lecturer.user.last_name} {obj.lecturer.user.first_name}"
 
     def get_approved_by_name(self, obj):
-        """Trả về họ tên hoặc username người phê duyệt đề cương."""
         if not obj or not obj.approved_by:
             return ""
         name = f"{obj.approved_by.last_name} {obj.approved_by.first_name}".strip()
         return name if name else obj.approved_by.username
 
     def get_label_overrides(self, obj):
-        """Lấy cấu hình nhãn tùy chỉnh từ block_layout của biểu mẫu."""
         if not obj or not getattr(obj, 'template', None):
             return {}
         block_layout = getattr(obj.template, 'block_layout', None)
@@ -381,13 +367,11 @@ class SyllabusDetailSerializer(serializers.ModelSerializer):
         return block_layout.get('label_overrides', {})
 
     def get_teaching_activity_types(self, obj):
-        """Lấy danh sách loại hoạt động giảng dạy từ biểu mẫu."""
         template = getattr(obj, 'template', None)
         from handlers.activity_utils import resolve_template_schedule_activities
         return resolve_template_schedule_activities(template=template)
 
     def update(self, instance, validated_data):
-        """Cập nhật đề cương, kiểm tra revision và đồng bộ các mục con."""
         client_revision = self.initial_data.get('revision')
 
         if client_revision is not None and int(client_revision) != instance.revision:
@@ -425,31 +409,24 @@ class SyllabusDetailSerializer(serializers.ModelSerializer):
         return instance
 
     def _update_credit(self, instance, ref_data):
-        """Ủy quyền cập nhật tín chỉ cho CreditReferenceUpdater."""
         CreditReferenceUpdater().update(instance, ref_data)
 
     def _update_requirement_subjects(self, instance, ref_data):
-        """Ủy quyền cập nhật môn điều kiện cho RequirementSubjectReferenceUpdater."""
         RequirementSubjectReferenceUpdater().update(instance, ref_data)
 
     def _update_objective_outcomes(self, instance, ref_data):
-        """Ủy quyền cập nhật mục tiêu môn học cho ObjectiveOutcomesReferenceUpdater."""
         ObjectiveOutcomesReferenceUpdater().update(instance, ref_data)
 
     def _update_course_learning_outcomes(self, instance, ref_data):
-        """Ủy quyền cập nhật CLO-PLO cho CourseLearningOutcomesReferenceUpdater."""
         CourseLearningOutcomesReferenceUpdater().update(instance, ref_data)
 
     def _update_learning_material(self, instance, ref_data):
-        """Ủy quyền cập nhật học liệu cho LearningMaterialReferenceUpdater."""
         LearningMaterialReferenceUpdater().update(instance, ref_data)
 
     def _update_assessment(self, instance, ref_data):
-        """Ủy quyền cập nhật phương pháp đánh giá cho AssessmentReferenceUpdater."""
         AssessmentReferenceUpdater().update(instance, ref_data)
 
     def _update_teaching_schedule(self, instance, ref_data):
-        """Ủy quyền cập nhật kế hoạch giảng dạy cho TeachingScheduleReferenceUpdater."""
         TeachingScheduleReferenceUpdater().update(instance, ref_data)
 
     _find_duplicate_sessions_in_group = staticmethod(TeachingScheduleReferenceUpdater.find_duplicate_sessions_in_group)

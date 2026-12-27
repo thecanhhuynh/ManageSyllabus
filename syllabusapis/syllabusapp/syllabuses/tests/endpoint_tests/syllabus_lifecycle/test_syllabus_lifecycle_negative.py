@@ -19,7 +19,6 @@ from syllabuses.models import (
 
 
 class SyllabusLifecycleEndpointNegativeTestCase(TestCase):
-    """Endpoint tests negative cho Syllabus CRUD, Reference validation, RBAC và Export."""
 
     def setUp(self):
         self.faculty = Faculty.objects.create(name="Khoa Syl EP Neg")

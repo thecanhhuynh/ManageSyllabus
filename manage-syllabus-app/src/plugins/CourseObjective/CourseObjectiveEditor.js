@@ -8,10 +8,6 @@ import LazySelect from "../../components/common/LazySelect";
 
 const {TextArea} = Input;
 
-/**
- * Thẻ chỉnh sửa một mục tiêu học phần (CO) gồm nội dung,
- * ánh xạ nhiều PLO qua LazySelect và các cột tùy biến.
- */
 const CourseObjectiveItem = ({
   itemData,
   index,
@@ -206,10 +202,6 @@ const CourseObjectiveItem = ({
 const EMPTY_ARRAY = [];
 const EMPTY_OBJECT = {};
 
-/**
- * Trình chỉnh sửa danh sách mục tiêu học phần (CO), tải danh mục PLO
- * để hiển thị tooltip mô tả và hỗ trợ thêm, cập nhật, xóa mục tiêu.
- */
 const CourseObjectiveEditor = ({item, basePath}) => {
   const referenceData = useSyllabusStore(
     (state) => state.localBlocks[item.code]?.data?.reference_data || EMPTY_ARRAY,

@@ -33,9 +33,6 @@ import useTemplateSections from "./template_builder/hooks/useTemplateSections";
 import useTemplateDocxPreview from "./template_builder/hooks/useTemplateDocxPreview";
 import useHistoryStack from "../../hooks/useHistoryStack";
 
-/**
- * Chuẩn hóa thông tin tiểu mục thành đối tượng phẳng để tạo snapshot so sánh thay đổi.
- */
 const normalizeSubForSnapshot = (sub) => ({
   id: sub?.id ?? null,
   name: sub?.name || "",
@@ -48,10 +45,6 @@ const normalizeSubForSnapshot = (sub) => ({
   attribute_group_id: sub?.attribute_group_id ?? null,
 });
 
-// [Kỹ thuật: Snapshot Dirty-State Tracking với useMemo]
-// Chuẩn hóa state biểu mẫu thành chuỗi JSON xác định (snapshot) để so sánh
-// với bản đã lưu (savedSnapshot). Kết hợp useMemo giúp chỉ tính lại khi
-// templateMeta hoặc sections thay đổi, tránh gửi request PUT thừa lên server.
 const buildTemplateSnapshot = (meta, sectionList) =>
   JSON.stringify({
     name: meta?.name || "",
@@ -65,9 +58,6 @@ const buildTemplateSnapshot = (meta, sectionList) =>
     })),
   });
 
-/**
- * Màn hình Studio thiết kế cấu trúc, định dạng block, header/footer và ban hành đề cương mẫu.
- */
 const TemplateBuilder = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -289,7 +279,7 @@ const TemplateBuilder = () => {
     handlePreviewFromDrawer,
     handlePreviewFromMainDrawer,
     handleDownloadDocx,
-  } = useTemplateDocxPreview(id, blocks, blockLayout, setActionLoading, sections);
+  } = useTemplateDocxPreview(id, blocks, blockLayout, setActionLoading, sections, customColumns);
 
   const selectedBlockCustomColumns = useMemo(() => {
     const tCode = selectedBlock?.config?.table_code || selectedBlock?.code?.toLowerCase();

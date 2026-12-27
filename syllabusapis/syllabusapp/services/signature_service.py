@@ -15,12 +15,10 @@ ROLE_TITLE_MAP = {
 class SignatureService:
     @classmethod
     def decode_base64_image(cls, data_str: str, prefix: str = "sig") -> ContentFile | None:
-        """Giải mã chuỗi ảnh chữ ký base64 thành ContentFile PNG chuẩn hóa."""
         return cls.process_signature_image(data_str, prefix=prefix)
 
     @classmethod
     def process_signature_image(cls, raw_input, prefix: str = "sig") -> ContentFile | None:
-        """Xử lý ảnh chữ ký từ file hoặc base64: tách nền, cắt viền, xuất PNG."""
         if not raw_input:
             return None
         import io
@@ -61,7 +59,6 @@ class SignatureService:
 
     @staticmethod
     def _ensure_transparent_background(im) -> "Image":
-        """Chuyển nền sáng trung tính của ảnh chữ ký thành nền trong suốt."""
         rgba = im.convert("RGBA")
         extrema = rgba.getextrema()
         if len(extrema) == 4 and extrema[3][0] < 200:
@@ -82,7 +79,6 @@ class SignatureService:
 
     @staticmethod
     def _crop_signature_padding(im, padding: int = 10) -> "Image":
-        """Cắt sát vùng chứa chữ ký và giữ lại khoảng đệm quanh viền."""
         bbox = im.getbbox()
         if not bbox:
             return im
@@ -97,7 +93,6 @@ class SignatureService:
 
     @classmethod
     def can_sign(cls, user, syllabus: Syllabus, role: str) -> tuple[bool, str]:
-        """Kiểm tra quyền ký đề cương của người dùng theo vai trò chỉ định."""
         if not user or not user.is_authenticated:
             return False, "Yêu cầu đăng nhập."
         if user.is_superuser:
@@ -113,7 +108,6 @@ class SignatureService:
 
     @classmethod
     def validate_syllabus_completeness(cls, syllabus: Syllabus) -> tuple[bool, list[str]]:
-        """Kiểm tra mức độ đầy đủ nội dung của đề cương trước khi ký."""
         missing = []
         missing.extend(cls._validate_reference_sections(syllabus))
         missing.extend(cls._validate_content_sections(syllabus))
@@ -121,20 +115,17 @@ class SignatureService:
 
     @staticmethod
     def get_syllabus_subsection_codes(syllabus: Syllabus) -> set[str]:
-        """Lấy tập mã tiểu mục hiện có của đề cương (rỗng nếu là dữ liệu cũ chưa có section)."""
         codes = syllabus.main_sections.values_list("sub_sections__code", flat=True)
         return {str(c).strip() for c in codes if c}
 
     @classmethod
     def _has_section_code(cls, active_codes: set[str], *target_codes: str) -> bool:
-        """Kiểm tra đề cương có chứa một trong các mã tiểu mục hay không."""
         if not active_codes:
             return True
         return any(code in active_codes for code in target_codes)
 
     @classmethod
     def _validate_reference_sections(cls, syllabus: Syllabus) -> list[str]:
-        """Kiểm tra các mục dữ liệu tham chiếu có mặt trong biểu mẫu của đề cương."""
         from syllabuses.models import (
             CourseLearningOutcome,
             CourseObjective,
@@ -177,7 +168,6 @@ class SignatureService:
 
     @classmethod
     def _validate_content_sections(cls, syllabus: Syllabus) -> list[str]:
-        """Kiểm tra nội dung tất cả tiểu mục trong các mục chính đề cương."""
         from syllabuses.models import SelectionSubSection, TableSubSection, TextSubSection
 
         missing = []
@@ -190,7 +180,6 @@ class SignatureService:
 
     @staticmethod
     def _check_single_subsection(sub) -> str | None:
-        """Kiểm tra dữ liệu của một tiểu mục theo loại text, selection, table."""
         from syllabuses.models import SelectionSubSection, TableSubSection, TextSubSection
 
         label = sub.name or sub.code
@@ -211,7 +200,6 @@ class SignatureService:
 
     @classmethod
     def _can_sign_as_lecturer(cls, lecturer: Lecturer, syllabus: Syllabus) -> tuple[bool, str]:
-        """Xác thực giảng viên phụ trách và kiểm tra đủ nội dung để gửi ký."""
         if syllabus.lecturer_id != lecturer.id:
             return False, "Bạn không phải giảng viên phụ trách đề cương này."
         is_complete, missing_items = cls.validate_syllabus_completeness(syllabus)
@@ -222,7 +210,6 @@ class SignatureService:
 
     @staticmethod
     def _can_sign_as_dean(lecturer: Lecturer, syllabus: Syllabus) -> tuple[bool, str]:
-        """Xác thực quyền phê duyệt của lãnh đạo khoa theo quy định BR-04."""
         if syllabus.faculty_id != lecturer.faculty_id:
             return False, "Bạn không thuộc Khoa quản lý đề cương này."
         if not lecturer.is_leader:
@@ -235,7 +222,6 @@ class SignatureService:
     def sign_syllabus(
         cls, user, syllabus: Syllabus, role: str, image_raw=None, title: str | None = None
     ) -> tuple[SyllabusSignature | None, str]:
-        """Thực hiện ký đề cương, lưu chữ ký và cập nhật trạng thái đề cương."""
         allowed, err_msg = cls.can_sign(user, syllabus, role)
         if not allowed:
             return None, err_msg
@@ -270,7 +256,6 @@ class SignatureService:
 
     @staticmethod
     def _cleanup_replaced_signature_file(storage, old_name: str | None, new_name: str | None) -> None:
-        """Xóa tệp chữ ký cũ trên storage nếu không còn bản ghi nào tham chiếu."""
         if not storage or not old_name or old_name == new_name:
             return
         if Lecturer.objects.filter(signature_image=old_name).exists():
@@ -284,7 +269,6 @@ class SignatureService:
 
     @classmethod
     def _resolve_signature_image(cls, user, image_raw):
-        """Lấy tệp ảnh chữ ký từ dữ liệu gửi lên hoặc chữ ký mặc định của GV."""
         if hasattr(image_raw, "read"):
             return image_raw
         if isinstance(image_raw, str) and image_raw.strip():
@@ -298,7 +282,6 @@ class SignatureService:
 
     @classmethod
     def _resolve_signer_title(cls, lecturer: Lecturer | None, role: str, syllabus: Syllabus) -> str:
-        """Xác định chức danh người ký dựa trên vai trò và thông tin khoa."""
         fac_name = syllabus.faculty.name.upper() if syllabus.faculty else ""
         clean_fac = fac_name[5:].strip() if fac_name.startswith("KHOA ") else fac_name.strip()
         if role == SyllabusSignature.SignatureRole.LECTURER:
@@ -310,13 +293,11 @@ class SignatureService:
 
     @staticmethod
     def _format_signer_name(user) -> str:
-        """Định dạng họ tên đầy đủ của người ký, fallback về username."""
         name = f"{user.last_name} {user.first_name}".strip()
         return name if name else user.username
 
     @staticmethod
     def _advance_syllabus_status(syllabus: Syllabus, role: str, user=None) -> None:
-        """Cập nhật trạng thái đề cương sau khi giảng viên hoặc khoa ký."""
         if role == SyllabusSignature.SignatureRole.LECTURER and syllabus.status != Syllabus.Status.APPROVED:
             syllabus.status = Syllabus.Status.SUBMITTED
             syllabus.save(update_fields=["status"])

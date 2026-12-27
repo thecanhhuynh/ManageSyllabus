@@ -1,13 +1,4 @@
-"""
-handlers/data_mapper.py
-
-Class và hàm chuyên trách ánh xạ, làm phẳng (flatten) dữ liệu từ Syllabus JSON / ORM
-sang Dictionary context cho docxtpl và BlockStyleDocxRenderer.
-Tuân thủ nghiêm ngặt nguyên tắc Clean Code & Guard Clauses.
-"""
-
 def _extract_text_sub(sub: dict, context: dict) -> None:
-    """Trích xuất SubSection dạng Text theo chuẩn key duy nhất CODE_UPPER."""
     if sub.get("type") != "text":
         return
 
@@ -17,7 +8,6 @@ def _extract_text_sub(sub: dict, context: dict) -> None:
     context[code.upper()] = sub.get("content") or ""
 
 def _extract_selection_sub(sub: dict, context: dict) -> None:
-    """Trích xuất SubSection dạng Selection theo chuẩn key duy nhất CODE_UPPER."""
     if sub.get("type") != "selection":
         return
 
@@ -30,7 +20,6 @@ def _extract_selection_sub(sub: dict, context: dict) -> None:
     context[f"{code.upper()}_LIST"] = names
 
 def _extract_credit_sub(ref_data, context: dict) -> None:
-    """Trích xuất thông tin Tín chỉ."""
     if not isinstance(ref_data, dict):
         return
 
@@ -48,7 +37,6 @@ def _extract_credit_sub(ref_data, context: dict) -> None:
     )
 
 def _extract_lecturer_sub(ref_data, context: dict) -> None:
-    """Trích xuất thông tin Giảng viên và Phụ trách môn học."""
     if not isinstance(ref_data, dict):
         return
 
@@ -65,7 +53,6 @@ def _extract_lecturer_sub(ref_data, context: dict) -> None:
     context["FACULTY"] = faculty
 
 def _extract_requirement_sub(ref_data, context: dict) -> None:
-    """Trích xuất môn học điều kiện."""
     if not isinstance(ref_data, list):
         return
 
@@ -82,7 +69,6 @@ def _extract_requirement_sub(ref_data, context: dict) -> None:
     context["REQUIREMENTS"] = req_list
 
 def _extract_objectives_sub(ref_data, context: dict) -> None:
-    """Trích xuất mục tiêu môn học và PLOs."""
     if not isinstance(ref_data, list):
         return
 
@@ -100,7 +86,6 @@ def _extract_objectives_sub(ref_data, context: dict) -> None:
     context["COURSE_OBJECTIVES"] = obj_list
 
 def _extract_clos_sub(ref_data, context: dict) -> None:
-    """Trích xuất chuẩn đầu ra CLO."""
     if not isinstance(ref_data, list):
         return
 
@@ -120,7 +105,6 @@ def _extract_clos_sub(ref_data, context: dict) -> None:
     context["CLOS"] = clo_list
 
 def _extract_materials_sub(ref_data, context: dict) -> None:
-    """Trích xuất danh mục học liệu."""
     if not isinstance(ref_data, list):
         return
 
@@ -136,7 +120,6 @@ def _extract_materials_sub(ref_data, context: dict) -> None:
     context["LEARNING_MATERIALS"] = mat_list
 
 def _extract_assessments_sub(ref_data, context: dict) -> None:
-    """Trích xuất phương pháp đánh giá môn học."""
     if not isinstance(ref_data, list):
         return
 
@@ -156,7 +139,6 @@ def _extract_assessments_sub(ref_data, context: dict) -> None:
     context["ASSESSMENTS"] = ass_list
 
 def _format_schedule_clos(clos) -> str:
-    """Format danh sách CĐR môn học."""
     if not clos:
         return ""
     parts = []
@@ -169,7 +151,6 @@ def _format_schedule_clos(clos) -> str:
     return "\n".join(parts)
 
 def _format_schedule_assessments(assessments) -> str:
-    """Format danh sách bài đánh giá."""
     if not assessments:
         return ""
     parts = []
@@ -183,7 +164,6 @@ def _format_schedule_assessments(assessments) -> str:
     return "\n".join(parts)
 
 def _format_schedule_materials(materials) -> str:
-    """Format danh sách tài liệu tham khảo dạng [1][2]."""
     if not materials:
         return ""
     parts = []
@@ -197,7 +177,6 @@ def _format_schedule_materials(materials) -> str:
     return "".join(parts)
 
 def _extract_schedule_sub(ref_data, context: dict) -> None:
-    """Trích xuất kế hoạch giảng dạy từng tuần đầy đủ 11 cột."""
     if not isinstance(ref_data, list):
         return
 
@@ -249,7 +228,6 @@ def _extract_schedule_sub(ref_data, context: dict) -> None:
     context["TEACHING_SCHEDULE"] = sched_list
 
 def _extract_reference_sub(sub: dict, context: dict) -> None:
-    """Điều hướng trích xuất các SubSection dạng Reference."""
     if sub.get("type") != "reference":
         return
 
@@ -274,7 +252,6 @@ def _extract_reference_sub(sub: dict, context: dict) -> None:
         extractor(ref_data, context)
 
 def _extract_table_sub(sub: dict, context: dict) -> None:
-    """Trích xuất SubSection dạng Table động."""
     if sub.get("type") != "table":
         return
 
@@ -284,11 +261,6 @@ def _extract_table_sub(sub: dict, context: dict) -> None:
     context[code] = rows
 
 def _build_data_context(syllabus_json: dict) -> dict:
-    """
-    Làm phẳng (flatten) cấu trúc JSON phức tạp thành một dictionary đơn giản
-    mà thư viện docxtpl và BlockStyleDocxRenderer có thể hiểu và áp dụng được.
-    Tuân thủ Clean Code & Guard Clauses.
-    """
     if not isinstance(syllabus_json, dict):
         return {}
 
@@ -316,10 +288,6 @@ def _build_data_context(syllabus_json: dict) -> dict:
     return context
 
 class SyllabusDataMapper:
-    """
-    Class chuyên trách ánh xạ dữ liệu từ Syllabus ORM / JSON sang Dictionary context.
-    Hỗ trợ cả JSON Schema V2 và Django ORM Reflection.
-    """
     IGNORED_FIELDS = {
         "password",
         "session_auth_hash",
@@ -335,15 +303,12 @@ class SyllabusDataMapper:
         self.syllabus = syllabus
 
     def _is_direct_relation(self, field) -> bool:
-        """Kiểm tra field có phải quan hệ trực tiếp (FK hoặc OneToOne) không."""
         return field.is_relation and (field.many_to_one or field.one_to_one)
 
     def _get_related_instance(self, instance, field):
-        """Lấy đối tượng liên kết từ field quan hệ của instance."""
         return getattr(instance, field.name, None)
 
     def _get_relation_fields(self, instance):
-        """Trả về generator các field quan hệ trực tiếp của instance."""
         return (
             field
             for field in instance._meta.fields
@@ -351,7 +316,6 @@ class SyllabusDataMapper:
         )
 
     def _extract_basic_fields(self, instance, prefix: str) -> dict:
-        """Trích xuất các field cơ bản không phải quan hệ thành dict."""
         result = {}
         for field in instance._meta.fields:
             if field.name in self.IGNORED_FIELDS or field.is_relation:
@@ -364,7 +328,6 @@ class SyllabusDataMapper:
         return result
 
     def _extract_instance_methods(self, instance, prefix: str) -> dict:
-        """Gọi an toàn các phương thức get_* của instance để lấy giá trị."""
         result = {}
         model_methods = vars(type(instance))
         for attr_name, attr in model_methods.items():
@@ -384,14 +347,12 @@ class SyllabusDataMapper:
         return result
 
     def _call_method_safely(self, method):
-        """Gọi phương thức không tham số và trả về None nếu lỗi TypeError."""
         try:
             return method()
         except TypeError:
             return None
 
     def _inspect_instance(self, instance, prefix: str) -> dict:
-        """Thu thập thuộc tính cơ bản, chuỗi đại diện và phương thức get_*."""
         if not instance:
             return {}
         result = {}
@@ -401,7 +362,6 @@ class SyllabusDataMapper:
         return result
 
     def _extract_nested_relations(self, instance, parent_prefix: str) -> dict:
-        """Trích xuất dữ liệu từ các quan hệ trực tiếp lồng nhau một cấp."""
         result = {}
         for field in self._get_relation_fields(instance):
             related_instance = self._get_related_instance(instance, field)
@@ -412,7 +372,6 @@ class SyllabusDataMapper:
         return result
 
     def _extract_model_attributes(self, syllabus) -> dict:
-        """Quét tự động toàn bộ thuộc tính và quan hệ (SCALAR_TOKENS)."""
         props = {}
         props.update(self._inspect_instance(syllabus, "SYLLABUS_"))
         for field in self._get_relation_fields(syllabus):
@@ -425,7 +384,6 @@ class SyllabusDataMapper:
         return props
 
     def _extract_dict_scalars(self, syllabus_json: dict) -> dict:
-        """Trích xuất các trường scalar từ dữ liệu đề cương dạng dict JSON."""
         scalars = {}
         subject = syllabus_json.get("subject") or {}
         if isinstance(subject, dict):
@@ -450,7 +408,6 @@ class SyllabusDataMapper:
         return scalars
 
     def build(self) -> dict:
-        """Gom toàn bộ dữ liệu trả về 1 dictionary context phẳng duy nhất."""
         if isinstance(self.syllabus, dict):
             context = self._extract_dict_scalars(self.syllabus)
             context.update(_build_data_context(self.syllabus))

@@ -13,9 +13,6 @@ import {
   SearchOutlined,
 } from "@ant-design/icons";
 
-/**
- * Trang quản lý danh mục Chuẩn đầu ra chương trình đào tạo (PLO).
- */
 const ProgrammeLearningOutcomeManagement = () => {
   const [plos, setPlos] = useState([]);
   const [page, setPage] = useState(1);
@@ -26,11 +23,6 @@ const ProgrammeLearningOutcomeManagement = () => {
   const [form] = Form.useForm();
   const nav = useNavigate();
 
-  /**
-   * Tải danh sách chuẩn đầu ra (PLO) có phân trang và hỗ trợ tìm kiếm.
-   * @param {number} [currentPage=1] - Số trang cần tải.
-   * @param {string} [query=""] - Từ khóa tìm kiếm.
-   */
   const loadPLOs = async (currentPage = 1, query = "") => {
     try {
       setLoading(true);
@@ -58,10 +50,6 @@ const ProgrammeLearningOutcomeManagement = () => {
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  /**
-   * Kiểm tra trùng tên PLO và tạo mới hoặc cập nhật chuẩn đầu ra.
-   * @param {object} rawValues - Dữ liệu thô từ biểu mẫu PLO.
-   */
   const handleSave = async (rawValues) => {
     const values = cleanFormData(rawValues);
     const cleanName = (values.name || "").trim().toLowerCase();

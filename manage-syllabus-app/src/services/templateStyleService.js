@@ -41,25 +41,6 @@ class TemplateStyleService {
     return response.data;
   }
 
-  static async uploadAndCleanDocx(templateId, file) {
-    if (!templateId || !file) {
-      throw new Error("Thiếu mã đề cương mẫu hoặc tệp Word (.docx).");
-    }
-    const formData = new FormData();
-    formData.append("file", file);
-
-    const response = await authApis().post(
-      endpoints["template-upload-docx"](templateId),
-      formData,
-      {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      },
-    );
-    return response.data;
-  }
-
   static async previewStyle(templateId, blockLayout = null, syllabusId = null) {
     if (!templateId) {
       throw new Error("Mã đề cương mẫu không hợp lệ.");
@@ -74,6 +55,7 @@ class TemplateStyleService {
     const response = await authApis().post(
       endpoints["template-preview"](templateId),
       payload,
+      { responseType: "blob" },
     );
     return response.data;
   }

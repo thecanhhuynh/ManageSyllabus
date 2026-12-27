@@ -1,4 +1,3 @@
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -6,7 +5,6 @@ from syllabuses.models import CustomColumn, Notification, TemplateSyllabus, User
 
 
 class TemplateStylerRealtimeEndpointNegativeTestCase(TestCase):
-    """Endpoint tests negative cho clone, upload-docx, custom-column limit, rollback, IDOR và SSE."""
 
     def setUp(self):
         self.specialist = User.objects.create_user(
@@ -47,18 +45,6 @@ class TemplateStylerRealtimeEndpointNegativeTestCase(TestCase):
             404,
         )
 
-    def test_upload_docx_invalid_extension_returns_400(self):
-        self.client.force_authenticate(user=self.specialist)
-        fake_txt = SimpleUploadedFile(
-            "malicious.txt", b"not a docx", content_type="text/plain"
-        )
-        res = self.client.post(
-            f"/templates/{self.template.id}/upload-docx/",
-            data={"file": fake_txt},
-            format="multipart",
-        )
-        self.assertEqual(res.status_code, 400)
-
     def test_header_footer_invalid_date_line_returns_400(self):
         self.client.force_authenticate(user=self.specialist)
         res = self.client.patch(
@@ -85,13 +71,6 @@ class TemplateStylerRealtimeEndpointNegativeTestCase(TestCase):
             format="json",
         )
         self.assertEqual(res.status_code, 400)
-
-    def test_rollback_bulk_spacing_without_backup_returns_404(self):
-        self.client.force_authenticate(user=self.specialist)
-        res = self.client.post(
-            f"/templates/{self.template.id}/rollback-bulk-spacing/"
-        )
-        self.assertEqual(res.status_code, 404)
 
     def test_bulk_spacing_empty_payload_returns_400(self):
         self.client.force_authenticate(user=self.specialist)

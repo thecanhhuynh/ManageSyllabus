@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package com.htc.controller;
 
 import com.htc.service.TemplateCloneService;
@@ -21,12 +17,6 @@ public class PublishController {
     @Autowired
     private TemplateCloneService cloneService;
 
-    /**
-     * Tiếp nhận yêu cầu ban hành mẫu đề cương và chặn xử lý song song trùng ID.
-     *
-     * @param id mã biểu mẫu cần ban hành
-     * @return kết quả nhân bản hoặc 409 Conflict nếu mẫu đang được xử lý
-     */
     @PostMapping("/publish-template/{id}")
     public ResponseEntity<String> receivePublishRequest(@PathVariable(value = "id") Long id) {
         if (id == null || id <= 0) {

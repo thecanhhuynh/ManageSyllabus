@@ -13,10 +13,6 @@ import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Service;
 import org.springframework.util.AntPathMatcher;
 
-/**
- * Service quản lý Token Bucket bằng Bucket4j + Caffeine cache cho các API Spring Boot.
- * Hỗ trợ 2 chiến lược nạp token: GREEDY (nạp đều liên tục) và INTERVALLY (nạp trọn gói theo chu kỳ).
- */
 @Service
 public class RateLimitService {
 
@@ -26,15 +22,6 @@ public class RateLimitService {
     private final Cache<String, Bucket> bucketCache;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
-    /**
-     * Kết quả kiểm tra tiêu thụ 1 token của một request.
-     *
-     * @param allowed request có được phép đi tiếp hay không
-     * @param remainingTokens số token còn lại trong bucket
-     * @param retryAfterSeconds số giây cần chờ trước khi thử lại nếu bị chặn
-     * @param ruleName tên quy tắc áp dụng
-     * @param refillType loại nạp token (GREEDY hoặc INTERVALLY)
-     */
     public record RateLimitResult(
             boolean allowed,
             long remainingTokens,
@@ -43,11 +30,6 @@ public class RateLimitService {
             RefillType refillType) {
     }
 
-    /**
-     * Khởi tạo RateLimitService cùng Caffeine cache có giới hạn dung lượng và thời gian tự hết hạn.
-     *
-     * @param properties cấu hình rate limit đọc từ application.yaml
-     */
     public RateLimitService(RateLimitProperties properties) {
         this.properties = properties;
         this.bucketCache = Caffeine.newBuilder()
@@ -56,13 +38,6 @@ public class RateLimitService {
                 .build();
     }
 
-    /**
-     * Kiểm tra và tiêu thụ 1 token cho cặp (requestPath, clientKey).
-     *
-     * @param requestPath đường dẫn URI của request
-     * @param clientKey định danh client (user hoặc IP)
-     * @return kết quả kiểm tra RateLimitResult
-     */
     public RateLimitResult tryConsume(String requestPath, String clientKey) {
         if (!properties.isEnabled()) {
             return new RateLimitResult(true, Long.MAX_VALUE, 0, "disabled", RefillType.GREEDY);
@@ -84,12 +59,6 @@ public class RateLimitService {
         return new RateLimitResult(false, 0, waitSeconds, rule.getName(), rule.getRefillType());
     }
 
-    /**
-     * Tìm quy tắc đầu tiên khớp với đường dẫn request theo thứ tự khai báo.
-     *
-     * @param requestPath đường dẫn URI cần kiểm tra
-     * @return Rule khớp đầu tiên hoặc null nếu không khớp
-     */
     public Rule resolveRule(String requestPath) {
         if (requestPath == null || properties.getRules() == null) {
             return null;
@@ -102,9 +71,6 @@ public class RateLimitService {
         return null;
     }
 
-    /**
-     * Xóa toàn bộ bucket đang lưu trong Caffeine cache (hữu ích cho kiểm thử hoặc reset thủ công).
-     */
     public void clearCache() {
         bucketCache.invalidateAll();
     }

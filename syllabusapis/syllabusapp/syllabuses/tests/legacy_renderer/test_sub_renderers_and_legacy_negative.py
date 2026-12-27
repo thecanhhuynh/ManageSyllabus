@@ -32,7 +32,6 @@ from handlers.table_renderer import render_dynamic_tables
 
 
 class SubRenderersAndLegacyNegativeTestCase(TestCase):
-    """Kiểm thử negative & edge cho Objective/Lecturer/Credit SubRenderer và Legacy Renderers."""
 
     def test_sub_renderers_reject_non_matching_or_invalid_inputs(self):
         obj_r = ObjectiveSubRenderer()

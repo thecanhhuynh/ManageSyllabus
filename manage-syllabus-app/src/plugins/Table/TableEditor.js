@@ -18,10 +18,6 @@ const NO_ROWS_TEMPLATE = `
   </div>
 `;
 
-/**
- * Bộ render ô tùy chỉnh cho AG Grid hỗ trợ nhập văn bản nhiều dòng
- * và kéo cạnh đáy ô để thay đổi chiều cao hàng.
- */
 const CustomCell = (props) => {
   const handleChange = (e) => {
     props.onCellChange(props.data.id, props.colDef.field, e.target.value);
@@ -98,10 +94,6 @@ const CustomCell = (props) => {
   );
 };
 
-/**
- * Bảng nhập liệu động dùng AG Grid cho phép sửa ô, đổi chiều cao hàng,
- * thêm mới và xóa dòng dữ liệu theo schema.
- */
 const AgGridTableInput = ({value, onChange, firstColumnHeader}) => {
   const gridApiRef = useRef(null);
 
@@ -316,10 +308,6 @@ const AgGridTableInput = ({value, onChange, firstColumnHeader}) => {
 
 const EMPTY_SCHEMA = {columns: [], rows: []};
 
-/**
- * Trình chỉnh sửa khối bảng dữ liệu của đề cương, đồng bộ table_schema với store
- * và bọc cảnh báo yêu cầu cập nhật khi có thay đổi.
- */
 const TableEditor = ({item, basePath}) => {
   const tablePath = [...basePath, "table_schema"];
   const tableSchema = useSyllabusStore(

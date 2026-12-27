@@ -1,8 +1,5 @@
 const getMatrixCellWidth = (ci) => (ci === 0 ? "54px" : "56px");
 
-/**
- * Tính chiều rộng CSS của một ô bảng theo phần trăm cột (có cộng dồn khi colspan > 1) hoặc bảng ma trận/key-value.
- */
 export const getCellWidth = (customPercentages, isKeyValue, isMatrix, ci, colspan = 1) => {
   if (isMatrix) return getMatrixCellWidth(ci);
   if (customPercentages) {
@@ -30,9 +27,6 @@ export const getCellMinWidth = (isMatrix, isFixedLayout, ci, isLegend) => {
   return "80px";
 };
 
-/**
- * Chuyển chuỗi công thức trọng số độ rộng thành mảng tỷ lệ phần trăm (%) tương ứng số cột.
- */
 export const getPercentages = (isBorderless, isMatrix, formula, numCols) => {
   if (isBorderless || isMatrix || !formula || typeof formula !== "string") return null;
   const matches = formula.match(/\d+(?:\.\d+)?/g);

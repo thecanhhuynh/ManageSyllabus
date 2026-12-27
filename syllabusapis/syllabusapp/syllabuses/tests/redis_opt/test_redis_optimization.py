@@ -1,4 +1,3 @@
-"""Unit tests cho cả 4 giai đoạn tối ưu hóa Redis (Cache, Lock, DOCX Cache, Notify)."""
 import io
 from datetime import timedelta
 from unittest.mock import MagicMock, patch
@@ -32,7 +31,6 @@ from syllabuses.models import (
     CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 )
 class RedisOptimizationTestCase(APITestCase):
-    """Kiểm thử positive & negative/fail-safe cho 4 giai đoạn tối ưu hóa Redis."""
 
     def setUp(self):
         cache.clear()
@@ -76,7 +74,6 @@ class RedisOptimizationTestCase(APITestCase):
         )
         self.client.force_authenticate(user=self.admin)
 
-    # --- Giai đoạn 1: Catalog Caching ---
 
     def test_catalog_cache_hit_and_invalidation_on_attribute_group(self):
         grp = AttributeGroup.objects.create(name="Hình thức Redis")
@@ -107,7 +104,6 @@ class RedisOptimizationTestCase(APITestCase):
         result = CatalogCacheService.get_or_set("catalog:test", lambda: ["ok"], timeout=60)
         self.assertEqual(result, ["ok"])
 
-    # --- Giai đoạn 2: Distributed Lock ---
 
     @patch("services.distributed_lock.get_redis_client")
     def test_distributed_lock_acquire_and_release_with_lua(self, mock_get_client):
@@ -145,7 +141,6 @@ class RedisOptimizationTestCase(APITestCase):
         res = self.client.post(f"/syllabuses/{self.syllabus.id}/approve/", {}, format="json")
         self.assertEqual(res.status_code, status.HTTP_409_CONFLICT)
 
-    # --- Giai đoạn 3: Export DOCX Cache ---
 
     @patch("syllabuses.views.syllabus_views.ExportSyllabusDocxView._render_docx")
     def test_export_docx_cache_miss_then_hit_and_invalidates_on_revision(self, mock_render):
@@ -175,7 +170,6 @@ class RedisOptimizationTestCase(APITestCase):
         self.assertFalse(saved)
         self.assertIsNone(DocxCacheService.get_docx_bytes("docx:big"))
 
-    # --- Giai đoạn 4: Redis Notify phân công & đổi hạn ---
 
     @patch("services.notify_service._redis_client")
     def test_assignment_change_notifies_old_and_new_lecturers(self, mock_redis):
@@ -251,11 +245,8 @@ class RedisOptimizationTestCase(APITestCase):
         self.assertEqual(res_a2.status_code, 200)
         self.assertEqual(res_a2["X-Docx-Cache"], "HIT")
         self.assertEqual(mock_renderer.render.call_count, 2)
-        path_a1 = res_a1.data["preview_url"].split("?")[0]
-        path_b = res_b.data["preview_url"].split("?")[0]
-        path_a2 = res_a2.data["preview_url"].split("?")[0]
-        self.assertNotEqual(path_a1, path_b)
-        self.assertEqual(path_a1, path_a2)
+        self.assertNotEqual(res_a1.content, res_b.content)
+        self.assertEqual(res_a1.content, res_a2.content)
 
     @patch("handlers.preview_builder.PreviewBuilder.build")
     def test_preview_inline_block_caches_in_redis_by_payload_hash(self, mock_build):
@@ -287,3 +278,42 @@ class RedisOptimizationTestCase(APITestCase):
         self.assertEqual(res3.status_code, 200)
         self.assertEqual(res3["X-Preview-Cache"], "MISS")
         self.assertEqual(mock_build.call_count, 2)
+
+    def test_preview_keys_invalidate_on_custom_column_and_xml_template_changes(self):
+        from syllabuses.models import CustomColumn
+
+        block = TemplateBlock.objects.create(
+            template=self.template,
+            code="sig_blk",
+            name="Mục kiểm tra chữ ký",
+            block_type="text",
+            xml_template="<w:p><w:r><w:t>V1</w:t></w:r></w:p>",
+            config={"display_type": "TABLE"},
+            position=1,
+            is_active=True,
+        )
+        key_before = DocxCacheService.build_preview_key(self.template, None, {})
+        inline_before = DocxCacheService.build_inline_preview_key(
+            block, None, [], None, False, None
+        )
+
+        col = CustomColumn.objects.create(
+            template=self.template,
+            table_code="credit",
+            column_key="custom_credit_001",
+            column_label="Ghi chú mới",
+            position=1,
+            is_active=True,
+        )
+        key_after_col = DocxCacheService.build_preview_key(self.template, None, {})
+        self.assertNotEqual(key_before, key_after_col)
+        col.delete()
+
+        block.xml_template = "<w:p><w:r><w:t>V2</w:t></w:r></w:p>"
+        block.save(update_fields=["xml_template"])
+        key_after_xml = DocxCacheService.build_preview_key(self.template, None, {})
+        inline_after_xml = DocxCacheService.build_inline_preview_key(
+            block, None, [], None, False, None
+        )
+        self.assertNotEqual(key_before, key_after_xml)
+        self.assertNotEqual(inline_before, inline_after_xml)

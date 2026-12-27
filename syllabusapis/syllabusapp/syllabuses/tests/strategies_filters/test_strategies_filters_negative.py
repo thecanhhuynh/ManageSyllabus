@@ -52,7 +52,6 @@ from syllabuses.strategies import ReferenceStrategy, SelectionStrategy, TableStr
 
 
 class StrategiesPermsFiltersNegativeTestCase(TestCase):
-    """Kiểm thử negative & edge cho Strategies, Permissions và Filters."""
 
     def setUp(self):
         self.template = TemplateSyllabus.objects.create(name="T_Neg", version="v1.0", is_active=False)

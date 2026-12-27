@@ -1,7 +1,4 @@
-"""Service nhân bản TemplateSyllabus gồm file DOCX, sections, custom columns và blocks."""
 import copy
-import os
-from django.core.files.base import ContentFile
 from django.db import transaction
 
 from services.template_block_sync_service import TemplateBlockSyncService
@@ -10,12 +7,10 @@ from syllabuses.strategies import DefaultStrategy, SUB_SECTION_STRATEGIES
 
 
 class TemplateCloneService:
-    """Điều phối nhân bản toàn bộ cấu trúc, file và định dạng của một biểu mẫu."""
 
     @classmethod
     @transaction.atomic
     def clone(cls, old_template: TemplateSyllabus, new_name: str, new_version: str) -> TemplateSyllabus:
-        """Nhân bản biểu mẫu cũ sang phiên bản mới trong một transaction nguyên tử."""
         if TemplateSyllabus.objects.filter(name=new_name, version=new_version).exists():
             raise ValueError("Đề cương mẫu với tên và phiên bản này đã tồn tại.")
 
@@ -26,8 +21,6 @@ class TemplateCloneService:
             parent_id=old_template.id,
             block_layout=copy.deepcopy(old_template.block_layout or {}),
         )
-        cls._clone_template_files(old_template, new_template)
-        new_template.save()
 
         cls._clone_sections(old_template, new_template)
         cls._clone_custom_columns(old_template, new_template)
@@ -35,32 +28,7 @@ class TemplateCloneService:
         return new_template
 
     @staticmethod
-    def _copy_single_file(src_field, dst_field) -> None:
-        """Sao chép nội dung một FileField sang FileField đích an toàn."""
-        if not (src_field and src_field.name):
-            return
-        try:
-            src_field.open("rb")
-            content = src_field.read()
-            filename = os.path.basename(src_field.name)
-            dst_field.save(filename, ContentFile(content), save=False)
-        except Exception:
-            pass
-        finally:
-            try:
-                src_field.close()
-            except Exception:
-                pass
-
-    @classmethod
-    def _clone_template_files(cls, old_template: TemplateSyllabus, new_template: TemplateSyllabus) -> None:
-        """Sao chép file DOCX gốc và file sạch từ biểu mẫu cũ sang biểu mẫu mới."""
-        cls._copy_single_file(old_template.file, new_template.file)
-        cls._copy_single_file(old_template.file_clean, new_template.file_clean)
-
-    @staticmethod
     def _clone_custom_columns(old_template: TemplateSyllabus, new_template: TemplateSyllabus) -> None:
-        """Nhân bản các cột tùy biến đang hoạt động sang biểu mẫu mới."""
         for col in old_template.custom_columns.filter(is_active=True):
             CustomColumn.objects.create(
                 template=new_template,
@@ -76,7 +44,6 @@ class TemplateCloneService:
 
     @staticmethod
     def _merge_cloned_block_config(old_cfg: dict | None, new_cfg: dict | None) -> dict:
-        """Gộp cấu hình block cũ với các khóa mặc định mới chưa có."""
         merged = copy.deepcopy(old_cfg or {})
         for key, val in (new_cfg or {}).items():
             if key not in merged:
@@ -85,7 +52,6 @@ class TemplateCloneService:
 
     @classmethod
     def _clone_template_blocks(cls, old_template: TemplateSyllabus, new_template: TemplateSyllabus) -> None:
-        """Đồng bộ và sao chép cấu hình các block từ biểu mẫu cũ sang mới."""
         TemplateBlockSyncService.sync_blocks_for_template(new_template)
         old_blocks = list(old_template.blocks.all())
         old_by_code = {b.code: b for b in old_blocks}
@@ -122,7 +88,6 @@ class TemplateCloneService:
 
     @staticmethod
     def _clone_sections(old_template: TemplateSyllabus, new_template: TemplateSyllabus) -> None:
-        """Nhân bản toàn bộ phần lớn và mục con sang biểu mẫu mới."""
         for old_main in old_template.main_sections.all():
             new_main = TemplateMainSection.objects.create(
                 name=old_main.name,

@@ -9,14 +9,9 @@ logger = logging.getLogger(__name__)
 
 
 class UserService:
-    """Service xử lý các nghiệp vụ liên quan đến User."""
 
     @classmethod
     def register_user(cls, data: Dict[str, Any]) -> Tuple[Dict[str, Any], int]:
-        """
-        Đăng ký người dùng mới và tạo Lecturer đi kèm trong transaction.
-        Sử dụng Guard Clauses (Early Return) để xử lý điều kiện.
-        """
         if not data:
             return {"err_msg": "Dữ liệu đăng ký không được để trống."}, status.HTTP_400_BAD_REQUEST
 

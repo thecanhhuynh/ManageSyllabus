@@ -1,4 +1,3 @@
-"""Unit tests cho liên kết 1-1 giữa TemplateBlock và TemplateSubSection."""
 from django.test import TestCase
 
 from handlers.preview_builder import PreviewBuilder
@@ -13,7 +12,6 @@ from syllabuses.serializer import TemplateBlockSerializer
 
 
 class TemplateBlockOneToOneLinkTestCase(TestCase):
-    """Kiểm thử quan hệ OneToOne giữa TemplateBlock và TemplateSubSection."""
 
     def setUp(self):
         self.template = TemplateSyllabus.objects.create(

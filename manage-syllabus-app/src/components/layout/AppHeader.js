@@ -20,9 +20,6 @@ import NotificationBell from "./NotificationBell";
 const { Header } = Layout;
 const { Text } = Typography;
 
-/**
- * Lấy tối đa 2 chữ cái viết tắt từ họ tên hoặc tên đăng nhập để hiển thị trên avatar.
- */
 const getUserInitials = (user) => {
   const displayName = (user?.name || user?.username || "").trim();
   if (!displayName) return "";
@@ -31,9 +28,6 @@ const getUserInitials = (user) => {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 };
 
-/**
- * Thanh điều hướng đầu trang hiển thị logo, liên kết điều hướng theo vai trò, chuông thông báo và menu tài khoản.
- */
 export const AppHeader = () => {
   const { user, dispatch, isFacultyLeader, homeRoute } = useAuth();
   const nav = useNavigate();
@@ -54,9 +48,6 @@ export const AppHeader = () => {
     border: isActive ? "1px solid #91caff" : "1px solid transparent",
   });
 
-  /**
-   * Đăng xuất tài khoản hiện tại và điều hướng người dùng về trang đăng nhập.
-   */
   const logout = async () => {
     try {
       dispatch({ type: "logout" });

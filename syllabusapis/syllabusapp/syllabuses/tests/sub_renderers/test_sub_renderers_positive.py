@@ -36,7 +36,6 @@ from handlers.preview_builder import PreviewBuilder
 
 
 class TestSubRenderers(TestCase):
-    """Kiểm thử chi tiết các Sub-Renderer theo yêu cầu kiến trúc mới."""
     def test_clo_renderer_clones_correct_number_of_rows(self):
         from docx import Document
         from handlers.renderers.complex.clo_renderer import CLOSubRenderer
@@ -456,12 +455,10 @@ class AssessmentSubRendererTestCase(TestCase):
 
 
 class TextSubRendererTestCase(TestCase):
-    """Bộ kiểm thử cho TextSubRenderer generic."""
     def setUp(self):
         from handlers.renderers.simple.text_renderer import TextSubRenderer
         self.renderer = TextSubRenderer()
     def test_can_render_validates_type_and_code(self):
-        """Kiểm tra can_render với type=text cho cả mục mặc định lẫn custom."""
         self.assertTrue(self.renderer.can_render({"type": "text", "code": "custom_001"}))
         self.assertTrue(self.renderer.can_render({"type": "text", "code": "subject_name_vi"}))
         self.assertTrue(self.renderer.can_render({"type": "text", "name": "Chính sách mới"}))
@@ -469,7 +466,6 @@ class TextSubRendererTestCase(TestCase):
         self.assertFalse(self.renderer.can_render("not_a_dict"))
 
     def test_render_updates_existing_paragraph_with_colon(self):
-        """Kiểm tra cập nhật paragraph có sẵn dấu colon."""
         doc = Document()
         p = doc.add_paragraph("Tên môn học tiếng Việt: [Chưa có]")
         sub_section = {
@@ -482,7 +478,6 @@ class TextSubRendererTestCase(TestCase):
         self.assertEqual(p.text, "Tên môn học tiếng Việt: Kiến trúc phần mềm")
 
     def test_render_updates_existing_paragraph_with_placeholder(self):
-        """Kiểm tra cập nhật paragraph có chứa placeholder {{code}}."""
         doc = Document()
         p = doc.add_paragraph("Môn học: {{custom_code}}")
         sub_section = {
@@ -494,7 +489,6 @@ class TextSubRendererTestCase(TestCase):
         self.assertEqual(p.text, "Môn học: An toàn thông tin")
 
     def test_render_appends_new_paragraph_for_custom_section(self):
-        """Kiểm tra tự động thêm paragraph mới theo chuẩn format cho tiểu mục tùy chỉnh."""
         doc = Document()
         sub_section = {
             "type": "text",
@@ -514,7 +508,6 @@ class TextSubRendererTestCase(TestCase):
 
 
 class SelectionSubRendererTestCase(TestCase):
-    """Bộ kiểm thử cho SelectionSubRenderer dynamic."""
     def setUp(self):
         from handlers.renderers.simple.selection_renderer import SelectionSubRenderer
         self.renderer = SelectionSubRenderer()
@@ -553,7 +546,6 @@ class SelectionSubRendererTestCase(TestCase):
 
 
 class TableSubRendererTestCase(TestCase):
-    """Bộ kiểm thử cho TableSubRenderer dynamic."""
     def setUp(self):
         from handlers.renderers.simple.table_renderer import TableSubRenderer
         self.renderer = TableSubRenderer()
@@ -580,15 +572,13 @@ class TableSubRendererTestCase(TestCase):
         }
         self.renderer.render(doc, sub_section, {"dummy": True})
 
-        # Kiểm tra tiêu đề bảng
         self.assertEqual(len(doc.paragraphs), 1)
         self.assertEqual(doc.paragraphs[0].text, "3. Bảng phân bổ thời gian")
         self.assertTrue(doc.paragraphs[0].runs[0].bold)
 
-        # Kiểm tra bảng được tạo
         self.assertEqual(len(doc.tables), 1)
         tbl = doc.tables[0]
-        self.assertEqual(len(tbl.rows), 3)  # 1 header + 2 data rows
+        self.assertEqual(len(tbl.rows), 3)
         self.assertEqual(len(tbl.columns), 2)
         self.assertEqual(tbl.rows[0].cells[0].text, "Tuần")
         self.assertEqual(tbl.rows[0].cells[1].text, "Chủ đề")
@@ -621,7 +611,6 @@ class TableSubRendererTestCase(TestCase):
 
 
 class MergedTableCellAlignmentTestCase(TestCase):
-    """Kiểm tra bảo toàn định dạng căn lề của ô gộp dọc khi format bảng DOCX."""
     def test_merged_cell_alignment_not_overwritten_by_continuation_rows(self):
         from handlers.docx_renderer.style_manager import StyleManager
         doc = Document()
@@ -661,7 +650,6 @@ class MergedTableCellAlignmentTestCase(TestCase):
 
 
 class CLOPLOMatrixFormattingTestCase(TestCase):
-    """Kiểm tra định dạng căn giữa toàn bộ ô và độ rộng bảng ma trận CLO-PLO."""
     def test_matrix_table_cells_centered_and_widths_preserved(self):
         from handlers.docx_renderer.style_manager import StyleManager
         from docx import Document
@@ -745,7 +733,6 @@ class CLOPLOMatrixFormattingTestCase(TestCase):
 
 
 class ScheduleMultiTableAlignmentTestCase(TestCase):
-    """Kiểm tra 1 cấu hình cell_alignments dùng chung cho tất cả bảng kế hoạch giảng dạy."""
     def _create_mock_schedule_table(self, doc, num_sessions: int):
         total_rows = 4 + num_sessions + 1
         table = doc.add_table(rows=total_rows, cols=11)
@@ -800,7 +787,6 @@ class ScheduleMultiTableAlignmentTestCase(TestCase):
 
 
 class LecturerDisplayTypeTextTestCase(TestCase):
-    """Kiểm thử chuyển đổi hiển thị Bảng (TABLE) và Văn bản (TEXT) cho lecturer_info."""
     def test_lecturer_info_display_type_table(self):
         from docx import Document
         from handlers.docx_renderer.block_processor import BlockProcessor
@@ -861,7 +847,6 @@ class LecturerDisplayTypeTextTestCase(TestCase):
 
 
 class CreditDisplayTypeStrategyTestCase(TestCase):
-    """Kiểm thử Strategy Pattern cho mục Số tín chỉ (Credit): TABLE, TEXT (INLINE), TEXT (BULLET)."""
     def setUp(self):
         self.sub_map = {
             "credit": {
@@ -1194,7 +1179,6 @@ class TableManagerLabelOverridesTests(TestCase):
 
 
 class MaterialSubRendererIsolationTestCase(TestCase):
-    """Kiểm tra MaterialSubRenderer không ghi đè nhầm đoạn văn của block đứng trước."""
 
     def test_material_renderer_scoped_to_current_block_in_full_doc(self):
         from handlers.docx_renderer.block_processor import BlockProcessor

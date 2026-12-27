@@ -1,6 +1,3 @@
-/**
- * Tách chuỗi công thức độ rộng (VD: "2 3 7") thành mảng trọng số dương.
- */
 export const parseWeights = (raw) => {
   if (!raw || typeof raw !== "string") return [];
   const matches = raw.match(/\d+(?:\.\d+)?/g);
@@ -8,9 +5,6 @@ export const parseWeights = (raw) => {
   return matches.map((n) => parseFloat(n)).filter((n) => n > 0);
 };
 
-/**
- * Điều chỉnh tỷ lệ cặp cột liền kề khi kéo viền, giữ nguyên tổng trọng số và kẹp ngưỡng tối thiểu.
- */
 export const resizeAdjacentWeights = (
   weights,
   leftIndex,

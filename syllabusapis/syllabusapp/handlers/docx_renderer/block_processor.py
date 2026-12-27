@@ -1,4 +1,3 @@
-"""Block processor cho DOCX rendering."""
 import json
 import re
 from xml.sax.saxutils import escape
@@ -21,11 +20,9 @@ from .credit_manager import CreditManager
 
 
 class BlockProcessor:
-    """Xử lý render từng block (text, selection, reference) vào document."""
 
     @staticmethod
     def _fallback_block_custom_columns(block: TemplateBlock, table_code: str) -> list[dict]:
-        """Tải danh sách cột tùy biến đang kích hoạt từ DB làm dự phòng."""
         if not block or not block.template_id or not table_code:
             return []
         return list(
@@ -40,7 +37,6 @@ class BlockProcessor:
 
     @staticmethod
     def _format_sub_heading_text(name: str, position: int | None) -> str:
-        """Prepend số thứ tự vào tên sub-section nếu chưa có."""
         if not position or not name:
             return name or ""
         if re.match(r"^\d+[\.\)\-]\s+", name):
@@ -49,7 +45,6 @@ class BlockProcessor:
 
     @staticmethod
     def _substitute_variables(text: str, data: dict) -> str:
-        """Thay thế các biến {{key}} bằng dữ liệu và xóa placeholder dư."""
         if not text:
             return ""
         result = text
@@ -65,7 +60,6 @@ class BlockProcessor:
 
     @staticmethod
     def _apply_label_overrides(text: str, label_overrides: dict) -> str:
-        """Thay thế các thẻ {{LABEL:...}} bằng nhãn ghi đè tương ứng."""
         if not text or not label_overrides:
             return text
         result = text
@@ -93,7 +87,6 @@ class BlockProcessor:
         syllabus: Syllabus | None = None,
         sub_position: int | None = None,
     ) -> None:
-        """Xử lý nội dung của một block và chèn vào body."""
         cfg = block.config or {}
         resolved_code = table_code or cfg.get("table_code") or cfg.get("code") or block.code.lower()
         effective_cols = custom_columns if custom_columns is not None else cls._fallback_block_custom_columns(block, resolved_code)
@@ -170,7 +163,6 @@ class BlockProcessor:
         syllabus: Syllabus | None = None,
         sub_position: int | None = None,
     ) -> None:
-        """Render block dạng reference kèm tiêu đề, bảng, cột tùy biến."""
         code = (block.config or {}).get("code") or block.code
         resolved_table_code = table_code or (block.config or {}).get("table_code") or code
         raw_sub = sub_sections_map.get(code)
@@ -257,7 +249,6 @@ class BlockProcessor:
         resolved_code: str,
         col_count: int | None = None,
     ) -> bool:
-        """Xác định block có cần xoay trang ngang (landscape) hay không."""
         orientation = str((block.config or {}).get("page_orientation") or "auto").strip().lower()
         if orientation == "landscape":
             return True
@@ -273,7 +264,6 @@ class BlockProcessor:
         resolved_code: str,
         custom_columns: list[dict] | None = None,
     ) -> int:
-        """Ước lượng tổng số cột của bảng reference để chọn khổ giấy."""
         if resolved_code == "credit":
             grid_cols, _ = TableManager._split_credit_custom_columns(custom_columns)
             return 4 + len(grid_cols)
@@ -296,7 +286,6 @@ class BlockProcessor:
 
     @staticmethod
     def _get_current_printable_width(doc: Document) -> int | None:
-        """Tính bề rộng vùng in khả dụng của section cuối trong tài liệu."""
         if not getattr(doc, "sections", None):
             return None
         sec = doc.sections[-1]
@@ -307,7 +296,6 @@ class BlockProcessor:
 
     @staticmethod
     def _add_landscape_section(doc: Document) -> None:
-        """Thêm section trang mới định dạng khổ ngang A4 (landscape)."""
         sec = doc.add_section(WD_SECTION.NEW_PAGE)
         sec.orientation = WD_ORIENT.LANDSCAPE
         sec.page_width = Mm(297)
@@ -319,7 +307,6 @@ class BlockProcessor:
 
     @staticmethod
     def _restore_portrait_section(doc: Document) -> None:
-        """Thêm section trang mới khôi phục khổ dọc A4 (portrait)."""
         sec = doc.add_section(WD_SECTION.NEW_PAGE)
         sec.orientation = WD_ORIENT.PORTRAIT
         sec.page_width = Mm(210)
@@ -344,7 +331,6 @@ class BlockProcessor:
         syllabus: Syllabus | None = None,
         sub_position: int | None = None,
     ) -> None:
-        """Render block dạng bảng động từ table_schema hoặc XML dự phòng."""
         code = (block.config or {}).get("code") or block.code
         resolved_table_code = table_code or (block.config or {}).get("table_code") or code
         schema = cls._resolve_table_schema(block, resolved_table_code, sub_sections_map, syllabus)
@@ -414,7 +400,6 @@ class BlockProcessor:
         sub_sections_map: dict,
         syllabus: Syllabus | None = None,
     ) -> dict | None:
-        """Tìm table_schema theo thứ tự ưu tiên từ đề cương, mẫu hoặc mặc định."""
         sub = sub_sections_map.get(table_code)
         if sub and sub.get("table_schema"):
             return sub.get("table_schema")
@@ -453,7 +438,6 @@ class BlockProcessor:
 
     @staticmethod
     def _unwrap_table_overrides(label_overrides: dict | None, table_code: str | None) -> dict:
-        """Trích xuất dict nhãn ghi đè cho đúng table_code (xử lý lồng khóa trùng)."""
         if not label_overrides or not table_code:
             return {}
         target = table_code.lower()
@@ -482,7 +466,6 @@ class BlockProcessor:
         label_overrides: dict | None = None,
         table_code: str | None = None,
     ):
-        """Tạo bảng DOCX từ schema, áp dụng nhãn ghi đè và điền dữ liệu."""
         from handlers.docx_utils import set_cell_bold_text
 
         raw_columns = list(schema.get("columns", []))

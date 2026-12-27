@@ -7,7 +7,6 @@ from syllabuses.models import TemplateSyllabus, User
 
 
 class TemplateClonePublishUnitNegativeTestCase(TestCase):
-    """Unit tests negative cho clone_template, publish_style và RBAC."""
 
     def setUp(self):
         self.specialist = User.objects.create_user(

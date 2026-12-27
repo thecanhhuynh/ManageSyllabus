@@ -16,7 +16,6 @@ class CatalogCacheService:
 
     @classmethod
     def invalidate(cls, key) -> None:
-        """Xóa 1 cache key cụ thể"""
         if not key:
             return
         try:
@@ -26,7 +25,6 @@ class CatalogCacheService:
 
     @classmethod
     def invalidate_prefix(cls, prefix) -> None:
-        """Xóa toàn bộ cache key theo tiền tố (hỗ trợ django_redis delete_pattern)."""
         if not prefix:
             return
         try:
@@ -64,17 +62,14 @@ class CatalogCacheService:
 
 
 class CachedCatalogMixin:
-    """Mixin tự động cache GET list (khi không lọc/tìm) và xóa cache khi có thao tác ghi."""
     cache_prefix: str = ""
     cache_timeout: int = 600
     cache_bypass_params: tuple[str, ...] = ("q", "search", "faculty", "major", "subject")
 
     def _should_bypass_cache(self, request) -> bool:
-        """Bỏ qua cache nếu request có tham số tìm kiếm hoặc lọc."""
         return any(request.query_params.get(p) for p in self.cache_bypass_params)
 
     def _build_list_cache_key(self, request) -> str:
-        """Tạo cache key theo prefix, trang hiện tại và kích thước trang."""
         page = request.query_params.get("page", "1")
         page_size = request.query_params.get("page_size", "")
         return f"{self.cache_prefix}:p{page}:ps{page_size}"
@@ -92,7 +87,6 @@ class CachedCatalogMixin:
         return Response(data=data)
 
     def invalidate_catalog_cache(self) -> None:
-        """Xóa toàn bộ các trang cache thuộc danh mục hiện tại."""
         if self.cache_prefix:
             CatalogCacheService.invalidate_prefix(f"{self.cache_prefix}:")
 

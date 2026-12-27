@@ -1,35 +1,3 @@
-"""
-handlers/styles_xml_injector.py
-
-StylesXmlInjector — Inject Named Style configurations vào word/styles.xml.
-
-Đây là Bước 2 trong pipeline BlockStyleDocxRenderer (V2):
-  Input:  DOCX bytes (đã qua DocxCleanerService)
-          + block_layout dict từ DB (schema V2)
-  Output: BytesIO của DOCX với word/styles.xml đã được cập nhật
-
-Nguyên lý:
-  Thay vì ghi đè Direct Formatting trong document.xml,
-  module này chỉ chỉnh sửa ĐỊNH NGHĨA STYLE trong word/styles.xml.
-  Khi render, tất cả đoạn văn dùng style đó sẽ tự động nhận
-  font/size/alignment mới — không cần đụng đến document.xml.
-
-Lưu ý về styleId:
-  File template_master_final.docx dùng string styleId (e.g. "ListParagraph",
-  "Normal", "Heading1") theo chuẩn ODF/OOXML. Module này lookup theo
-  `word_style_id` (string) trong block_layout, khớp trực tiếp với
-  thuộc tính w:styleId trong styles.xml.
-
-  Bảng mapping thực tế (từ phân tích file):
-    SYLLABUS_MAIN_HEADING  → word_style_id = "Heading2"        (sz=16, bold, center)
-    SYLLABUS_SUB_HEADING   → word_style_id = "01"              (sz=13, bold, justify)
-    SYLLABUS_LIST_ITEM     → word_style_id = "0text1"          (sz=13, normal, justify)
-    SYLLABUS_BODY          → word_style_id = "Normal"          (sz=12, normal)
-    SYLLABUS_SECTION_LABEL → word_style_id = "0bang"           (sz=13, bold)
-    SYLLABUS_TABLE_HEADER  → word_style_id = "TableParagraph"  (sz=11, handled by Strategy B)
-    SYLLABUS_TABLE_BODY    → word_style_id = "TableParagraph"  (sz=11, handled by Strategy B)
-"""
-
 import io
 import zipfile
 

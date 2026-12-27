@@ -5,7 +5,6 @@ from syllabuses.models import Faculty, Major, User
 
 
 class AdminCrudEndpointNegativeTestCase(TestCase):
-    """Endpoint tests negative cho validation & RBAC trên các endpoint CRUD của Admin."""
 
     def setUp(self):
         self.admin = User.objects.create_user(

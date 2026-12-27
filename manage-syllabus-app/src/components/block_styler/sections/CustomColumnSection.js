@@ -7,9 +7,6 @@ import {
   SCHEDULE_PRESETS,
 } from "../config/blockStyleConstants";
 
-/**
- * Hiển thị một mục cột tùy biến kèm thẻ tầng áp dụng (nếu là bảng lồng) và nút sửa/xóa.
- */
 const CustomColumnItem = ({
   col,
   index,

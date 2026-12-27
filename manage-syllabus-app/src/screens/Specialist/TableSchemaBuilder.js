@@ -42,9 +42,6 @@ const buildDefaultTableData = () => {
   };
 };
 
-/**
- * Ô nhập liệu đa dòng hỗ trợ kéo mép dưới để thay đổi chiều cao hàng.
- */
 const EditableTableCell = ({
   value,
   placeholder,
@@ -111,9 +108,6 @@ const EditableTableCell = ({
   );
 };
 
-/**
- * Một hàng có thể kéo thả sắp xếp thứ tự trong TableSchemaBuilder.
- */
 const SortableTableRow = ({
   row,
   columns,
@@ -174,9 +168,6 @@ const SortableTableRow = ({
   );
 };
 
-/**
- * Trình thiết kế cấu trúc bảng mẫu động (thêm/xóa cột, thêm/xóa/kéo sắp xếp hàng và chỉnh chiều cao hàng).
- */
 const TableSchemaBuilder = ({value, onChange}) => {
   const [tableData, setTableData] = useState(() =>
     value?.columns && value?.rows ? value : buildDefaultTableData(),

@@ -40,7 +40,6 @@ from syllabuses.serializer import SyllabusDetailSerializer
 
 
 class SyllabusEditingUnitPositiveTestCase(TestCase):
-    """Unit tests positive cho SyllabusDetailSerializer và SyllabusView."""
 
     def setUp(self):
         self.faculty = Faculty.objects.create(name="Khoa CNTT")

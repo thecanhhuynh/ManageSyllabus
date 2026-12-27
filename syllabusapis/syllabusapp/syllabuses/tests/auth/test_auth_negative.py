@@ -36,7 +36,6 @@ from handlers.preview_builder import PreviewBuilder
 
 
 class UserRegistrationTestCase(TestCase):
-    """Bộ kiểm thử cho chức năng Đăng ký người dùng và tạo Lecturer đi kèm."""
     def setUp(self):
         self.client = APIClient()
         self.register_url = "/api/auth/register/"
@@ -48,7 +47,6 @@ class UserRegistrationTestCase(TestCase):
             "last_name": "Nguyen",
         }
     def test_register_duplicate_username_returns_409(self):
-        """Kiểm tra đăng ký với username đã tồn tại -> Trả về HTTP 409 Conflict."""
         self.client.post(self.register_url, self.valid_payload, format="json")
 
         duplicate_payload = self.valid_payload.copy()
@@ -61,7 +59,6 @@ class UserRegistrationTestCase(TestCase):
         self.assertIn("error", response.data)
 
     def test_register_duplicate_email_returns_409(self):
-        """Kiểm tra đăng ký với email đã tồn tại -> Trả về HTTP 409 Conflict."""
         self.client.post(self.register_url, self.valid_payload, format="json")
 
         duplicate_payload = self.valid_payload.copy()
@@ -74,7 +71,6 @@ class UserRegistrationTestCase(TestCase):
         self.assertIn("error", response.data)
 
     def test_register_missing_username_returns_400(self):
-        """Kiểm tra đăng ký thiếu username -> Trả về HTTP 400 Bad Request."""
         invalid_payload = self.valid_payload.copy()
         invalid_payload["username"] = ""
 
@@ -87,10 +83,6 @@ class UserRegistrationTestCase(TestCase):
 
     @patch("syllabuses.models.Lecturer.objects.create")
     def test_register_lecturer_failure_rollbacks_user(self, mock_create_lecturer):
-        """
-        Kiểm tra tính toàn vẹn: Khi tạo Lecturer thất bại, User phải bị rollback,
-        không lưu rác trong database.
-        """
         mock_create_lecturer.side_effect = DatabaseError("Mô phỏng lỗi DB khi tạo Lecturer")
 
         fail_payload = {
@@ -116,7 +108,6 @@ class UserRegistrationTestCase(TestCase):
 
 
 class AdminUserManagementTestCase(TestCase):
-    """Bộ kiểm thử cho chức năng Quản lý người dùng dành cho Admin."""
     def setUp(self):
         self.client = APIClient()
         self.admin_user = User.objects.create_user(
@@ -142,18 +133,15 @@ class AdminUserManagementTestCase(TestCase):
         Lecturer.objects.create(user=self.specialist_user, room="Room B2")
         self.faculty = Faculty.objects.create(name="Khoa Cong nghe Thong tin")
     def test_non_admin_cannot_access_admin_users(self):
-        """User thường truy cập /admin/users/ bị chặn với HTTP 403 Forbidden."""
         self.client.force_authenticate(user=self.regular_user)
         response = self.client.get("/admin/users/")
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_unauthenticated_user_cannot_access_admin_users(self):
-        """Khách chưa đăng nhập truy cập /admin/users/ bị chặn với HTTP 401 Unauthorized."""
         response = self.client.get("/admin/users/")
         self.assertIn(response.status_code, [status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN])
 
     def test_admin_cannot_self_deactivate(self):
-        """Admin không thể tự vô hiệu hóa tài khoản của chính mình."""
         self.client.force_authenticate(user=self.admin_user)
         response = self.client.delete(f"/admin/users/{self.admin_user.id}/")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -163,7 +151,6 @@ class AdminUserManagementTestCase(TestCase):
         self.assertTrue(self.admin_user.is_active)
 
     def test_admin_can_update_user_faculty_and_empty_room(self):
-        """Admin có thể cập nhật faculty (Khoa) và room rỗng cho Lecturer qua PATCH."""
         self.client.force_authenticate(user=self.admin_user)
         payload = {
             "faculty": self.faculty.id,

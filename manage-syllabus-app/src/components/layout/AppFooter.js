@@ -4,9 +4,6 @@ import { Layout, Typography } from "antd";
 const { Footer } = Layout;
 const { Text } = Typography;
 
-/**
- * Chân trang toàn cục đồng bộ hệ thống màu ManageSyllabus (surface trắng, viền slate-200, nhận diện HCMOU).
- */
 export const AppFooter = () => (
   <Footer
     style={{

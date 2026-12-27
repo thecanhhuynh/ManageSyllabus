@@ -7,10 +7,6 @@ const resolveCloLabel = (id, optionMap) => {
   return opt?.tagLabel || opt?.label || `CLO${id}`;
 };
 
-/**
- * Bộ chọn CLO dạng thẻ pill xanh kèm nút xóa đỏ và nút thêm viền nét đứt (+ CLO),
- * dùng chung cho Kế hoạch giảng dạy và Đánh giá môn học.
- */
 const CloTagSelector = ({
   selectedIds = [],
   options = [],

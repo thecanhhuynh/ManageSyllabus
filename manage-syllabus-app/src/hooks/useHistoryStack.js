@@ -31,14 +31,9 @@ const writeStoredStack = (storageKey, undoStack, redoStack, lastPushed) => {
       JSON.stringify({ undoStack, redoStack, lastPushed }),
     );
   } catch {
-    // Bỏ qua nếu sessionStorage đầy hoặc không khả dụng
   }
 };
 
-/**
- * Custom hook quản lý ngăn xếp lịch sử hoàn tác (undo) và làm lại (redo),
- * hỗ trợ tùy chọn lưu tạm theo phiên trên sessionStorage qua `options.storageKey`.
- */
 export const useHistoryStack = (maxLimit = 40, options = {}) => {
   const storageKey = options?.storageKey || null;
   const initialStored = readStoredStack(storageKey);

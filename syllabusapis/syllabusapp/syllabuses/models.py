@@ -8,11 +8,9 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 def template_upload_path(instance, filename):
-    """Trả về đường dẫn lưu file mẫu DOCX gốc."""
     return os.path.join('templates', 'docx', filename)
 
 def template_clean_upload_path(instance, filename):
-    """Upload path riêng cho file DOCX đã được làm sạch (Chiến lược A)."""
     base, ext = os.path.splitext(filename)
     return os.path.join('templates', 'docx', f'{base}_clean{ext}')
 
@@ -61,7 +59,6 @@ class Lecturer(models.Model):
 
     @property
     def is_leader(self):
-        """Kiểm tra giảng viên có phải trưởng khoa hoặc phó trưởng khoa."""
         return self.faculty_role in [self.FacultyRole.DEAN, self.FacultyRole.VICE_DEAN]
 
 class Major(BaseModel):
@@ -81,7 +78,6 @@ class Credit(models.Model):
     hour_self_study = models.IntegerField()
 
     def get_total_credit(self):
-        """Tính tổng số tín chỉ lý thuyết và thực hành."""
         return self.number_theory + self.number_practice
 
     def __str__(self):
@@ -132,15 +128,6 @@ class CloPloAssociation(models.Model):
 class TemplateSyllabus(BaseModel):
     name = models.CharField(max_length=100)
     version = models.CharField(max_length=20, default="v1.0")
-    file = models.FileField(
-        upload_to=template_upload_path, verbose_name="File mẫu DOCX",
-        null=True, blank=True,
-    )
-    file_clean = models.FileField(
-        upload_to=template_clean_upload_path,
-        verbose_name="File mẫu DOCX đã làm sạch (Chiến lược A)",
-        null=True, blank=True,
-    )
     block_layout = models.JSONField(
         verbose_name="Cấu hình Block Style (JSON)",
         null=True, blank=True,
@@ -166,25 +153,18 @@ class TemplateSyllabus(BaseModel):
         return f"{self.name} ({self.version})"
 
     def save(self, *args, **kwargs):
-        """Lưu bản ghi biểu mẫu đề cương vào cơ sở dữ liệu."""
         super().save(*args, **kwargs)
 
     @property
     def is_published(self) -> bool:
-        """Kiểm tra biểu mẫu đã được kích hoạt hoặc xuất bản layout chưa."""
         return bool(self.is_active or self.layout_published_at)
 
     @property
     def status(self) -> str:
-        """Trả về trạng thái hiển thị của biểu mẫu (Published hoặc Draft)."""
         return "Published" if self.is_published else "Draft"
 
 
 class TemplateBlock(BaseModel):
-    """
-    Lưu XML template cho từng mục trong template.
-    Mỗi block tương ứng với 1 sub-section trong Template Builder.
-    """
 
     BLOCK_TYPE_CHOICES = [
         ('text', 'Text'),
@@ -247,11 +227,6 @@ class TemplateBlock(BaseModel):
 
 
 def generate_custom_column_key(template_id, table_code):
-    """
-    Sinh key duy nhất theo template và table.
-    Format: custom_{table_code}_{counter:03d}
-    Key KHÔNG BAO GIỜ thay đổi sau khi tạo.
-    """
     count = CustomColumn.objects.filter(
         template_id=template_id,
         table_code=table_code,
@@ -260,11 +235,6 @@ def generate_custom_column_key(template_id, table_code):
 
 
 class CustomColumn(BaseModel):
-    """
-    Định nghĩa cột tùy biến do Chuyên viên tự tạo.
-    Chỉ lưu metadata, không lưu giá trị.
-    Giới hạn 10 custom column / bảng (BR-03).
-    """
 
     COLUMN_TYPE_CHOICES = [
         ('text', 'Text'),
@@ -312,10 +282,6 @@ class CustomColumn(BaseModel):
 
 
 class CustomColumnValue(models.Model):
-    """
-    Lưu giá trị của custom column cho từng record cụ thể.
-    object_id lưu dạng string (không phải int) để hỗ trợ mọi loại PK.
-    """
 
     column = models.ForeignKey(
         CustomColumn,
@@ -395,7 +361,6 @@ class Syllabus(BaseModel):
 
     @property
     def is_approved(self) -> bool:
-        """Kiểm tra đề cương đã được phê duyệt và có người duyệt."""
         return bool(self.status in [self.Status.APPROVED, 'Approved'] and self.approved_by_id)
 
 
@@ -501,7 +466,6 @@ class TeachingSession(models.Model):
 
     @property
     def session_activities(self):
-        """Trả về danh sách hoạt động dạy học của buổi học."""
         return self.activities.all()
 
 class TeachingSessionActivity(models.Model):
@@ -569,7 +533,6 @@ class User(AbstractUser):
 
 
 class Notification(models.Model):
-    """Lưu trữ thông báo cho người dùng (chứa message và link điều hướng)."""
 
     recipient = models.ForeignKey(
         User,
@@ -583,10 +546,6 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ['-created_at', '-id']
-        # [Kỹ thuật: Composite Database Index]
-        # Đánh chỉ mục ghép theo thứ tự (recipient, is_read, -created_at) giúp
-        # MySQL tăng tốc cả truy vấn đếm chưa đọc lẫn phân trang mới nhất theo
-        # từng user mà không phải quét toàn bảng (Full Table Scan).
         indexes = [
             models.Index(fields=['recipient', 'is_read', '-created_at']),
         ]
@@ -596,7 +555,6 @@ class Notification(models.Model):
 
 @receiver(post_delete, sender=CourseObjective)
 def reorder_objectives_on_delete(sender, instance, **kwargs):
-    """Đánh lại thứ tự các mục tiêu môn học còn lại sau khi xóa."""
     remaining_objectives = CourseObjective.objects.filter(syllabus=instance.syllabus).order_by('position')
     for index, obj in enumerate(remaining_objectives, start=1):
         if obj.position != index:
@@ -605,7 +563,6 @@ def reorder_objectives_on_delete(sender, instance, **kwargs):
 
 @receiver(post_delete, sender=CourseLearningOutcome)
 def reorder_clos_on_delete(sender, instance, **kwargs):
-    """Đánh lại thứ tự các CLO còn lại sau khi xóa."""
     remaining_clos = CourseLearningOutcome.objects.filter(course_objective=instance.course_objective).order_by(
         'position')
     for index, obj in enumerate(remaining_clos, start=1):
@@ -615,15 +572,11 @@ def reorder_clos_on_delete(sender, instance, **kwargs):
 
 @receiver(post_save, sender=TemplateSyllabus)
 def on_template_activated(sender, instance, created, **kwargs):
-    """
-    Observer lắng nghe sự kiện: Kích hoạt đồng bộ khi Template được lưu
-    và cờ is_active = True.
-    """
     if not instance.is_active:
         return
     update_fields = kwargs.get('update_fields')
     if update_fields:
-        ignored_fields = {'block_layout', 'file_clean', 'layout_published_at'}
+        ignored_fields = {'block_layout', 'layout_published_at'}
         if set(update_fields).issubset(ignored_fields):
             return
 

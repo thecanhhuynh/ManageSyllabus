@@ -1,7 +1,3 @@
-/**
- * Bộ đệm LRU (Least Recently Used) giới hạn dung lượng trên bộ nhớ trình duyệt,
- * dùng chung cho cache Preview Inline AST và Preview DOCX Blob.
- */
 export const createLruCache = (maxEntries = 50) => {
   const limit = Math.max(1, Number(maxEntries) || 50);
   const store = new Map();

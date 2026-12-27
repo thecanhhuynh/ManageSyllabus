@@ -49,7 +49,6 @@ from syllabuses.strategies import (
 
 
 class SubSectionStrategiesPositiveTestCase(TestCase):
-    """Kiểm thử positive cho DefaultStrategy, TextStrategy, TableStrategy, SelectionStrategy, ReferenceStrategy."""
 
     def setUp(self):
         self.faculty = Faculty.objects.create(name="Khoa CNTT")
@@ -198,7 +197,6 @@ class SubSectionStrategiesPositiveTestCase(TestCase):
 
 
 class PermsAndFiltersPositiveTestCase(TestCase):
-    """Kiểm thử positive cho IsSpecialist, IsAdmin và các FilterSet.custom_search."""
 
     def setUp(self):
         self.admin = User.objects.create_superuser(

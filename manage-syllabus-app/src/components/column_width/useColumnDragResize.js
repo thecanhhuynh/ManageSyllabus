@@ -8,10 +8,6 @@ const toPercentages = (weights) => {
   return weights.map((w) => (w / total) * 100);
 };
 
-/**
- * Hook quản lý thao tác kéo viền cột (mousedown/mousemove/mouseup) bằng requestAnimationFrame
- * và commit công thức độ rộng mới khi thả chuột.
- */
 export const useColumnDragResize = ({ containerRef, weights, disabled = false, onCommit }) => {
   const [dragWeights, setDragWeights] = useState(null);
   const [activeIndex, setActiveIndex] = useState(null);

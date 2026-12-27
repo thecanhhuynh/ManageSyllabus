@@ -1,4 +1,3 @@
-"""Serializers Template Studio, TemplateBlock và CustomColumn."""
 from django.db import transaction
 from rest_framework import serializers
 from syllabuses.models import (
@@ -29,7 +28,6 @@ class TemplateSubSectionSerializer(serializers.ModelSerializer):
                   'attribute_group_id']
 
     def to_representation(self, instance):
-        """Serialize mục con biểu mẫu kèm các trường đặc thù theo loại."""
         ret = {
             'id': instance.id,
             'name': instance.name,
@@ -79,14 +77,12 @@ class TemplateSyllabusBasicSerializer(serializers.ModelSerializer):
         ]
 
     def get_syllabuses_count(self, obj):
-        """Số lượng đề cương hiện đang gắn với mẫu này."""
         annotated = getattr(obj, 'annotated_syllabuses_count', None)
         if annotated is not None:
             return annotated
         return obj.syllabuses.count()
 
     def get_publish_syllabuses_count(self, obj):
-        """Số lượng đề cương sẽ được nhân bản từ mẫu cha khi ban hành."""
         annotated = getattr(obj, 'annotated_publish_syllabuses_count', None)
         if annotated is not None:
             return annotated
@@ -106,17 +102,11 @@ class TemplateSyllabusSerializer(TemplateSyllabusBasicSerializer):
         ]
 
     def _clean_id(self, item_id):
-        """Chuyển đổi ID đầu vào sang số nguyên hoặc None nếu không hợp lệ."""
         if isinstance(item_id, str) and not item_id.isdigit():
             return None
         return int(item_id) if item_id else None
 
-    # [Kỹ thuật: Immutable Tuple Snapshot Diffing]
-    # Chuẩn hóa cấu trúc dict/list lồng nhau thành tuple bất biến (immutable)
-    # để so sánh bằng phép `!=` chính xác và có thứ tự. Nhờ đó update() bỏ qua
-    # ghi DB và bắn thông báo thừa khi dữ liệu gửi lên không hề thay đổi.
     def _normalize_sub_snapshot(self, sub_data):
-        """Chuẩn hóa dữ liệu mục con thành tuple để so sánh thay đổi."""
         sub_type = sub_data.get('type') or ''
         base = (
             self._clean_id(sub_data.get('id')),
@@ -137,7 +127,6 @@ class TemplateSyllabusSerializer(TemplateSyllabusBasicSerializer):
         return base
 
     def _normalize_main_snapshot(self, mains_list):
-        """Chuẩn hóa danh sách phần lớn và mục con thành tuple so sánh."""
         normalized = []
         for main_data in mains_list or []:
             subs = [self._normalize_sub_snapshot(s) for s in main_data.get('sub_sections', [])]
@@ -151,7 +140,6 @@ class TemplateSyllabusSerializer(TemplateSyllabusBasicSerializer):
         return tuple(normalized)
 
     def _has_template_changes(self, instance, validated_data, main_sections_data):
-        """Kiểm tra biểu mẫu có thay đổi thuộc tính hoặc cấu trúc mục."""
         for attr, value in validated_data.items():
             if getattr(instance, attr, None) != value:
                 return True
@@ -164,7 +152,6 @@ class TemplateSyllabusSerializer(TemplateSyllabusBasicSerializer):
         return self._normalize_main_snapshot(current_mains) != self._normalize_main_snapshot(main_sections_data)
 
     def _upsert_sub_section(self, main_sec, sub_data, existing_subs):
-        """Tạo mới hoặc cập nhật mục con biểu mẫu theo strategy tương ứng."""
         sub_id = self._clean_id(sub_data.pop('id', None))
         sub_type = sub_data.get('type')
         strategy = SUB_SECTION_STRATEGIES.get(sub_type, DefaultStrategy())
@@ -172,7 +159,6 @@ class TemplateSyllabusSerializer(TemplateSyllabusBasicSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
-        """Tạo biểu mẫu mới cùng các phần mục và đồng bộ danh sách block."""
         main_sections_data = validated_data.pop('main_sections', [])
         template = TemplateSyllabus.objects.create(**validated_data)
 
@@ -188,7 +174,6 @@ class TemplateSyllabusSerializer(TemplateSyllabusBasicSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
-        """Cập nhật biểu mẫu, cấu trúc phần mục và đồng bộ lại các block."""
         main_sections_data = validated_data.pop('main_sections', None)
         if not self._has_template_changes(instance, validated_data, main_sections_data):
             return instance
@@ -243,7 +228,6 @@ class TemplateBlockSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'table_schema']
 
     def get_table_schema(self, obj):
-        """Lấy schema bảng tương ứng với block ưu tiên qua liên kết 1-1 sub_section."""
         if obj.block_type != 'table':
             return None
         if obj.sub_section_id and hasattr(obj.sub_section, 'templatetablesubsection'):
@@ -278,7 +262,6 @@ class CustomColumnSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'column_key']
 
     def validate(self, attrs):
-        """Kiểm tra giới hạn tối đa 10 cột tùy biến hoạt động mỗi bảng."""
         template = attrs.get('template') or (self.instance.template if self.instance else None)
         table_code = attrs.get('table_code') or (self.instance.table_code if self.instance else None)
         is_active = attrs.get('is_active', True)

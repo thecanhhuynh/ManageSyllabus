@@ -3,9 +3,6 @@ import { Button, Input, Popconfirm } from "antd";
 import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
 import TypographyPopover from "./TypographyPopover";
 
-/**
- * Danh sách các dòng văn bản cấu hình (tiêu ngữ, tiêu đề) phẳng, gọn gàng theo thiết kế Figma.
- */
 export const TextLineListCard = ({
   title,
   lines = [],

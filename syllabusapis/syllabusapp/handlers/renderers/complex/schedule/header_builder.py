@@ -1,4 +1,3 @@
-"""Builder dựng bảng 4 tầng header, dòng tổng khởi tạo và độ rộng cột cho Kế hoạch giảng dạy."""
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -14,7 +13,6 @@ def style_schedule_cell(
     bold: bool = False,
     italic: bool = False,
 ) -> None:
-    """Căn giữa dọc, căn ngang và định dạng font 9.5pt cho một ô lịch học."""
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
     for p in cell.paragraphs:
         p.alignment = align
@@ -27,7 +25,6 @@ def style_schedule_cell(
 
 
 class ScheduleHeaderBuilder:
-    """Xây dựng cấu trúc bảng, gộp ô tiêu đề 4 tầng và tính bề rộng cột lịch giảng dạy."""
 
     GROUP_TITLES = {
         "morning": "Lớp buổi sáng",
@@ -42,7 +39,6 @@ class ScheduleHeaderBuilder:
         group_key: str,
         activity_specs: list[dict] | None = None,
     ):
-        """Tạo mới tiêu đề và bảng kế hoạch giảng dạy cho nhóm."""
         specs = activity_specs or build_schedule_activity_specs()
         p = doc.add_paragraph()
         p.add_run(cls.GROUP_TITLES.get(group_key, "Lớp buổi sáng")).bold = True
@@ -57,7 +53,6 @@ class ScheduleHeaderBuilder:
 
     @classmethod
     def replace_table_in_place(cls, doc: Document, old_table, activity_specs: list[dict]):
-        """Thay thế bảng cũ bằng bảng mới đúng số cột tại chỗ."""
         total_cols = 5 + 2 * len(activity_specs)
         new_table = doc.add_table(rows=5, cols=total_cols)
         new_table.style = "Table Grid"
@@ -70,7 +65,6 @@ class ScheduleHeaderBuilder:
 
     @staticmethod
     def sync_activity_headers(table, activity_specs: list[dict]) -> None:
-        """Đồng bộ nhãn tiêu đề các cột hoạt động dạy học."""
         if len(table.rows) < 2:
             return
         for idx, spec in enumerate(activity_specs):
@@ -81,7 +75,6 @@ class ScheduleHeaderBuilder:
 
     @staticmethod
     def setup_initial_total_row(table, act_count: int = 3) -> None:
-        """Khởi tạo dòng tổng cộng mặc định ở cuối bảng mới."""
         row_idx = 4
         table.cell(row_idx, 0).merge(table.cell(row_idx, 2))
         table.cell(row_idx, 0).text = "Tổng cộng/Total"
@@ -94,7 +87,6 @@ class ScheduleHeaderBuilder:
 
     @classmethod
     def setup_header_rows(cls, table, activity_specs: list[dict] | None = None) -> None:
-        """Thiết lập gộp ô, văn bản và kiểu cho 4 dòng tiêu đề."""
         specs = activity_specs or build_schedule_activity_specs()
         cls.merge_header_cells(table, len(specs))
         cls.set_header_texts(table, specs)
@@ -102,7 +94,6 @@ class ScheduleHeaderBuilder:
 
     @staticmethod
     def merge_header_cells(table, act_count: int = 3) -> None:
-        """Gộp các ô tiêu đề 4 tầng theo số lượng hoạt động."""
         assess_col = 3 + 2 * act_count
         mat_col = 4 + 2 * act_count
         table.cell(0, 0).merge(table.cell(2, 0))
@@ -117,7 +108,6 @@ class ScheduleHeaderBuilder:
 
     @staticmethod
     def set_header_texts(table, activity_specs: list[dict]) -> None:
-        """Điền nhãn tiêu đề và số thứ tự cột cho phần đầu bảng."""
         act_count = len(activity_specs)
         assess_col = 3 + 2 * act_count
         mat_col = 4 + 2 * act_count
@@ -142,7 +132,6 @@ class ScheduleHeaderBuilder:
 
     @staticmethod
     def style_header_cells(table) -> None:
-        """Định dạng phông chữ, căn lề và lặp tiêu đề đầu trang."""
         for r in range(4):
             trPr = table.rows[r]._tr.get_or_add_trPr()
             get_or_add_xml(trPr, "tblHeader")
@@ -151,7 +140,6 @@ class ScheduleHeaderBuilder:
 
     @staticmethod
     def build_col_twips(activity_specs: list[dict]) -> list[int]:
-        """Tính danh sách độ rộng thô (twips) cho các cột bảng."""
         twips = [850, 2600, 900]
         for spec in activity_specs:
             act_w = 2000 if spec.get("category") == "offline" else 1800
@@ -166,7 +154,6 @@ class ScheduleHeaderBuilder:
         activity_specs: list[dict] | None = None,
         max_total_dxa: int = 14540,
     ) -> None:
-        """Co giãn và áp dụng độ rộng cột gọn cho bảng lịch học."""
         specs = activity_specs or build_schedule_activity_specs()
         expected_cols = 5 + 2 * len(specs)
         if not getattr(table, "columns", None) or len(table.columns) != expected_cols:

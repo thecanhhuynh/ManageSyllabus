@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package com.htc.config;
 
 import com.htc.pojo.SyllabusesUser;
@@ -28,20 +24,10 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
-/**
- * Cấu hình bảo mật và phân quyền tập trung cho Spring Boot Resource Server.
- */
 @Configuration
 @EnableWebMvc
 public class SecurityConfig {
 
-    /**
-     * Cấu hình SecurityFilterChain với xác thực OAuth2 opaque token và phân quyền theo URL.
-     *
-     * @param http đối tượng cấu hình HttpSecurity
-     * @return SecurityFilterChain đã cấu hình
-     * @throws Exception nếu cấu hình thất bại
-     */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, RateLimitFilter rateLimitFilter) throws Exception {
         http
@@ -58,15 +44,6 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /**
-     * Tạo OpaqueTokenIntrospector kiểm tra token qua Django và nạp quyền từ bảng user.
-     *
-     * @param introspectionUri URL endpoint introspect của Django OAuth2
-     * @param clientId OAuth2 client ID
-     * @param clientSecret OAuth2 client secret
-     * @param userRepository repository truy vấn SyllabusesUser
-     * @return OpaqueTokenIntrospector đã gắn authorities theo user_role
-     */
     @Bean
     public OpaqueTokenIntrospector opaqueTokenIntrospector(
             @Value("${spring.security.oauth2.resourceserver.opaque-token.introspection-uri}") String introspectionUri,
@@ -104,11 +81,6 @@ public class SecurityConfig {
         return new DefaultOAuth2AuthenticatedPrincipal(principal.getName(), principal.getAttributes(), authorities);
     }
 
-    /**
-     * Cấu hình CORS cho phép ứng dụng Frontend gọi API.
-     *
-     * @return CorsConfigurationSource
-     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
 

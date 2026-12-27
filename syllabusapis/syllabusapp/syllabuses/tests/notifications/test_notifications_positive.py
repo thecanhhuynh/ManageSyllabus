@@ -18,7 +18,6 @@ from syllabuses.models import (
 
 
 class NotificationPositiveTestCase(TestCase):
-    """Kiểm thử positive cho lưu trữ, sắp xếp, phân trang và bắn thông báo Giảng viên."""
 
     def setUp(self):
         self.client = APIClient()

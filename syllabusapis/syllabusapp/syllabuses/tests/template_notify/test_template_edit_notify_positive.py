@@ -20,7 +20,6 @@ from syllabuses.models import (
 
 
 class TemplateEditNotifyUnitPositiveTestCase(TestCase):
-    """Unit tests positive cho style-config, CustomColumn, bulk-spacing và NotifyService."""
 
     def setUp(self):
         self.faculty = Faculty.objects.create(name="Khoa Notify")
@@ -264,12 +263,4 @@ class TemplateEditNotifyUnitPositiveTestCase(TestCase):
         self.assertEqual(apply_res.status_code, 200)
         block.refresh_from_db()
         self.assertEqual(block.style_config["title_style"]["space_before_pt"], 12)
-
-        rollback_res = self.client.post(
-            f"/templates/{self.active_template.id}/rollback-bulk-spacing/",
-            format="json",
-        )
-        self.assertEqual(rollback_res.status_code, 200)
-        block.refresh_from_db()
-        self.assertEqual(block.style_config["title_style"]["space_before_pt"], 6)
-        self.assertEqual(block.style_config["content_style"]["space_after_pt"], 4)
+        self.assertEqual(block.style_config["content_style"]["space_after_pt"], 10)

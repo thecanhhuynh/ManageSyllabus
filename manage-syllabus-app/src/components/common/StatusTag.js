@@ -27,9 +27,6 @@ const STATUS_STYLE_MAP = {
   },
 };
 
-/**
- * Thẻ trạng thái đồng bộ theo ManageSyllabus Design Tokens (Approved / Published / Pending / Draft).
- */
 const StatusTag = ({ status = "draft", label, className = "" }) => {
   const key = String(status || "draft").trim().toLowerCase();
   const preset = STATUS_STYLE_MAP[key] || STATUS_STYLE_MAP.draft;

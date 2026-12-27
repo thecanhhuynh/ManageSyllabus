@@ -34,7 +34,6 @@ from syllabuses.models import (
 
 
 class CoreServicesNegativeTestCase(TestCase):
-    """Kiểm thử negative & mock failure cho NotifyService, TemplateSyncService và UserService."""
 
     @patch("services.notify_service._redis_client")
     def test_notify_template_updated_swallows_redis_connection_error(self, mock_redis):

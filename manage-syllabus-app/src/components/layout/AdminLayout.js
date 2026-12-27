@@ -17,9 +17,6 @@ const isNavItemActive = (pathname, item) => {
   return pathname === item.path || pathname.startsWith(`${item.path}/`);
 };
 
-/**
- * Khung bố cục 2 cột dùng chung cho khu vực Quản trị (Sidebar điều hướng dọc + nội dung chính).
- */
 const AdminLayout = ({ children }) => {
   const { pathname } = useLocation();
 

@@ -1,4 +1,3 @@
-"""Credit rendering strategies and manager."""
 from abc import ABC, abstractmethod
 from docx import Document
 from syllabuses.models import Syllabus, TemplateBlock
@@ -7,7 +6,6 @@ from .lecturer_manager import resolve_bullet_prefix
 
 
 class CreditRenderStrategy(ABC):
-    """Abstract base strategy cho việc render thông tin tín chỉ."""
 
     @abstractmethod
     def render(
@@ -20,12 +18,10 @@ class CreditRenderStrategy(ABC):
         syllabus: Syllabus | None = None,
         label_overrides: dict | None = None,
     ) -> tuple[list, list]:
-        """Render thông tin số tín chỉ vào tài liệu DOCX."""
         pass
 
     @staticmethod
     def _clear_previous_elements(new_paras: list, new_tables: list) -> None:
-        """Xóa các đoạn văn và bảng đã tạo trước đó khỏi tài liệu."""
         for t in new_tables:
             t._element.getparent().remove(t._element)
         for p in new_paras:
@@ -33,7 +29,6 @@ class CreditRenderStrategy(ABC):
 
     @staticmethod
     def _extract_credit_data(sub_section: dict, label_overrides: dict | None = None) -> dict:
-        """Trích xuất số tín chỉ, giờ tự học và nhãn hiển thị tương ứng."""
         ref_data = sub_section.get("reference_data") or {}
         th = int(ref_data.get("number_theory") or 0)
         pr = int(ref_data.get("number_practice") or 0)
@@ -64,7 +59,6 @@ class CreditRenderStrategy(ABC):
         syllabus: Syllabus | None,
         credit_id: str | None,
     ) -> list[tuple[str, str]]:
-        """Trích xuất các cặp nhãn-giá trị từ danh sách cột tùy biến."""
         if not custom_columns:
             return []
         items = []
@@ -78,7 +72,6 @@ class CreditRenderStrategy(ABC):
 
 
 class CreditTableStrategy(CreditRenderStrategy):
-    """Chiến lược render thông tin tín chỉ dạng Bảng (TABLE)."""
 
     def render(
         self,
@@ -90,12 +83,10 @@ class CreditTableStrategy(CreditRenderStrategy):
         syllabus: Syllabus | None = None,
         label_overrides: dict | None = None,
     ) -> tuple[list, list]:
-        """Giữ nguyên bảng tín chỉ đã được render sẵn."""
         return new_paras, new_tables
 
 
 class CreditInlineTextStrategy(CreditRenderStrategy):
-    """Chiến lược Mẫu 1: Dòng văn bản câu tóm tắt học thuật (INLINE)."""
 
     def render(
         self,
@@ -108,7 +99,6 @@ class CreditInlineTextStrategy(CreditRenderStrategy):
         label_overrides: dict | None = None,
         list_bullet: str = "bullet",
     ) -> tuple[list, list]:
-        """Render thông tin tín chỉ thành một dòng văn bản tóm tắt."""
         self._clear_previous_elements(new_paras, new_tables)
         data = self._extract_credit_data(sub_section, label_overrides)
         custom_items = self._extract_custom_items(custom_columns, syllabus, data["id"])
@@ -135,7 +125,6 @@ class CreditInlineTextStrategy(CreditRenderStrategy):
 
 
 class CreditBulletTextStrategy(CreditRenderStrategy):
-    """Chiến lược Mẫu 2: Danh sách gạch đầu dòng (BULLET)."""
 
     def render(
         self,
@@ -148,7 +137,6 @@ class CreditBulletTextStrategy(CreditRenderStrategy):
         label_overrides: dict | None = None,
         list_bullet: str = "bullet",
     ) -> tuple[list, list]:
-        """Render thông tin tín chỉ thành danh sách gạch đầu dòng."""
         self._clear_previous_elements(new_paras, new_tables)
         data = self._extract_credit_data(sub_section, label_overrides)
         custom_items = self._extract_custom_items(custom_columns, syllabus, data["id"])
@@ -175,12 +163,7 @@ class CreditBulletTextStrategy(CreditRenderStrategy):
 
 
 class CreditManager:
-    """Bộ điều phối render thông tin số tín chỉ áp dụng Strategy Pattern."""
 
-    # [Kỹ thuật: Strategy Pattern & Dict Dispatch]
-    # Ánh xạ khóa cấu hình sang object Strategy thay vì dùng chuỗi if/elif dài.
-    # Khi thêm định dạng mới, chỉ cần tạo class con và đăng ký vào dict này
-    # (tuân thủ Open/Closed Principle, không cần sửa logic điều phối).
     _STRATEGIES: dict[str, CreditRenderStrategy] = {
         "TABLE": CreditTableStrategy(),
         "TEXT_INLINE": CreditInlineTextStrategy(),
@@ -200,7 +183,6 @@ class CreditManager:
         syllabus: Syllabus | None = None,
         label_overrides: dict | None = None,
     ) -> tuple[list, list]:
-        """Chọn chiến lược hiển thị phù hợp và render thông tin tín chỉ."""
         cfg = block.config or {}
         disp_type = str(cfg.get("display_type", "TABLE")).upper()
         if disp_type == "TABLE":

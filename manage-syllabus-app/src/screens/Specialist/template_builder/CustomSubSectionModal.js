@@ -68,9 +68,6 @@ const DEFAULT_TABLE_SCHEMA = {
   ],
 };
 
-/**
- * Modal thêm tiểu mục tùy chỉnh (văn bản, danh mục lựa chọn hoặc bảng tùy biến) vào một phần lớn.
- */
 const CustomSubSectionModal = ({
   isOpen,
   onClose,

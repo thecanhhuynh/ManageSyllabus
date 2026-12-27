@@ -1,8 +1,5 @@
 import axios from "axios";
 import cookies from "react-cookies";
-/**
- * Tập hợp các đường dẫn endpoint API của hệ thống (Django và Spring Boot).
- */
 export const endpoints = {
   login: "/o/token/",
   register: "/api/auth/register/",
@@ -10,11 +7,6 @@ export const endpoints = {
   "change-password": "/users/change-password/",
   syllabuses: "/syllabuses/",
   "syllabus-detail": (syllabusId) => `/syllabuses/${syllabusId}/`,
-  "syllabus-clos": (syllabusId) => `/syllabuses/${syllabusId}/clos/`,
-  "syllabus-assessments": (syllabusId) =>
-    `/syllabuses/${syllabusId}/assessments/`,
-  "syllabus-learning-materials": (syllabusId) =>
-    `/syllabuses/${syllabusId}/learning-materials/`,
   faculties: "/faculties/",
   "update-faculty": (facultyId) => `/faculties/${facultyId}/`,
   subjects: "/subjects/",
@@ -42,20 +34,15 @@ export const endpoints = {
   "template-style-config": (templateId) => `/templates/${templateId}/style-config/`,
   "template-publish-style": (templateId) => `/templates/${templateId}/publish-style/`,
   "template-notify-published": (templateId) => `/templates/${templateId}/notify-published/`,
-  "template-upload-docx": (templateId) => `/templates/${templateId}/upload-docx/`,
   "template-preview": (templateId) => `/templates/${templateId}/preview/`,
   "template-blocks": (templateId) => `/templates/${templateId}/blocks/`,
-  blocks: "/blocks/",
-  "block-detail": (blockId) => `/blocks/${blockId}/`,
   "template-custom-columns": (templateId) => `/templates/${templateId}/custom-columns/`,
-  "custom-columns": "/custom-columns/",
   "custom-column-detail": (columnId) => `/custom-columns/${columnId}/`,
   "template-header-footer": (templateId) => `/templates/${templateId}/header-footer/`,
   "template-upload-logo": (templateId) => `/templates/${templateId}/upload-logo/`,
   "template-delete-logo": (templateId) => `/templates/${templateId}/delete-logo/`,
   "template-main-section-style": (templateId, msId) => `/templates/${templateId}/main-sections/${msId}/style/`,
   "template-bulk-spacing": (templateId) => `/templates/${templateId}/bulk-spacing/`,
-  "template-rollback-bulk-spacing": (templateId) => `/templates/${templateId}/rollback-bulk-spacing/`,
   "syllabus-custom-values": (syllabusId) => `/syllabuses/${syllabusId}/custom-values/`,
   "export-docx": (syllabusId) => `/export-syllabus/${syllabusId}/`,
   "sse/sync-stream/": "/sse/sync-stream/",
@@ -63,7 +50,6 @@ export const endpoints = {
   "admin-user-detail": (id) => `/admin/users/${id}/`,
   "admin-user-activate": (id) => `/admin/users/${id}/activate/`,
   "user-signature": "/users/signature/",
-  "syllabus-signatures": (id) => `/syllabuses/${id}/signatures/`,
   "syllabus-sign": (id) => `/syllabuses/${id}/sign/`,
   "syllabus-validation-status": (id) => `/syllabuses/${id}/validation-status/`,
   "syllabus-approve": (id) => `/syllabuses/${id}/approve/`,
@@ -80,18 +66,12 @@ export default axios.create({
 
 let refreshPromise = null;
 
-/**
- * Xóa toàn bộ cookie lưu access token và refresh token.
- */
 const clearAuthCookies = () => {
   cookies.remove("token", {path: "/"});
   cookies.remove("refresh_token", {path: "/"});
   cookies.remove("refreshToken", {path: "/"});
 };
 
-/**
- * Xóa cookie xác thực và chuyển hướng trình duyệt về trang đăng nhập.
- */
 const redirectToLogin = () => {
   clearAuthCookies();
   if (window.location.pathname !== "/login") {
@@ -99,12 +79,6 @@ const redirectToLogin = () => {
   }
 };
 
-/**
- * Gửi refresh token lên endpoint OAuth2 để cấp mới access token và cập nhật cookie.
- *
- * @param {string} refreshToken - Refresh token hiện tại.
- * @returns {Promise<string>} Access token mới nhận được từ server.
- */
 const requestNewAccessToken = async (refreshToken) => {
   const res = await axios.post(
     `${process.env.REACT_APP_BASE_URL}/o/token/`,
@@ -134,12 +108,6 @@ const requestNewAccessToken = async (refreshToken) => {
   return newToken;
 };
 
-/**
- * Tạo axios instance gọi backend Django có đính kèm Bearer token và interceptor
- * tự động làm mới token khi nhận phản hồi 401.
- *
- * @returns {import("axios").AxiosInstance} Axios instance đã cấu hình xác thực.
- */
 export const authApis = () => {
   const token = cookies.load("token");
   const headers = {};
@@ -193,11 +161,6 @@ export const authApis = () => {
 };
 export {CLIENT_ID, CLIENT_SECRET};
 
-/**
- * Tạo axios instance gọi dịch vụ Spring Boot kèm interceptor tự động gắn Bearer token.
- *
- * @returns {import("axios").AxiosInstance} Axios instance kết nối Spring API.
- */
 export const springApi = () => {
   const instance = axios.create({
     baseURL: process.env.REACT_APP_SPRING_API_URL,

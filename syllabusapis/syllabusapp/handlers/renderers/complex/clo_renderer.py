@@ -1,25 +1,16 @@
-"""
-handlers/renderers/complex/clo_renderer.py
-
-Sub-Renderer xử lý bảng Chuẩn đầu ra môn học (Table 3: CLOs).
-"""
-
 from docx import Document
 from handlers.renderers.base_sub_renderer import BaseSubRenderer
 
 
 class CLOSubRenderer(BaseSubRenderer):
-    """Điền danh sách CLO1, CLO2... kèm mô tả vào Table 3."""
 
     def can_render(self, sub_section: dict) -> bool:
-        """Kiểm tra tiểu mục có phải chuẩn đầu ra môn học không."""
         if not isinstance(sub_section, dict):
             return False
         code = (sub_section.get("code") or "").strip().lower()
         return code == "course_learning_outcomes"
 
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
-        """Render bảng chuẩn đầu ra môn học (CLO) vào tài liệu."""
         table = self._find_clos_table(doc)
         if not table:
             table = self._create_table(doc)
@@ -32,7 +23,6 @@ class CLOSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _create_table(doc: Document):
-        """Tạo bảng chuẩn đầu ra môn học mặc định 3 cột."""
         table = doc.add_table(rows=1, cols=3)
         table.style = "Table Grid"
         headers = ["Mục tiêu (CO)", "CĐR môn học (CLO)", "Nội dung/Content"]
@@ -45,7 +35,6 @@ class CLOSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _find_clos_table(doc: Document):
-        """Tìm bảng chuẩn đầu ra môn học có sẵn trong tài liệu."""
         for table in doc.tables:
             if not table.rows:
                 continue
@@ -56,7 +45,6 @@ class CLOSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _render_items(cls, table, groups: list) -> None:
-        """Xóa dòng cũ, điền danh sách CLO và gộp cột CO."""
         while len(table.rows) > 1:
             tr = table.rows[-1]._tr
             tr.getparent().remove(tr)
@@ -76,7 +64,6 @@ class CLOSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _merge_co_column(table, groups: list) -> None:
-        """Gộp các ô cột mục tiêu CO có nhiều CLO liên tiếp."""
         row_idx = 1
         for group in groups:
             num_clos = len(group.get("clos") or [])

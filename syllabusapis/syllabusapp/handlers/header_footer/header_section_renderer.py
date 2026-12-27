@@ -1,4 +1,3 @@
-"""Renderer khối Header đầu trang DOCX (logo, khung phụ lục, tiêu ngữ, đường kẻ, tiêu đề)."""
 import os
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -23,10 +22,8 @@ DEFAULT_TITLE_LINES = [
 
 
 class HeaderSectionRenderer:
-    """Render khối Header chuẩn mẫu HCMOU vào phần đầu body DOCX."""
 
     def render(self, doc: Document, config: dict | None = None) -> None:
-        """Render toàn bộ phần đầu trang gồm logo, phụ lục, tiêu ngữ và tiêu đề."""
         cfg = (
             config.get("header")
             if isinstance(config, dict) and "header" in config
@@ -40,7 +37,6 @@ class HeaderSectionRenderer:
 
     @staticmethod
     def resolve_logo_path(logo_url: str) -> str | None:
-        """Chuyển đổi đường dẫn logo sang đường dẫn tệp tuyệt đối nếu tồn tại."""
         if not logo_url:
             return None
         if os.path.isabs(logo_url) and os.path.exists(logo_url):
@@ -60,7 +56,6 @@ class HeaderSectionRenderer:
 
     @classmethod
     def render_logo(cls, doc: Document, header_config: dict) -> None:
-        """Chèn hình ảnh logo vào đầu tài liệu theo kích thước và căn lề."""
         logo_url = header_config.get("logo_url")
         if not logo_url:
             return
@@ -79,7 +74,6 @@ class HeaderSectionRenderer:
         p.add_run().add_picture(abs_path, width=Pt(float(logo_width_pt)))
 
     def render_appendix_box(self, doc: Document, config: dict) -> None:
-        """Tạo bảng 2 cột chứa khung phụ lục có viền ở góc trên bên phải."""
         tbl = doc.add_table(rows=1, cols=2)
         tbl.alignment = WD_TABLE_ALIGNMENT.RIGHT
         tbl.autofit = False
@@ -122,7 +116,6 @@ class HeaderSectionRenderer:
 
     @staticmethod
     def get_appendix_text(config: dict) -> str:
-        """Lấy nội dung chữ phụ lục từ cấu hình hoặc giá trị mặc định."""
         if config.get("appendix_text"):
             return config["appendix_text"]
         for sec in config.get("sections", []):
@@ -133,7 +126,6 @@ class HeaderSectionRenderer:
         return "Phụ lục 7-Appendix 7"
 
     def render_main_header_lines(self, doc: Document, config: dict) -> None:
-        """Render các dòng tiêu ngữ quốc hiệu và tên trường ở đầu trang."""
         lines = self.get_main_lines_from_config(config)
         if not lines:
             lines = [{"text": t, "style": {"bold": b, "font_size_pt": s}} for t, b, s in DEFAULT_HEADER_LINES]
@@ -154,7 +146,6 @@ class HeaderSectionRenderer:
             apply_line_style(p, item.get("style"), default_style)
 
     def get_main_lines_from_config(self, config: dict) -> list[dict]:
-        """Trích xuất danh sách dòng tiêu ngữ chính từ các cấu trúc cấu hình."""
         direct_lines = config.get("main_lines") or config.get("lines")
         if isinstance(direct_lines, list) and direct_lines:
             result = []
@@ -177,7 +168,6 @@ class HeaderSectionRenderer:
 
     @staticmethod
     def _extract_lines_from_sections(config: dict) -> list[dict]:
-        """Trích xuất các dòng tiêu ngữ thuộc nhóm main trong sections."""
         result = []
         for sec in config.get("sections", []):
             if sec.get("type") != "main":
@@ -191,7 +181,6 @@ class HeaderSectionRenderer:
 
     @staticmethod
     def _extract_legacy_lines(config: dict) -> list[dict]:
-        """Trích xuất dòng tiêu ngữ line1 và line2 theo cấu hình cũ."""
         res = []
         if config.get("line1"):
             res.append({"text": config["line1"], "style": {"bold": False, "font_size_pt": 12}})
@@ -201,7 +190,6 @@ class HeaderSectionRenderer:
 
     @staticmethod
     def render_divider_line(doc: Document) -> None:
-        """Render đường kẻ ngang phân tách giữa tiêu ngữ và tiêu đề chính."""
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.space_before = Pt(0)
@@ -212,7 +200,6 @@ class HeaderSectionRenderer:
         run.bold = True
 
     def render_title_lines(self, doc: Document, config: dict) -> None:
-        """Render các dòng tiêu đề chính của đề cương môn học."""
         title_cfg = config.get("title_lines")
         lines = []
         if isinstance(title_cfg, list) and title_cfg:

@@ -1,4 +1,3 @@
-"""Package serializers cho ứng dụng syllabuses, chia theo miền nghiệp vụ."""
 from .academic_serializers import (
     FacultySerializer,
     CreditSerializer,

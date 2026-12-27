@@ -36,7 +36,6 @@ from handlers.preview_builder import PreviewBuilder
 
 
 class TemplateBlockStyleHelpersTestCase(TestCase):
-    """Bộ kiểm thử cho các hàm tiện ích style XML và chuyển đổi số La Mã."""
     def test_apply_style_guard_clause_empty_styles(self):
         sample_xml = '<w:p><w:r><w:t>Testing</w:t></w:r></w:p>'
         self.assertEqual(ShellDocxRenderer._apply_style_to_xml(sample_xml, {}, {}), sample_xml)
@@ -82,7 +81,6 @@ class TemplateBlockStyleHelpersTestCase(TestCase):
 
 
 class TemplateBlockPreviewInlineTestCase(TestCase):
-    """Bộ kiểm thử cho chức năng Preview Inline block (PreviewBuilder & API endpoint)."""
     def setUp(self):
         self.client = APIClient()
         self.admin_user = User.objects.create_superuser(
@@ -151,7 +149,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
             position=4,
         )
     def test_preview_inline_api_fallback_when_no_syllabus(self):
-        """Mock DB không có Syllabus -> fallback lấy DEFAULT_PREVIEW_CONTEXT."""
         self.client.force_authenticate(user=self.admin_user)
         url = f"/templates/{self.template.id}/blocks/{self.text_block.id}/preview-inline/"
         with patch("syllabuses.models.Syllabus.objects.first", return_value=None):
@@ -163,7 +160,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
             self.assertIn("Data Structures and Algorithms", runs_text)
 
     def test_preview_inline_no_custom_columns(self):
-        """DB không có custom column, body không gửi -> verify bảng giữ 4 cột core."""
         self.client.force_authenticate(user=self.admin_user)
         url = f"/templates/{self.template.id}/blocks/{self.credit_block.id}/preview-inline/"
         res = self.client.post(url, {}, format="json")
@@ -174,7 +170,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertEqual(len(table["rows"][0]["cells"]), 4)
 
     def test_batch_save_limit_exceeded_atomic_rollback(self):
-        """Gửi vượt quá 10 custom columns -> 400 Bad Request và rollback atomic."""
         self.client.force_authenticate(user=self.admin_user)
         url = f"/templates/{self.template.id}/blocks/{self.credit_block.id}/batch-save/"
         payload = {
@@ -187,13 +182,11 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("Vượt quá giới hạn 10 cột", res.data["error"])
 
-        # Verify DB rollback: không có column nào được tạo
         self.assertEqual(
             CustomColumn.objects.filter(template=self.template, table_code="credit").count(), 0
         )
 
     def test_batch_save_wrong_template_returns_404(self):
-        """Block không thuộc template_id trên URL -> 404 Not Found."""
         self.client.force_authenticate(user=self.admin_user)
         url = f"/templates/9999/blocks/{self.credit_block.id}/batch-save/"
         res = self.client.post(url, {}, format="json")
@@ -202,7 +195,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
 
 
 class MainSectionStyleTestCase(TestCase):
-    """Kiểm thử cấu hình style cho Main Section (Endpoint & Renderer)."""
     def setUp(self):
         self.client = APIClient()
         self.admin = User.objects.create_superuser(
@@ -277,7 +269,6 @@ class BulkSpacingTestCase(TestCase):
             block_layout={},
         )
         self.url = f"/templates/{self.template.id}/bulk-spacing/"
-        self.rollback_url = f"/templates/{self.template.id}/rollback-bulk-spacing/"
 
         self.ms1 = TemplateMainSection.objects.create(
             template=self.template,
@@ -335,29 +326,6 @@ class BulkSpacingTestCase(TestCase):
         self.block1.refresh_from_db()
         self.assertEqual(self.block1.style_config["content_style"]["line_spacing"], 1.0)
         self.assertNotIn("space_after_pt", self.block1.style_config["content_style"])
-
-    def test_rollback_restores_snapshot(self):
-        apply_payload = {
-            "scope": "all",
-            "spacing": {"line_spacing": 1.5},
-            "overwrite": True,
-        }
-        self.client.post(self.url, apply_payload, format="json")
-        self.block1.refresh_from_db()
-        self.assertEqual(self.block1.style_config["content_style"]["line_spacing"], 1.5)
-
-        res = self.client.post(self.rollback_url)
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(res.data.get("restored_count"), 2)
-
-        self.block1.refresh_from_db()
-        self.assertEqual(self.block1.style_config["content_style"]["line_spacing"], 1.0)
-        self.template.refresh_from_db()
-        self.assertNotIn("bulk_spacing_backup", self.template.block_layout)
-
-    def test_rollback_no_snapshot(self):
-        res = self.client.post(self.rollback_url)
-        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_bulk_style_rejects_invalid_keys_and_empty_payload(self):
         res_empty = self.client.post(self.url, {"scope": "all"}, format="json")

@@ -1,13 +1,8 @@
-"""Views quản lý đề cương môn học và xuất file DOCX."""
 from datetime import datetime
 from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
-from handlers.block_style_renderer import BlockStyleDocxRenderer
-from handlers.block_style_validator import (
-    get_default_block_layout as _default_block_layout,
-)
 from handlers.renderer import SyllabusDocxRenderer
 from handlers.shell_renderer import ShellDocxRenderer
 from rest_framework import (
@@ -25,11 +20,8 @@ from services.notify_service import NotifyService
 from syllabuses import perms
 from syllabuses.filters import SyllabusFilter
 from syllabuses.models import (
-    Assessment,
-    CourseLearningOutcome,
     CustomColumn,
     CustomColumnValue,
-    LearningMaterial,
     Syllabus,
 )
 from syllabuses.paginators import SyllabusPagination
@@ -57,13 +49,11 @@ class SyllabusView(viewsets.ModelViewSet):
     filter_backends = [DjangoFilterBackend]
     filterset_class = SyllabusFilter
     def get_serializer_class(self):
-        """Chọn serializer chi tiết khi xem/sửa và cơ bản khi liệt kê/tạo."""
         if self.action in ['retrieve', 'update', 'partial_update']:
             return SyllabusDetailSerializer
         return SyllabusSerializer
 
     def get_permissions(self):
-        """Phân quyền thao tác đề cương theo hành động và vai trò."""
         if self.action == 'create':
             return [perms.IsAdmin()]
         if self.action == 'bulk_update_deadlines':
@@ -71,7 +61,6 @@ class SyllabusView(viewsets.ModelViewSet):
         return [permissions.IsAuthenticated()]
 
     def get_queryset(self):
-        """Lọc danh sách đề cương theo quyền truy cập của người dùng."""
         query = self.queryset
         user = self.request.user
         if not user.is_authenticated:
@@ -84,14 +73,12 @@ class SyllabusView(viewsets.ModelViewSet):
         return query.filter(lecturer__user=user)
 
     def _can_edit_syllabus(self, user, syllabus) -> bool:
-        """Kiểm tra người dùng có quyền chỉnh sửa nội dung đề cương hay không."""
         if user.is_superuser or getattr(user, 'user_role', None) in ['admin', 'specialist']:
             return True
         lecturer_user_id = getattr(getattr(syllabus, 'lecturer', None), 'user_id', None)
         return lecturer_user_id == user.id
 
     def perform_update(self, serializer):
-        """Kiểm tra quyền sở hữu, trạng thái duyệt, hạn biên soạn và lưu lịch sử chỉnh sửa."""
         instance = serializer.instance
         if instance and not self._can_edit_syllabus(self.request.user, instance):
             from rest_framework.exceptions import PermissionDenied
@@ -131,7 +118,6 @@ class SyllabusView(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['patch'], url_path='bulk-update-deadlines')
     def bulk_update_deadlines(self, request):
-        """Cập nhật hàng loạt thời hạn biên soạn cho danh sách đề cương."""
         ids = request.data.get('ids', [])
         start_date = request.data.get('start_date')
         end_date = request.data.get('end_date')
@@ -165,47 +151,8 @@ class SyllabusView(viewsets.ModelViewSet):
         NotifyService.notify_bulk_deadlines_updated(syllabus_ids=ids)
         return Response({"msg": f"Đã cập nhật {len(ids)} đề cương."}, status=status.HTTP_200_OK)
 
-    @action(detail=True, methods=['get'], url_path='clos')
-    def get_clos(self, request, pk=None):
-        """Trả về danh sách chuẩn đầu ra môn học (CLO) của đề cương."""
-        syllabus = self.get_object()
-        clos = CourseLearningOutcome.objects.filter(course_objective__syllabus=syllabus)
-
-        data = [{
-            "id": clo.id,
-            "name": f"CLO{clo.course_objective.position}.{clo.position}" if hasattr(clo,
-                                                                                    'position') else f"CLO {clo.id}",
-            "content": clo.content
-        } for clo in clos]
-
-        return Response(data)
-
-    @action(detail=True, methods=['get'], url_path='assessments')
-    def get_assessments(self, request, pk=None):
-        """Trả về danh sách loại hình đánh giá của đề cương."""
-        syllabus = self.get_object()
-        assessments = Assessment.objects.filter(syllabus=syllabus).select_related('type_assessment')
-        data = [{
-            "id": assessment.id,
-            "name": assessment.type_assessment.name
-        } for assessment in assessments]
-
-        return Response(data)
-
-    @action(detail=True, methods=['get'], url_path='learning-materials')
-    def get_learning_materials(self, request, pk=None):
-        """Trả về danh sách tài liệu học tập của đề cương."""
-        syllabus = self.get_object()
-        learning_materials = LearningMaterial.objects.filter(syllabuses_rel=syllabus)
-        data = [{
-            "id": learning_material.id,
-            "name": learning_material.name
-        }for learning_material in learning_materials]
-        return Response(data)
-
     @action(detail=True, methods=['get', 'post', 'put'], url_path='custom-values')
     def custom_values(self, request, pk=None):
-        """Lấy hoặc lưu giá trị các cột tùy biến cho đề cương."""
         syllabus = self.get_object()
         template = getattr(syllabus, 'template', None)
         if not template:
@@ -259,19 +206,9 @@ class SyllabusView(viewsets.ModelViewSet):
             'values': CustomColumnValueSerializer(saved, many=True).data,
         }, status=status.HTTP_200_OK)
 
-    @action(detail=True, methods=['get'], url_path='signatures',
-            permission_classes=[permissions.IsAuthenticated])
-    def get_signatures(self, request, pk=None):
-        """Lấy danh sách chữ ký số trên đề cương theo thời gian ký."""
-        syllabus = self.get_object()
-        from syllabuses.serializer import SyllabusSignatureSerializer
-        sigs = syllabus.signatures.order_by('signed_at')
-        return Response(SyllabusSignatureSerializer(sigs, many=True).data)
-
     @action(detail=True, methods=['get'], url_path='validation-status',
             permission_classes=[permissions.IsAuthenticated])
     def validation_status(self, request, pk=None):
-        """Kiểm tra mức độ hoàn thiện nội dung của đề cương trước khi ký."""
         syllabus = self.get_object()
         from services.signature_service import SignatureService
         is_complete, missing_items = SignatureService.validate_syllabus_completeness(syllabus)
@@ -283,7 +220,6 @@ class SyllabusView(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='sign',
             permission_classes=[permissions.IsAuthenticated])
     def sign_syllabus(self, request, pk=None):
-        """Thực hiện ký số xác nhận đề cương theo vai trò người ký."""
         syllabus = self.get_object()
         role = request.data.get('role')
         image_data = request.data.get('signature_image') or request.FILES.get('signature_image')
@@ -306,7 +242,6 @@ class SyllabusView(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='approve',
             permission_classes=[permissions.IsAuthenticated])
     def approve_syllabus(self, request, pk=None):
-        """Kiểm tra điều kiện hợp lệ và phê duyệt đề cương."""
         with RedisDistributedLock(f"lock:syllabus_approve:{pk}", timeout=15) as lock:
             if not lock.acquired:
                 return Response(
@@ -316,7 +251,6 @@ class SyllabusView(viewsets.ModelViewSet):
             return self._execute_approve(request)
 
     def _execute_approve(self, request):
-        """Thực thi kiểm tra nghiệp vụ và chuyển trạng thái phê duyệt đề cương."""
         syllabus = self.get_object()
         if not self._can_approve_syllabus(request.user, syllabus):
             return Response(
@@ -387,7 +321,6 @@ class SyllabusView(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='unapprove',
             permission_classes=[permissions.IsAuthenticated])
     def unapprove_syllabus(self, request, pk=None):
-        """Hủy phê duyệt đề cương, chuyển về Bản nháp và thông báo giảng viên."""
         with RedisDistributedLock(f"lock:syllabus_approve:{pk}", timeout=15) as lock:
             if not lock.acquired:
                 return Response(
@@ -397,7 +330,6 @@ class SyllabusView(viewsets.ModelViewSet):
             return self._execute_unapprove(request)
 
     def _execute_unapprove(self, request):
-        """Thực thi hủy phê duyệt đề cương và cập nhật trạng thái chữ ký."""
         syllabus = self.get_object()
         if not self._can_approve_syllabus(request.user, syllabus):
             return Response(
@@ -431,7 +363,6 @@ class SyllabusView(viewsets.ModelViewSet):
         }, status=status.HTTP_200_OK)
 
     def _can_approve_syllabus(self, user, syllabus) -> bool:
-        """Kiểm tra người dùng có quyền duyệt hoặc hủy duyệt đề cương."""
         if user.is_superuser or getattr(user, 'user_role', None) in ['admin', 'specialist']:
             return True
         lecturer = getattr(user, 'lecturer_profile', None)
@@ -447,7 +378,6 @@ class ExportSyllabusDocxView(APIView):
     throttle_classes = [DocxExportIntervalThrottle]
 
     def get(self, request, syllabus_id):
-        """Xuất file DOCX chính thức cho đề cương đã được phê duyệt."""
         syllabus = Syllabus.objects.filter(id=syllabus_id).first()
         if not syllabus:
             return HttpResponse("Không tìm thấy đề cương.", status=404)
@@ -486,21 +416,10 @@ class ExportSyllabusDocxView(APIView):
 
     @staticmethod
     def _render_docx(syllabus):
-        """Chọn bộ render phù hợp để xuất đề cương ra luồng DOCX."""
         template = getattr(syllabus, 'template', None)
         if template and template.blocks.filter(is_active=True).exists():
             renderer = ShellDocxRenderer()
             return renderer.render(template=template, syllabus=syllabus)
-
-        target_file = getattr(template, 'file_clean', None) or getattr(template, 'file', None)
-        if target_file:
-            with target_file.open('rb') as f:
-                template_bytes = f.read()
-            layout = template.block_layout or _default_block_layout()
-            renderer = BlockStyleDocxRenderer(template_bytes, layout)
-            from syllabuses.serializer import SyllabusDetailSerializer
-            syllabus_json = SyllabusDetailSerializer(syllabus).data
-            return renderer.render(syllabus, syllabus_json=syllabus_json)
 
         renderer = SyllabusDocxRenderer(syllabus_id=syllabus.id)
         return renderer.render()

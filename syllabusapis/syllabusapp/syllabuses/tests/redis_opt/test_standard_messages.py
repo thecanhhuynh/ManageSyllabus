@@ -1,4 +1,3 @@
-"""Unit tests cho chuẩn hóa response `msg` (200/201) và `err_msg` (4xx/5xx)."""
 import json
 
 from django.test import SimpleTestCase
@@ -12,7 +11,6 @@ from syllabuses.renderers import StandardMessageRenderer
 
 
 class StandardMessageUnitTestCase(SimpleTestCase):
-    """Kiểm thử cô lập custom_exception_handler và StandardMessageRenderer."""
 
     def test_extract_error_message_handles_field_dict_and_direct_keys(self):
         self.assertEqual(extract_error_message({"err_msg": "Lỗi trực tiếp"}), "Lỗi trực tiếp")
@@ -58,7 +56,6 @@ class StandardMessageUnitTestCase(SimpleTestCase):
 
 
 class StandardMessageApiTestCase(APITestCase):
-    """Kiểm thử tích hợp response `msg` / `err_msg` trên API Django thực tế."""
 
     def setUp(self):
         self.admin = User.objects.create_user(

@@ -8,9 +8,6 @@ const {TextArea} = Input;
 const EMPTY_ARRAY = [];
 const EMPTY_OBJECT = {};
 
-/**
- * Xây dựng danh sách tùy chọn CLO từ block course_learning_outcomes trong store.
- */
 const buildCloOptions = (rawCloData) => {
   const options = [];
   (rawCloData || []).forEach((co, coIdx) => {
@@ -36,9 +33,6 @@ const buildCloOptions = (rawCloData) => {
   return options;
 };
 
-/**
- * Hiển thị thanh trạng thái tổng tỷ lệ trọng số toàn học phần (100% Hợp lệ / Còn thiếu / Vượt quá).
- */
 const WeightStatusBanner = ({grandTotalWeight}) => {
   const isValid = grandTotalWeight === 100;
   const isExceeded = grandTotalWeight > 100;
@@ -76,9 +70,6 @@ const WeightStatusBanner = ({grandTotalWeight}) => {
   );
 };
 
-/**
- * Một dòng bài đánh giá trong bảng phân nhóm, dùng TextArea autoSize để không cắt chữ khi nội dung dài.
- */
 const AssessmentMethodRow = ({
   method,
   methodIdx,
@@ -181,10 +172,6 @@ const AssessmentMethodRow = ({
   );
 };
 
-/**
- * Trình chỉnh sửa Đánh giá môn học dạng bảng phân nhóm theo hàng tiêu đề Thành phần
- * kết hợp TextArea tự giãn dòng để hiển thị đầy đủ nội dung dài.
- */
 const AssessmentEditor = ({item}) => {
   const referenceData = useSyllabusStore(
     (state) =>

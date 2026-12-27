@@ -22,10 +22,6 @@ const {Panel} = Collapse;
 const EMPTY_ARRAY = [];
 const EMPTY_OBJECT = {};
 
-/**
- * Tạo nhãn rút gọn thống nhất cho loại hoạt động:
- * ưu tiên phần trong ngoặc đơn; nếu không có thì ghép chữ cái đầu viết hoa của từng từ.
- */
 const buildActivityShortLabel = (typeName) => {
   const raw = String(typeName || "").trim();
   if (!raw) return "HĐ";
@@ -40,10 +36,6 @@ const buildActivityShortLabel = (typeName) => {
   return words.map((word) => word[0].toLocaleUpperCase("vi-VN")).join("");
 };
 
-/**
- * Xác định khóa nhãn tùy biến, nhãn rút gọn và cờ tự học
- * dựa trên tên loại hoạt động giảng dạy.
- */
 const resolveActivityMeta = (typeName) => {
   const normalized = (typeName || "").trim().toLowerCase();
   const shortLabel = buildActivityShortLabel(typeName);
@@ -94,10 +86,6 @@ const findActivityRecord = (activities, targetName) => {
   );
 };
 
-/**
- * Cập nhật trường nội dung hoặc số giờ của hoạt động theo tên,
- * hoặc thêm mới bản ghi nếu hoạt động chưa tồn tại trong buổi học.
- */
 const upsertActivityList = (activities, activityName, field, val) => {
   const currentActs = Array.isArray(activities) ? [...activities] : [];
   const targetNorm = normalizeName(activityName);
@@ -124,10 +112,6 @@ const upsertActivityList = (activities, activityName, field, val) => {
   );
 };
 
-/**
- * Hợp nhất danh sách cột hoạt động từ cấu hình mẫu và dữ liệu buổi học hiện tại,
- * loại bỏ trùng lặp theo tên đã chuẩn hóa.
- */
 const mergeSessionActivityColumns = (templateActivities, sessionActivities) => {
   const merged = [];
   const seen = new Set();
@@ -148,9 +132,6 @@ const mergeSessionActivityColumns = (templateActivities, sessionActivities) => {
   return merged;
 };
 
-/**
- * Suy ra khóa nhóm lịch trình (morning, evening hoặc practice) từ tên nhóm.
- */
 const resolveScheduleGroupKey = (groupName = "") => {
   const norm = String(groupName || "").trim().toLowerCase();
   if (norm.includes("thực hành") || norm.includes("practice")) return "practice";
@@ -160,10 +141,6 @@ const resolveScheduleGroupKey = (groupName = "") => {
   return "morning";
 };
 
-/**
- * Tính tổng số giờ theo từng loại hoạt động và tổng giờ giảng dạy
- * (loại trừ hoạt động tự học) trên toàn bộ lịch trình.
- */
 const computeScheduleHours = (referenceData) => {
   const hoursMap = {};
   let teachingHours = 0;
@@ -187,9 +164,6 @@ const computeScheduleHours = (referenceData) => {
   return {hoursByName: hoursMap, totalTeachingHours: teachingHours};
 };
 
-/**
- * Hiển thị hàng ô nhập mô tả và số giờ cho từng loại hoạt động của một buổi học.
- */
 const ActivityInputsRow = ({
   session,
   activityTypes,
@@ -253,10 +227,6 @@ const ActivityInputsRow = ({
   );
 };
 
-/**
- * Biểu mẫu chỉnh sửa chi tiết một buổi học gồm số buổi, nội dung,
- * các hoạt động, liên kết CLO/đánh giá/tài liệu và cột tùy biến.
- */
 const SessionContent = ({
   session,
   groupKey = "morning",
@@ -467,10 +437,6 @@ const summarizeGroupActivityHours = (sessions, activityTypes) => {
   });
 };
 
-/**
- * Thẻ hiển thị một nhóm lịch trình giảng dạy cùng thanh KPI giờ, tìm kiếm nhanh
- * và danh sách buổi học dạng Accordion thu gọn chống phình.
- */
 const ScheduleGroupCard = ({
   group,
   groupIdx,
@@ -680,10 +646,6 @@ const getNextSessionNoInGroup = (groupSessions) => {
   return maxNo + 1;
 };
 
-/**
- * Trình chỉnh sửa lịch trình giảng dạy theo nhóm, đồng bộ cấu trúc nhóm lịch trình
- * và cảnh báo độ lệch tổng giờ giảng dạy so với định mức tín chỉ (BR-05).
- */
 const TeachingSessionEditor = ({item, readOnly = false}) => {
   const [scheduleGroupOptions, setScheduleGroupOptions] = useState([]);
   const hasInitializedRef = useRef(false);

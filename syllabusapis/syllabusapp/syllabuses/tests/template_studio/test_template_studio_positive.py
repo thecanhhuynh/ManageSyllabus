@@ -36,7 +36,6 @@ from handlers.preview_builder import PreviewBuilder
 
 
 class TemplateBackendAPIsTestCase(TestCase):
-    """Bộ kiểm thử cho Giai đoạn 3: Backend APIs (Blocks, Custom Columns, Custom Values, Header/Footer, Preview, Export)."""
     def setUp(self):
         self.client = APIClient()
         self.specialist = User.objects.create_user(
@@ -168,7 +167,11 @@ class TemplateBackendAPIsTestCase(TestCase):
         url = f"/templates/{self.template.id}/preview/"
         resp = self.client.post(url, {}, format="json")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
-        self.assertIn("preview_url", resp.data)
+        self.assertEqual(
+            resp["Content-Type"],
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+        self.assertTrue(resp.content.startswith(b"PK"))
 
     def test_export_syllabus_with_blocks(self):
         self.syllabus.status = Syllabus.Status.APPROVED
@@ -190,7 +193,6 @@ class TemplateBackendAPIsTestCase(TestCase):
 
 
 class TemplateBlockStyleHelpersTestCase(TestCase):
-    """Bộ kiểm thử cho các hàm tiện ích style XML và chuyển đổi số La Mã."""
     def test_to_roman_standard_and_extended(self):
         self.assertEqual(_to_roman(1), "I")
         self.assertEqual(_to_roman(4), "IV")
@@ -456,14 +458,12 @@ class TemplateBlockStyleHelpersTestCase(TestCase):
         }
         renderer._render_block(doc, block, {}, block_layout, sub_sections_map)
         table = doc.tables[0]
-        # Col 0 (credit_total) should have column_styles applied
         col0_p = table.rows[1].cells[0].paragraphs[0]
         xml0 = col0_p._p.xml
         self.assertIn('w:ascii="Arial"', xml0)
         self.assertIn('<w:jc w:val="center"', xml0)
         self.assertIn('<w:b', xml0)
 
-        # Col 1 (number_theory) should have block.style_config applied
         col1_p = table.rows[1].cells[1].paragraphs[0]
         xml1 = col1_p._p.xml
         self.assertIn('w:ascii="Calibri"', xml1)
@@ -518,21 +518,18 @@ class TemplateBlockStyleHelpersTestCase(TestCase):
         self.assertEqual(keys, ["credit_total", "number_theory", "number_practice", "hour_self_study", "4"])
 
     def test_extract_styles_old_schema_flat(self):
-        """Schema cũ dạng phẳng được coi là content_style, title_style rỗng."""
         old_cfg = {"font_name": "Arial", "bold": True}
         title_style, content_style = ShellDocxRenderer._extract_styles(old_cfg)
         self.assertEqual(title_style, {})
         self.assertEqual(content_style, {"font_name": "Arial", "bold": True})
 
     def test_extract_styles_new_schema_titled(self):
-        """Schema mới tách biệt rõ ràng title_style và content_style."""
         new_cfg = {"title_style": {"bold": True}, "content_style": {"italic": True}}
         title_style, content_style = ShellDocxRenderer._extract_styles(new_cfg)
         self.assertEqual(title_style, {"bold": True})
         self.assertEqual(content_style, {"italic": True})
 
     def test_toggle_xml_element_unset_bold(self):
-        """Toggle bold=False xóa hoàn toàn tag w:b khỏi rPr thay vì gán val='0'."""
         rPr = etree.Element(f"{{{W_NS}}}rPr")
         ShellDocxRenderer._toggle_xml_element(rPr, "b", True)
         self.assertIsNotNone(rPr.find(f"{{{W_NS}}}b"))
@@ -540,7 +537,6 @@ class TemplateBlockStyleHelpersTestCase(TestCase):
         self.assertIsNone(rPr.find(f"{{{W_NS}}}b"))
 
     def test_render_text_block_with_title_and_content_styles(self):
-        """Text block áp dụng độc lập title_style cho label và content_style cho value."""
         renderer = ShellDocxRenderer()
         doc = Document()
         block = TemplateBlock(
@@ -559,18 +555,15 @@ class TemplateBlockStyleHelpersTestCase(TestCase):
         p = doc.paragraphs[0]
         xml = p._p.xml
 
-        # Run 0 (title): Arial, size 32, bold
         self.assertIn('w:ascii="Arial"', xml)
         self.assertIn('<w:sz w:val="32"', xml)
         self.assertIn("<w:b", xml)
 
-        # Run 1 (content): Times New Roman, size 24, italic
         self.assertIn('w:ascii="Times New Roman"', xml)
         self.assertIn('<w:sz w:val="24"', xml)
         self.assertIn("<w:i", xml)
 
     def test_render_selection_block_title_content_separate(self):
-        """Selection block cũng tách được title_style và content_style."""
         renderer = ShellDocxRenderer()
         doc = Document()
         block = TemplateBlock(
@@ -590,7 +583,6 @@ class TemplateBlockStyleHelpersTestCase(TestCase):
         self.assertIn("<w:i", xml)
 
     def test_apply_style_to_xml_only_title_run(self):
-        """XML chỉ có 1 run không placeholder → coi là title run."""
         renderer = ShellDocxRenderer()
         xml_input = '<w:p><w:r><w:t>Static Label Only</w:t></w:r></w:p>'
         output = renderer._apply_style_to_xml(
@@ -602,7 +594,6 @@ class TemplateBlockStyleHelpersTestCase(TestCase):
         self.assertIn("<w:b", output)
 
     def test_render_reference_block_title_content_separate(self):
-        """Reference block áp dụng độc lập title_style cho Tiêu đề và content_style cho Nội dung."""
         renderer = ShellDocxRenderer()
         doc = Document()
         block = TemplateBlock(
@@ -648,7 +639,6 @@ class TemplateBlockStyleHelpersTestCase(TestCase):
             self.assertNotIn("<w:b", content_xml)
 
     def test_format_paragraphs_accepts_content_style(self):
-        """Hàm _format_paragraphs nhận trực tiếp content_style parameter."""
         doc = Document()
         p = doc.add_paragraph("Test content paragraph")
         ShellDocxRenderer._format_paragraphs([p], {"italic": True, "font_size_pt": 11}, {})
@@ -659,7 +649,6 @@ class TemplateBlockStyleHelpersTestCase(TestCase):
 
 
 class TemplateBlockPreviewInlineTestCase(TestCase):
-    """Bộ kiểm thử cho chức năng Preview Inline block (PreviewBuilder & API endpoint)."""
     def setUp(self):
         self.client = APIClient()
         self.admin_user = User.objects.create_superuser(
@@ -728,7 +717,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
             position=4,
         )
     def test_build_preview_json_text_block(self):
-        """Text block: JSON tách 2 runs với style khác nhau."""
         from handlers.preview_builder import PreviewBuilder
 
         result = PreviewBuilder.build(
@@ -751,7 +739,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertEqual(para['runs'][1]['font_name'], 'Times New Roman')
 
     def test_build_preview_json_reference_block(self):
-        """Reference block: JSON có paragraph tiêu đề và table nội dung."""
         from handlers.preview_builder import PreviewBuilder
 
         result = PreviewBuilder.build(self.reference_block, style_config={})
@@ -768,7 +755,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertFalse(body_cell['italic'])
 
     def test_build_preview_json_table_block(self):
-        """Table block: Verify table có rows + cells với bg_color đúng (header row #D9D9D9)."""
         from handlers.preview_builder import PreviewBuilder
 
         result = PreviewBuilder.build(self.table_block, style_config={})
@@ -781,7 +767,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertIsNone(table['rows'][1]['cells'][0]['bg_color'])
 
     def test_preview_inline_api_endpoint(self):
-        """Gọi API endpoint POST preview-inline với auth admin thành công HTTP 200."""
         self.client.force_authenticate(user=self.admin_user)
         url = f"/templates/{self.template.id}/blocks/{self.text_block.id}/preview-inline/"
         payload = {
@@ -798,7 +783,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertEqual(len(res.data["elements"]), 1)
 
     def test_preview_inline_api_auth_required(self):
-        """Gọi API không auth -> 401. Gọi với user thường -> 403."""
         url = f"/templates/{self.template.id}/blocks/{self.text_block.id}/preview-inline/"
         res_unauth = self.client.post(url, {}, format="json")
         self.assertEqual(res_unauth.status_code, status.HTTP_401_UNAUTHORIZED)
@@ -808,7 +792,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertEqual(res_user.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_preview_inline_with_draft_custom_columns(self):
-        """Body gửi custom_columns -> verify response có table 5 cột, cột 5 = 'Số buổi' / '15'."""
         self.client.force_authenticate(user=self.admin_user)
         url = f"/templates/{self.template.id}/blocks/{self.credit_block.id}/preview-inline/"
         payload = {
@@ -832,7 +815,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertEqual(table["rows"][1]["cells"][4]["text"], "15")
 
     def test_preview_inline_fallback_db_custom_columns(self):
-        """Tạo CustomColumn trong DB -> body không gửi custom_columns -> verify fallback DB bảng có 5 cột."""
         CustomColumn.objects.create(
             template=self.template,
             table_code="credit",
@@ -853,7 +835,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertEqual(table["rows"][1]["cells"][4]["text"], "20")
 
     def test_batch_save_success(self):
-        """Batch save style_config + config + new_custom_columns thành công."""
         self.client.force_authenticate(user=self.admin_user)
         url = f"/templates/{self.template.id}/blocks/{self.credit_block.id}/batch-save/"
         payload = {
@@ -876,7 +857,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertEqual(created_col["column_label"], "Học vị")
         self.assertEqual(created_col["default_value"], "Tiến sĩ")
 
-        # Verify DB persist
         col_db = CustomColumn.objects.filter(
             template=self.template, table_code="credit", column_label="Học vị", is_active=True
         ).first()
@@ -884,7 +864,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertEqual(col_db.default_value, "Tiến sĩ")
 
     def test_batch_save_with_level_nested(self):
-        """Batch save custom column với level='clos' lưu đúng vào DB."""
         self.client.force_authenticate(user=self.admin_user)
         url = f"/templates/{self.template.id}/blocks/{self.credit_block.id}/batch-save/"
         payload = {
@@ -906,7 +885,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertEqual(col_db.level, "clos")
 
     def test_batch_save_with_updated_custom_columns(self):
-        """Batch save cập nhật cột đã lưu: đổi label, level, default_value mà không đổi column_key."""
         self.client.force_authenticate(user=self.admin_user)
         col = CustomColumn.objects.create(
             template=self.template,
@@ -947,7 +925,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
         self.assertEqual(col.column_key, "custom_clo_edit_001")
 
     def test_batch_save_clears_stale_draft_block_styles_and_configs(self):
-        """Batch save style_config mới phải xóa block_styles/block_configs cũ để renderer dùng style mới."""
         self.template.block_layout = {
             "block_styles": {self.credit_block.code: {"title_style": {"font_size_pt": 9}}},
             "block_configs": {self.credit_block.code: {"display_type": "INLINE"}},
@@ -973,7 +950,6 @@ class TemplateBlockPreviewInlineTestCase(TestCase):
 
 
 class MainSectionStyleTestCase(TestCase):
-    """Kiểm thử cấu hình style cho Main Section (Endpoint & Renderer)."""
     def setUp(self):
         self.client = APIClient()
         self.admin = User.objects.create_superuser(
@@ -1040,17 +1016,16 @@ class MainSectionStyleTestCase(TestCase):
         self.assertIsNotNone(pPr)
         spacing = pPr.find(f"{{{W_NS}}}spacing")
         self.assertIsNotNone(spacing)
-        self.assertEqual(spacing.get(f"{{{W_NS}}}before"), "360")  # 18 * 20
-        self.assertEqual(spacing.get(f"{{{W_NS}}}after"), "240")   # 12 * 20
+        self.assertEqual(spacing.get(f"{{{W_NS}}}before"), "360")
+        self.assertEqual(spacing.get(f"{{{W_NS}}}after"), "240")
 
-        # Check run size and italic
         r = p._p.find(f".//{{{W_NS}}}r")
         self.assertIsNotNone(r)
         rPr = r.find(f"{{{W_NS}}}rPr")
         self.assertIsNotNone(rPr)
         sz = rPr.find(f"{{{W_NS}}}sz")
         self.assertIsNotNone(sz)
-        self.assertEqual(sz.get(f"{{{W_NS}}}val"), "40")  # 20 * 2
+        self.assertEqual(sz.get(f"{{{W_NS}}}val"), "40")
         i_tag = rPr.find(f"{{{W_NS}}}i")
         self.assertIsNotNone(i_tag)
 
@@ -1144,39 +1119,6 @@ class TemplateLogoUploadTestCase(TestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertFalse(default_storage.exists(old_rel))
 
-    def test_upload_docx_overwrites_old_files(self):
-        from django.core.files.storage import default_storage
-        from django.core.files.uploadedfile import SimpleUploadedFile
-        from docx import Document
-
-        buf = io.BytesIO()
-        doc = Document()
-        doc.add_paragraph("Template sample")
-        doc.save(buf)
-        docx_bytes = buf.getvalue()
-
-        upload_url = f"/templates/{self.template.id}/upload-docx/"
-        res1 = self.client.post(
-            upload_url,
-            {"file": SimpleUploadedFile("sample.docx", docx_bytes, content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
-            format="multipart",
-        )
-        self.assertEqual(res1.status_code, status.HTTP_200_OK)
-        self.template.refresh_from_db()
-        old_raw = self.template.file.name
-        old_clean = self.template.file_clean.name
-
-        res2 = self.client.post(
-            upload_url,
-            {"file": SimpleUploadedFile("sample_v2.docx", docx_bytes, content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
-            format="multipart",
-        )
-        self.assertEqual(res2.status_code, status.HTTP_200_OK)
-        self.template.refresh_from_db()
-        self.assertNotEqual(self.template.file.name, old_raw)
-        self.assertFalse(default_storage.exists(old_raw))
-        self.assertFalse(default_storage.exists(old_clean))
-
     def test_clone_template_preserves_all_section_types_and_custom_items(self):
         from syllabuses.models import (
             AttributeGroup,
@@ -1257,7 +1199,6 @@ class BulkSpacingTestCase(TestCase):
             block_layout={},
         )
         self.url = f"/templates/{self.template.id}/bulk-spacing/"
-        self.rollback_url = f"/templates/{self.template.id}/rollback-bulk-spacing/"
 
         self.ms1 = TemplateMainSection.objects.create(
             template=self.template,
@@ -1386,13 +1327,7 @@ class BulkSpacingTestCase(TestCase):
         self.assertEqual(self.block2.style_config["content_style"]["font_name"], "Times New Roman")
         self.assertEqual(self.block2.style_config["content_style"]["alignment"], "JUSTIFY")
 
-        rollback_res = self.client.post(self.rollback_url)
-        self.assertEqual(rollback_res.status_code, status.HTTP_200_OK)
-        self.block2.refresh_from_db()
-        self.assertEqual(self.block2.style_config["content_style"]["font_name"], "Calibri")
-        self.assertNotIn("title_style", self.block2.style_config)
-
-    def test_bulk_reset_to_default_and_rollback(self):
+    def test_bulk_reset_to_default(self):
         self.block1.style_config = {
             "title_style": {"bold": True, "font_size_pt": 15},
             "content_style": {"font_name": "Arial", "line_spacing": 2.0},
@@ -1409,22 +1344,15 @@ class BulkSpacingTestCase(TestCase):
         self.block1.refresh_from_db()
         self.assertEqual(self.block1.style_config, {})
 
-        rollback_res = self.client.post(self.rollback_url)
-        self.assertEqual(rollback_res.status_code, status.HTTP_200_OK)
-        self.block1.refresh_from_db()
-        self.assertEqual(self.block1.style_config["title_style"]["font_size_pt"], 15)
-
 
 
 class TemplateBlockSyncServiceTestCase(TestCase):
-    """Bộ kiểm thử cho service đồng bộ TemplateSubSection sang TemplateBlock."""
     def setUp(self):
         self.template = TemplateSyllabus.objects.create(name="Template Test Sync", version="v1.0")
         self.main_sec = TemplateMainSection.objects.create(
             template=self.template, name="Phần I", code="MAIN_1", position=1
         )
     def test_sync_creates_blocks_for_custom_subsections(self):
-        """Kiểm tra khi thêm tiểu mục custom, service tự động tạo TemplateBlock tương ứng."""
         from services.template_block_sync_service import TemplateBlockSyncService
 
         sub1 = TemplateSubSection.objects.create(
@@ -1444,7 +1372,6 @@ class TemplateBlockSyncServiceTestCase(TestCase):
         self.assertIn("CUSTOM_TEXT_001", block.xml_template)
 
     def test_sync_updates_and_soft_deletes_orphans(self):
-        """Kiểm tra cập nhật tên block và soft-delete khi subsection bị xóa."""
         from services.template_block_sync_service import TemplateBlockSyncService
 
         sub1 = TemplateSubSection.objects.create(
@@ -1469,7 +1396,6 @@ class TemplateBlockSyncServiceTestCase(TestCase):
         self.assertFalse(orphaned_block.is_active)
 
     def test_flow_builder_to_style_editor_sync_and_save(self):
-        """Kiểm tra toàn bộ luồng: thêm mục ở builder -> block xuất hiện ở style editor -> lưu format thành công."""
         from syllabuses.serializer import TemplateSyllabusSerializer
         from rest_framework.test import APIClient
 
@@ -1524,7 +1450,6 @@ class TemplateBlockSyncServiceTestCase(TestCase):
         self.assertTrue(block.style_config.get("bold"))
 
     def test_sync_preserves_table_schema_and_selection_attribute_group(self):
-        """Kiểm tra sync bảo toàn table_schema và attribute_group_id trong block config."""
         from services.template_block_sync_service import TemplateBlockSyncService
         from syllabuses.models import TemplateTableSubSection, TemplateSelectionSubSection
 
@@ -1558,7 +1483,6 @@ class TemplateBlockSyncServiceTestCase(TestCase):
         self.assertEqual(sel_block.config.get("attribute_group_id"), 42)
 
     def test_table_init_preserves_columns_rows_and_first_column_header(self):
-        """Kiểm tra TableStrategy.init_syllabus_sub_section bảo toàn đầy đủ columns, rows và firstColumnHeader."""
         from syllabuses.models import (
             TemplateTableSubSection, TableSubSection, Syllabus, MainSection,
             Subject, Credit, Faculty, Lecturer, User
@@ -1611,7 +1535,6 @@ class TemplateBlockSyncServiceTestCase(TestCase):
         self.assertEqual(table_sub.data["rows"][1]["c2"], "Val 4")
 
     def test_table_serializer_fallback_to_template_rows(self):
-        """Kiểm tra TableSubSectionSerializer tự fallback sang template khi data['rows'] rỗng."""
         from syllabuses.models import (
             TemplateTableSubSection, TableSubSection, Syllabus, MainSection,
             Faculty, User, Lecturer, Credit, Subject
@@ -1659,20 +1582,20 @@ class TemplateBlockSyncServiceTestCase(TestCase):
         self.assertEqual(len(schema.get("rows", [])), 1)
         self.assertEqual(schema["rows"][0]["rowTitle"], "Hàng mẫu 1")
 
-    def test_shell_renderer_clears_stray_header_and_adds_page_number_footer(self):
-        doc = Document()
-        sec0 = doc.sections[0]
-        sec0.different_first_page_header_footer = True
-        sec0.header.is_linked_to_previous = False
-        sec0.header.paragraphs[0].text = "2"
-
+    def test_shell_renderer_creates_a4_document_with_margins_and_page_number_footer(self):
         renderer = ShellDocxRenderer()
-        with patch.object(renderer, "_load_shell_doc", return_value=doc):
-            rendered_io = renderer.render(template=self.template, syllabus=None)
+        rendered_io = renderer.render(template=self.template, syllabus=None)
 
         out_doc = Document(rendered_io)
         total_secs = len(out_doc.sections)
         self.assertGreaterEqual(total_secs, 1)
+        sec0 = out_doc.sections[0]
+        self.assertAlmostEqual(sec0.page_width.cm, 21.0, places=1)
+        self.assertAlmostEqual(sec0.page_height.cm, 29.7, places=1)
+        self.assertAlmostEqual(sec0.top_margin.cm, 2.22, places=2)
+        self.assertAlmostEqual(sec0.bottom_margin.cm, 2.54, places=2)
+        self.assertAlmostEqual(sec0.left_margin.cm, 2.54, places=2)
+        self.assertAlmostEqual(sec0.right_margin.cm, 1.91, places=2)
         for idx, sec in enumerate(out_doc.sections, start=1):
             self.assertFalse(sec.different_first_page_header_footer)
             header_texts = [p.text.strip() for p in sec.header.paragraphs if p.text.strip()]
@@ -1690,7 +1613,6 @@ class TemplateBlockSyncServiceTestCase(TestCase):
 
 
 class TemplateSyncGuardTestCase(TestCase):
-    """Kiểm tra chặn sync khi PUT /templates/{id}/ không thay đổi dữ liệu."""
 
     def setUp(self):
         from syllabuses.models import Faculty, Credit, Subject, TemplateMainSection, TemplateTextSubSection
@@ -1821,7 +1743,6 @@ class TemplateSyncGuardTestCase(TestCase):
 
 
 class SampleSyllabusPreviewTestCase(TestCase):
-    """Kiểm thử preview block và template sử dụng sample_syllabus.json độc lập với DB Syllabus."""
 
     def setUp(self):
         self.client = APIClient()
@@ -1937,7 +1858,7 @@ class SampleSyllabusPreviewTestCase(TestCase):
         self.client.force_authenticate(user=self.admin_user)
         resp = self.client.post(f"/templates/{self.template.id}/preview/", {}, format="json")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
-        self.assertIn("preview_url", resp.data)
+        self.assertTrue(resp.content.startswith(b"PK"))
 
     def test_style_config_patch_with_notify_triggers_notify_and_sync_when_active(self):
         from unittest.mock import patch

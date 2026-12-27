@@ -14,7 +14,6 @@ from handlers.table_renderer import render_dynamic_tables
 from syllabuses.models import Syllabus
 
 def int_to_roman(num):
-    """Chuyển đổi số nguyên dương sang chuỗi chữ số La Mã."""
     val = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
     syb = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
     roman_num = ''
@@ -50,7 +49,6 @@ class SyllabusDocxRenderer:
         }
 
     def _render_document_header(self):
-        """Render phần tiêu ngữ, hộp phụ lục và tiêu đề đầu tài liệu."""
 
         table = self.doc.add_table(rows=1, cols=1)
         table.alignment = WD_TABLE_ALIGNMENT.RIGHT
@@ -103,7 +101,6 @@ class SyllabusDocxRenderer:
 
     @staticmethod
     def _format_user_name(user, default: str) -> str:
-        """Ghép họ tên người dùng hoặc trả về giá trị mặc định."""
         if not user:
             return default
         last = (getattr(user, "last_name", "") or "").strip()
@@ -113,7 +110,6 @@ class SyllabusDocxRenderer:
 
     @staticmethod
     def _insert_sig_or_spaces(paragraph, cell, sig_path: str | None):
-        """Chèn ảnh chữ ký vào ô bảng hoặc tạo khoảng trống ký tên."""
         if sig_path and os.path.exists(sig_path):
             p_img = cell.add_paragraph()
             p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -124,7 +120,6 @@ class SyllabusDocxRenderer:
         paragraph.add_run("\n\n\n\n\n")
 
     def _render_document_footer(self):
-        """Render dòng ngày tháng ban hành và bảng chữ ký cuối trang."""
         self.doc.add_paragraph()
         d_text = "Thành phố Hồ Chí Minh, ngày ... tháng ... năm 202..."
         appr_date = getattr(self.syllabus, "approved_date", None)
@@ -142,7 +137,6 @@ class SyllabusDocxRenderer:
         self._render_footer_cells(table)
 
     def _render_footer_cells(self, table):
-        """Điền thông tin lãnh đạo khoa và giảng viên vào hai ô chữ ký."""
         from syllabuses.models import Lecturer
         leader = None
         if self.syllabus.approved_by and hasattr(self.syllabus.approved_by, 'lecturer_profile'):
@@ -172,7 +166,6 @@ class SyllabusDocxRenderer:
         self._populate_legacy_cell(table.cell(0, 1), "GIẢNG VIÊN BIÊN SOẠN\nACADEMIC\n", right_name, lec_sig)
 
     def _populate_legacy_cell(self, cell, title, name, sig_path):
-        """Điền chức danh, ghi chú, chữ ký và họ tên vào một ô chữ ký."""
         p = cell.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         r_title = p.add_run(title)
@@ -196,7 +189,6 @@ class SyllabusDocxRenderer:
             p_name.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
     def render(self):
-        """Render toàn bộ đề cương môn học ra luồng BytesIO định dạng DOCX."""
         self._render_document_header()
 
         for main_idx, main_sec in enumerate(self.syllabus.main_sections.all(), start=1):
@@ -229,15 +221,9 @@ class MasterTemplateRenderer:
         self.template_path = template_path
     @classmethod
     def get_all_available_tags(cls, template_id=None) -> dict:
-        """
-        Lấy danh mục thẻ từ Database để trả về cho giao diện React (Sidebar).
-        """
         return {"SCALAR": [], "TABLE_FIXED": [], "TABLE_DYNAMIC": []}
 
     def render(self, syllabus) -> io.BytesIO:
-        """
-        Pipeline render hoàn chỉnh (Không dùng SDT).
-        """
         mapper = SyllabusDataMapper(syllabus)
         data_context = mapper.build()
 
@@ -245,5 +231,4 @@ class MasterTemplateRenderer:
 
         render_dynamic_tables(doc, data_context)
 
-        # [docxtpl] Dùng helper chung render_docx_template() từ handlers/docx_utils.py.
         return render_docx_template(doc, data_context)

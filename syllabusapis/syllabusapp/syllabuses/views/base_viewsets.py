@@ -1,9 +1,8 @@
-"""Các Base ViewSet dùng chung để chuẩn hóa kế thừa và giới hạn đúng tập endpoint cần thiết."""
 from rest_framework import mixins, viewsets
 
 
 class ListOnlyViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """ViewSet chỉ mở endpoint GET danh sách (list)."""
+    pass
 
 
 class ListCreateViewSet(
@@ -11,7 +10,7 @@ class ListCreateViewSet(
     mixins.CreateModelMixin,
     viewsets.GenericViewSet,
 ):
-    """ViewSet chỉ mở endpoint GET danh sách (list) và POST tạo mới (create)."""
+    pass
 
 
 class CatalogCrudViewSet(
@@ -21,4 +20,4 @@ class CatalogCrudViewSet(
     mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    """ViewSet CRUD cho danh mục không mở endpoint GET chi tiết (retrieve)."""
+    pass

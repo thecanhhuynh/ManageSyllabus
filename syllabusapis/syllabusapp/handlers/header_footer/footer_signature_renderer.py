@@ -1,4 +1,3 @@
-"""Renderer khối Footer cuối tài liệu DOCX (dòng ngày ban hành + bảng chữ ký theo vai trò)."""
 import os
 import re
 from docx import Document
@@ -12,10 +11,8 @@ from .style_helpers import apply_line_style
 
 
 class FooterSignatureRenderer:
-    """Render dòng địa danh ngày tháng (hỗ trợ macro) và bảng chữ ký nhiều cột."""
 
     def render(self, doc: Document, config: dict | None = None, syllabus=None) -> None:
-        """Render dòng ngày ban hành và bảng chữ ký ở cuối nội dung tài liệu."""
         cfg = (
             config.get("footer")
             if isinstance(config, dict) and "footer" in config
@@ -25,7 +22,6 @@ class FooterSignatureRenderer:
         self.render_signature_table(doc, cfg, syllabus=syllabus)
 
     def render_date_line(self, doc: Document, config: dict, syllabus=None) -> None:
-        """Render dòng địa danh và ngày tháng ban hành căn phải cuối tài liệu."""
         date_cfg = config.get("date_line") or config.get("date_location")
         raw_text, style = "", {}
         if isinstance(date_cfg, dict):
@@ -49,7 +45,6 @@ class FooterSignatureRenderer:
 
     @staticmethod
     def format_date_text(raw_text: str, syllabus) -> str:
-        """Thay thế các thẻ ngày tháng hoặc ngày phê duyệt vào chuỗi mẫu."""
         d = getattr(syllabus, "approved_date", None) if syllabus else None
         if not d and syllabus and getattr(syllabus, "created_date", None):
             d = syllabus.created_date
@@ -84,7 +79,6 @@ class FooterSignatureRenderer:
         return raw_text
 
     def render_signature_table(self, doc: Document, config: dict, syllabus=None) -> None:
-        """Tạo bảng chữ ký nhiều cột và điền thông tin cho từng vai trò."""
         sig_cfg = config.get("signature_table", {})
         columns = sig_cfg.get("columns", []) if isinstance(sig_cfg, dict) else []
         col_count = max(2, len(columns))
@@ -103,7 +97,6 @@ class FooterSignatureRenderer:
 
     @staticmethod
     def get_user_display_name(user) -> str:
-        """Trả về họ tên đầy đủ hoặc username hiển thị của người dùng."""
         if not user:
             return ""
         last = (getattr(user, "last_name", "") or "").strip()
@@ -111,7 +104,6 @@ class FooterSignatureRenderer:
         return f"{last} {first}".strip() or (getattr(user, "username", "") or "").strip()
 
     def get_signature_cell_info(self, index: int, col_data: dict, syllabus) -> dict:
-        """Xác định thông tin chức danh, tên và chữ ký theo vai trò của cột."""
         role_key = (col_data.get("role_key") or "").lower().strip()
         if role_key == "faculty_dean" or (not role_key and index == 0):
             return self._get_faculty_leader_sig_info(col_data, syllabus)
@@ -124,7 +116,6 @@ class FooterSignatureRenderer:
         return self._get_lecturer_sig_info(col_data, syllabus)
 
     def _get_faculty_leader_sig_info(self, col_data: dict, syllabus) -> dict:
-        """Lấy thông tin chức danh, họ tên và chữ ký của lãnh đạo khoa."""
         fac_name = getattr(syllabus.faculty, "name", "Công nghệ Thông tin") if syllabus and syllabus.faculty else "Công nghệ Thông tin"
         clean_fac = fac_name[5:].strip() if fac_name.lower().startswith("khoa ") else fac_name.strip()
 
@@ -151,7 +142,6 @@ class FooterSignatureRenderer:
         }
 
     def _get_lecturer_sig_info(self, col_data: dict, syllabus) -> dict:
-        """Lấy thông tin chức danh, họ tên và chữ ký của giảng viên biên soạn."""
         lecturer = getattr(syllabus, "lecturer", None) if syllabus else None
         user = getattr(lecturer, "user", None) if lecturer else None
         user_name = self.get_user_display_name(user)
@@ -167,7 +157,6 @@ class FooterSignatureRenderer:
         }
 
     def _get_head_of_dept_sig_info(self, col_data: dict, syllabus) -> dict:
-        """Lấy thông tin chức danh, họ tên và chữ ký của trưởng bộ môn."""
         leader = self._resolve_head_of_dept(syllabus)
         user_name = self.get_user_display_name(getattr(leader, "user", None))
         def_name = user_name if user_name else col_data.get("name") or "Trưởng Bộ Môn"
@@ -183,7 +172,6 @@ class FooterSignatureRenderer:
 
     @staticmethod
     def _get_custom_sig_info(col_data: dict) -> dict:
-        """Trích xuất thông tin chức danh và tên từ cột chữ ký tùy chỉnh."""
         t_lines = col_data.get("title_lines") or []
         t1 = t_lines[0].get("text") if len(t_lines) > 0 else "CHỨC DANH"
         t2 = t_lines[1].get("text") if len(t_lines) > 1 else ""
@@ -198,7 +186,6 @@ class FooterSignatureRenderer:
 
     @staticmethod
     def _resolve_faculty_leader(syllabus):
-        """Tìm hồ sơ lãnh đạo khoa phê duyệt hoặc trưởng/phó khoa của đề cương."""
         if not syllabus:
             return None
         if syllabus.approved_by and hasattr(syllabus.approved_by, "lecturer_profile"):
@@ -212,7 +199,6 @@ class FooterSignatureRenderer:
 
     @staticmethod
     def _resolve_head_of_dept(syllabus):
-        """Tìm hồ sơ trưởng bộ môn thuộc khoa của đề cương."""
         if not syllabus or not syllabus.faculty:
             return None
         from syllabuses.models import Lecturer
@@ -220,7 +206,6 @@ class FooterSignatureRenderer:
 
     @staticmethod
     def get_sig_img_path(lecturer, check_approved: bool, syllabus=None, role: str = None) -> str | None:
-        """Tìm đường dẫn ảnh chữ ký từ snapshot đã ký hoặc hồ sơ giảng viên."""
         if check_approved and syllabus and not syllabus.is_approved:
             return None
         if syllabus and role:
@@ -254,7 +239,6 @@ class FooterSignatureRenderer:
         sig_img_path: str | None = None,
         has_syllabus: bool = False,
     ) -> None:
-        """Điền viền nét đứt, chức danh, ghi chú, ảnh chữ ký và tên vào ô."""
         dashed_border = (
             f'<w:tcBorders {nsdecls("w")}>'
             f'<w:top w:val="dashed" w:sz="4" w:space="0" w:color="AAAAAA"/>'
@@ -302,7 +286,6 @@ class FooterSignatureRenderer:
     def extract_titles_with_styles(
         col_data: dict, def1: str, def2: str
     ) -> tuple[tuple[str, dict], tuple[str, dict]]:
-        """Tách hai dòng chức danh kèm style, luôn ưu tiên text chuyên viên đã cấu hình."""
         title_lines = col_data.get("title_lines", [])
         t1, s1 = def1, {}
         t2, s2 = def2, {}

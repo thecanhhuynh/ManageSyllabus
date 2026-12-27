@@ -1,4 +1,3 @@
-"""Serializers dữ liệu tham chiếu đề cương (CLO/PLO, Đánh giá, Học liệu, Kế hoạch giảng dạy)."""
 from rest_framework import serializers
 from syllabuses.models import (
     Assessment,

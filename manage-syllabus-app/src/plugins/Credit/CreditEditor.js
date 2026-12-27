@@ -32,10 +32,6 @@ const STANDARD_FIELDS = [
 const EMPTY_OBJECT = {};
 const EMPTY_ARRAY = [];
 
-/**
- * Trình chỉnh sửa thông tin tín chỉ học phần (tự tính tổng tín chỉ từ lý thuyết và thực hành),
- * hỗ trợ cột tùy biến và cảnh báo khi tổng số tín chỉ không lớn hơn 0.
- */
 const CreditEditor = ({item}) => {
   const creditData = useSyllabusStore(
     (state) => state.localBlocks[item.code]?.data?.reference_data || EMPTY_OBJECT,
@@ -168,7 +164,6 @@ const CreditEditor = ({item}) => {
 
   return (
     <div className="credit-stat-container w-full">
-      {/* 4 CHỈ SỐ CỐT LÕI (Loại bỏ khung xám thừa, hiển thị trực tiếp và tinh gọn trên nền card) */}
       <Row
         align="stretch"
         className="w-full flex-nowrap m-0 py-2"
@@ -176,7 +171,6 @@ const CreditEditor = ({item}) => {
         {STANDARD_FIELDS.map(renderStandardField)}
       </Row>
 
-      {/* CÁC CỘT TÙY BIẾN */}
       {creditCustomCols.length > 0 && (
         <div className="mt-3 pt-3 border-t border-gray-200/60">
           <div className="flex items-center justify-between mb-2">

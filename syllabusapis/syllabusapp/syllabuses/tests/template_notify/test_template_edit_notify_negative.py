@@ -5,7 +5,6 @@ from syllabuses.models import CustomColumn, TemplateSyllabus, User
 
 
 class TemplateEditNotifyUnitNegativeTestCase(TestCase):
-    """Unit tests negative cho giới hạn CustomColumn, style-config, SSE auth và RBAC."""
 
     def setUp(self):
         self.specialist = User.objects.create_user(

@@ -1,9 +1,6 @@
 import React from "react";
 import { Modal, Form, Input, Button } from "antd";
 
-/**
- * Modal thêm một Phần lớn (Main Section) mới vào cuối biểu mẫu đề cương.
- */
 const AddMainSectionModal = ({ open, onClose, onAddSection, nextPosition }) => {
   const [form] = Form.useForm();
 

@@ -1,4 +1,3 @@
-"""Views danh mục đào tạo (Khoa, Ngành, Môn học, CTĐT, Học liệu, Thuộc tính)."""
 from django.db.models import Q
 from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404
@@ -71,7 +70,6 @@ class FacultyView(CachedCatalogMixin, CatalogCrudViewSet):
     cache_timeout = 600
 
     def get_permissions(self):
-        """Yêu cầu quyền Admin khi thay đổi dữ liệu khoa, còn lại chỉ cần đăng nhập."""
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
             return [perms.IsAdmin()]
         return [permissions.IsAuthenticated()]
@@ -83,7 +81,6 @@ class SubjectView(CatalogCrudViewSet):
     pagination_class = SubjectsPagination
 
     def get_permissions(self):
-        """Yêu cầu quyền Admin khi thay đổi môn học, còn lại chỉ cần đăng nhập."""
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
             return [perms.IsAdmin()]
         return [permissions.IsAuthenticated()]
@@ -102,7 +99,6 @@ class MajorView(CachedCatalogMixin, CatalogCrudViewSet):
     cache_timeout = 600
 
     def create(self, request, *args, **kwargs):
-        """Tạo mới chuyên ngành đào tạo sau khi xác thực dữ liệu."""
         serializer = self.get_serializer(data=request.data)
         if serializer.is_valid():
             serializer.save()
@@ -111,7 +107,6 @@ class MajorView(CachedCatalogMixin, CatalogCrudViewSet):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def update(self, request, *args, **kwargs):
-        """Cập nhật thông tin chuyên ngành đào tạo."""
         instance = self.get_object()
         serializer = self.get_serializer(
             instance,
@@ -134,14 +129,12 @@ class TrainingProgramView(CatalogCrudViewSet):
     filterset_class = TrainingProgramFilter
 
     def get_permissions(self):
-        """Yêu cầu quyền Admin khi thay đổi CTĐT, còn lại chỉ cần đăng nhập."""
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
             return [perms.IsAdmin()]
         return [permissions.IsAuthenticated()]
 
     @action(detail=True, methods=['get'], url_path="syllabuses")
     def get_program_syllabuses(self, request, pk=None):
-        """Lấy danh sách đề cương thuộc CTĐT có lọc quyền và tìm kiếm."""
         user = self.request.user
         program = get_object_or_404(TrainingProgram, pk=pk)
         syllabuses = Syllabus.objects.filter(
@@ -193,14 +186,12 @@ class AttributeGroupView(CachedCatalogMixin, viewsets.ModelViewSet):
     cache_timeout = 900
 
     def get_permissions(self):
-        """Cho phép đăng nhập xem nhóm thuộc tính, quản trị viên mới được sửa."""
         if self.action in ['list', 'retrieve']:
             return [permissions.IsAuthenticated()]
         return [(perms.IsAdmin | perms.IsSpecialist)()]
 
     @staticmethod
     def _extract_initial_values(raw_values):
-        """Chuẩn hóa và loại bỏ trùng lặp danh sách giá trị khởi tạo."""
         if not isinstance(raw_values, list):
             return []
         result = []
@@ -214,7 +205,6 @@ class AttributeGroupView(CachedCatalogMixin, viewsets.ModelViewSet):
         return result
 
     def create(self, request, *args, **kwargs):
-        """Tạo mới nhóm thuộc tính kèm danh sách giá trị khởi tạo (bắt buộc >= 1)."""
         name = request.data.get('name', '').strip()
         if not name:
             return Response({'err_msg': 'Tên nhóm danh mục không được để trống.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -237,7 +227,6 @@ class AttributeGroupView(CachedCatalogMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='values')
     def add_value(self, request, pk=None):
-        """Thêm một giá trị mới vào nhóm thuộc tính."""
         group = self.get_object()
         val_name = str(request.data.get('name_value') or request.data.get('name') or '').strip()
         if not val_name:
@@ -252,7 +241,6 @@ class AttributeGroupView(CachedCatalogMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=['patch', 'delete'], url_path=r'values/(?P<val_id>\d+)')
     def manage_value(self, request, pk=None, val_id=None):
-        """Đổi tên hoặc xóa một giá trị thuộc nhóm thuộc tính."""
         group = self.get_object()
         val = AttributeValue.objects.filter(attribute_group=group, id=val_id).first()
         if not val:
@@ -291,13 +279,11 @@ class ProgrammeLearningOutcomeView(CachedCatalogMixin, CatalogCrudViewSet):
     cache_timeout = 600
 
     def get_permissions(self):
-        """Yêu cầu quyền Admin khi thay đổi PLO, còn lại chỉ cần đăng nhập."""
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
             return [perms.IsAdmin()]
         return [permissions.IsAuthenticated()]
 
     def get_queryset(self):
-        """Trả về danh sách PLO sắp xếp tự nhiên theo độ dài và tên."""
         return ProgrammeLearningOutcome.objects.annotate(
             name_len=Length('name')
         ).order_by('name_len', 'name')

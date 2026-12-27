@@ -1,4 +1,3 @@
-"""Package con quản lý cấu trúc, custom columns, độ rộng và nhãn bảng DOCX."""
 from .custom_column_strategies import (
     CREDIT_NUMERIC_COLUMN_TYPES,
     NESTED_TABLES,

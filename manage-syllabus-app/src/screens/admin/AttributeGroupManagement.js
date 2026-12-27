@@ -23,10 +23,6 @@ import CleanInput from "../../components/common/CleanInput";
 import { cleanWhitespace } from "../../utils/stringUtils";
 import { getApiErrorMessage, getApiSuccessMessage } from "../../utils/apiMessage";
 
-/**
- * Trang quản lý nhóm danh mục lựa chọn (Attribute Group) và các giá trị tùy chọn con
- * theo bố cục Master-Detail 2 cột (Figma Screen 19B).
- */
 const AttributeGroupManagement = () => {
   const { isSpecialist, homeRoute } = useAuth();
   const location = useLocation();
@@ -297,7 +293,6 @@ const AttributeGroupManagement = () => {
 
   return (
     <div className="w-full pb-8">
-      {/* Page Header matching Figma 19B */}
       <div className="flex flex-wrap items-start justify-between gap-4 mb-[20px]">
         <div className="flex items-start gap-2.5">
           {isSpecialistView && (
@@ -328,10 +323,8 @@ const AttributeGroupManagement = () => {
         </Button>
       </div>
 
-      {/* Master-Detail 2-Column Split */}
       <Spin spinning={loading}>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-[20px] items-start">
-          {/* LEFT PANEL: Danh sách nhóm */}
           <div className="lg:col-span-5 bg-white border border-[#e2e8f0] rounded-[12px] p-4 flex flex-col gap-3">
             <CleanInput
               placeholder="Tìm kiếm nhóm danh mục..."
@@ -416,7 +409,6 @@ const AttributeGroupManagement = () => {
             )}
           </div>
 
-          {/* RIGHT PANEL: Chi tiết & Quản lý giá trị inline */}
           <div className="lg:col-span-7 bg-white border-[1.5px] border-[#1890ff] rounded-[12px] p-[20px] flex flex-col gap-4">
             {!selectedGroup ? (
               <div className="py-16">
@@ -461,7 +453,6 @@ const AttributeGroupManagement = () => {
                   </div>
                 </div>
 
-                {/* Quick-Add Value Bar */}
                 <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] p-2.5 flex items-center gap-2.5">
                   <CleanInput
                     placeholder="Nhập giá trị mới (VD: Kiến thức thực tập tốt nghiệp)..."
@@ -481,7 +472,6 @@ const AttributeGroupManagement = () => {
                   </Button>
                 </div>
 
-                {/* Numbered Values List */}
                 {selectedValues.length === 0 ? (
                   <div className="py-10 bg-[#f8fafc] rounded-[10px] border border-dashed border-[#cbd5e1]">
                     <Empty
@@ -585,7 +575,6 @@ const AttributeGroupManagement = () => {
         </div>
       </Spin>
 
-      {/* Modal Tạo mới / Đổi tên nhóm */}
       <Modal
         title={
           <span className="text-[18px] font-bold text-[#1f2937]">

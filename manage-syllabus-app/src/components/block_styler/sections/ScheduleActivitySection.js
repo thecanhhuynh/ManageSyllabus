@@ -24,9 +24,6 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-/**
- * Dòng hoạt động giảng dạy có hỗ trợ kéo thả sắp xếp, đổi tên trực tiếp và xóa.
- */
 const SortableActivityRow = ({
   sortableId,
   item,

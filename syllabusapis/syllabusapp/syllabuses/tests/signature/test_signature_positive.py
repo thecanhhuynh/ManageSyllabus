@@ -259,12 +259,8 @@ class DigitalSignatureTestCase(TestCase):
             "signature_image": sample_b64
         }, format="json")
         self.assertEqual(res.status_code, 200)
+        self.assertEqual(self.syllabus.signatures.count(), 1)
 
-        res_list = client.get(f"/syllabuses/{self.syllabus.id}/signatures/")
-        self.assertEqual(res_list.status_code, 200)
-        self.assertEqual(len(res_list.data), 1)
-
-        # Dean signs
         client.force_authenticate(user=self.user_dean)
         res_dean = client.post(f"/syllabuses/{self.syllabus.id}/sign/", {
             "role": "faculty_dean",
@@ -309,12 +305,10 @@ class DigitalSignatureTestCase(TestCase):
         self.syllabus.approved_by = self.user_dean
         self.syllabus.save()
 
-        # Non-leader cannot unapprove
         client.force_authenticate(user=self.user_gv)
         res_fail = client.post(f"/syllabuses/{self.syllabus.id}/unapprove/")
         self.assertEqual(res_fail.status_code, 403)
 
-        # Faculty leader can unapprove
         client.force_authenticate(user=self.user_dean)
         res_ok = client.post(f"/syllabuses/{self.syllabus.id}/unapprove/")
         self.assertEqual(res_ok.status_code, 200)
@@ -372,14 +366,12 @@ class DigitalSignatureTestCase(TestCase):
         cell_leader = sig_tbl.rows[0].cells[0]
         cell_lec = sig_tbl.rows[0].cells[1]
 
-        # Leader cell keeps custom title, binds real signer name and digital signature image
         self.assertIn("Trương Hoàng Vinh", cell_leader.text)
         self.assertNotIn("Dummy Specialist 1", cell_leader.text)
         self.assertIn("OLD TITLE 1", cell_leader.text)
         leader_pics = [r for p in cell_leader.paragraphs for r in p.runs if r._r.xpath('.//a:blip/@r:embed')]
         self.assertTrue(len(leader_pics) >= 1)
 
-        # Lecturer cell keeps custom title, binds real lecturer name and digital signature image
         self.assertIn("Dương Hữu Thành", cell_lec.text)
         self.assertNotIn("Dummy Specialist 2", cell_lec.text)
         self.assertIn("OLD TITLE 2", cell_lec.text)
@@ -416,7 +408,6 @@ class DigitalSignatureTestCase(TestCase):
 
     def test_export_docx_api_endpoint(self):
         client = APIClient()
-        # 1. Unapproved -> 400
         self.syllabus.status = "Draft"
         self.syllabus.approved_by = None
         self.syllabus.save()
@@ -424,7 +415,6 @@ class DigitalSignatureTestCase(TestCase):
         res_unapproved = client.get(f"/export-syllabus/{self.syllabus.id}/")
         self.assertEqual(res_unapproved.status_code, 400)
 
-        # 2. Approved -> 200
         self.syllabus.status = "Approved"
         self.syllabus.approved_by = self.user_dean
         self.syllabus.save()
@@ -438,11 +428,9 @@ class DigitalSignatureTestCase(TestCase):
 
     def test_anti_self_approval_br04(self):
         from services.signature_service import SignatureService
-        # Assign lecturer of syllabus to dean
         self.syllabus.lecturer = self.lecturer_dean
         self.syllabus.save()
 
-        # Dean cannot sign as dean for their own syllabus
         allowed, err = SignatureService.can_sign(self.user_dean, self.syllabus, "faculty_dean")
         self.assertFalse(allowed)
         self.assertIn("BR-04", err)
@@ -458,16 +446,13 @@ class DigitalSignatureTestCase(TestCase):
         client = APIClient()
         client.force_authenticate(user=self.user_dean)
 
-        # Ensure syllabus is authored by lecturer_gv
         self.syllabus.lecturer = self.lecturer_gv
         self.syllabus.save()
 
-        # 1. No teaching session & no assessment -> 400
         res = client.post(f"/syllabuses/{self.syllabus.id}/approve/")
         self.assertEqual(res.status_code, 400)
         self.assertIn("Kế hoạch giảng dạy", res.data.get("error", ""))
 
-        # Create teaching session
         sg, _ = ScheduleGroup.objects.get_or_create(name="Lý thuyết")
         TeachingSession.objects.create(
             syllabus=self.syllabus,
@@ -476,12 +461,10 @@ class DigitalSignatureTestCase(TestCase):
             content="Nội dung buổi 1"
         )
 
-        # Still missing Assessment -> 400
         res2 = client.post(f"/syllabuses/{self.syllabus.id}/approve/")
         self.assertEqual(res2.status_code, 400)
         self.assertIn("Phương pháp đánh giá", res2.data.get("error", ""))
 
-        # Create assessment without method (weight = 0) -> 400
         ta, _ = TypeAssessment.objects.get_or_create(name="Đánh giá quá trình")
         assessment = Assessment.objects.create(
             syllabus=self.syllabus,
@@ -491,19 +474,16 @@ class DigitalSignatureTestCase(TestCase):
         self.assertEqual(res3.status_code, 400)
         self.assertIn("BR-02", res3.data.get("error", ""))
 
-        # Create method with weight 100
         Method.objects.create(
             assessment=assessment,
             name="Thi cuối kỳ",
             weight=100
         )
 
-        # Still missing Lecturer Signature -> 400
         res4 = client.post(f"/syllabuses/{self.syllabus.id}/approve/")
         self.assertEqual(res4.status_code, 400)
         self.assertIn("chưa ký số", res4.data.get("error", ""))
 
-        # Add Lecturer Signature
         SyllabusSignature.objects.create(
             syllabus=self.syllabus,
             signer=self.user_gv,
@@ -512,7 +492,6 @@ class DigitalSignatureTestCase(TestCase):
             status=SyllabusSignature.SignatureStatus.SIGNED,
         )
 
-        # Now approve succeeds -> 200
         res5 = client.post(f"/syllabuses/{self.syllabus.id}/approve/")
         self.assertEqual(res5.status_code, 200)
         self.syllabus.refresh_from_db()
@@ -520,7 +499,6 @@ class DigitalSignatureTestCase(TestCase):
 
     def test_bulk_update_deadlines_duration_minimum(self):
         client = APIClient()
-        # Admin or specialist is needed
         admin_user = User.objects.create_superuser(
             username="admin_test_dl",
             password="AdminPassword123!",
@@ -528,7 +506,6 @@ class DigitalSignatureTestCase(TestCase):
         )
         client.force_authenticate(user=admin_user)
 
-        # < 3 days -> 400
         res_fail = client.patch("/syllabuses/bulk-update-deadlines/", {
             "ids": [self.syllabus.id],
             "start_date": "2026-11-10T08:00:00",
@@ -537,7 +514,6 @@ class DigitalSignatureTestCase(TestCase):
         self.assertEqual(res_fail.status_code, 400)
         self.assertIn("BR-03", res_fail.data.get("err_msg", ""))
 
-        # >= 3 days -> 200
         res_ok = client.patch("/syllabuses/bulk-update-deadlines/", {
             "ids": [self.syllabus.id],
             "start_date": "2026-11-10T08:00:00",
@@ -549,7 +525,6 @@ class DigitalSignatureTestCase(TestCase):
         client = APIClient()
         client.force_authenticate(user=self.user_gv)
 
-        # 1. Wrong old password -> 400
         res1 = client.post("/users/change-password/", {
             "old_password": "WrongPassword123!",
             "new_password": "NewValidPassword123!"
@@ -557,7 +532,6 @@ class DigitalSignatureTestCase(TestCase):
         self.assertEqual(res1.status_code, 400)
         self.assertIn("không chính xác", res1.data.get("error", ""))
 
-        # 2. Same password -> 400
         res2 = client.post("/users/change-password/", {
             "old_password": "password",
             "new_password": "password"
@@ -565,14 +539,12 @@ class DigitalSignatureTestCase(TestCase):
         self.assertEqual(res2.status_code, 400)
         self.assertIn("trùng", res2.data.get("error", ""))
 
-        # 3. Success -> 200
         res3 = client.post("/users/change-password/", {
             "old_password": "password",
             "new_password": "NewStrongPass123!"
         }, format="json")
         self.assertEqual(res3.status_code, 200)
 
-        # Verify password changed
         self.user_gv.refresh_from_db()
         self.assertTrue(self.user_gv.check_password("NewStrongPass123!"))
 
@@ -581,7 +553,6 @@ class DigitalSignatureTestCase(TestCase):
         from rest_framework.exceptions import ValidationError
         from unittest.mock import MagicMock
 
-        # Non-admin request context
         mock_request = MagicMock()
         mock_request.user = self.user_gv
 
@@ -624,32 +595,9 @@ class DigitalSignatureTestCase(TestCase):
         self.assertFalse(serializer.is_valid())
         self.assertIn("academic_year", serializer.errors)
 
-    def test_upload_docx_security_validation(self):
-        from django.core.files.uploadedfile import SimpleUploadedFile
-        client = APIClient()
-        admin_user = User.objects.create_superuser(
-            username="admin_docx_test",
-            email="admin_docx@test.com",
-            password="password"
-        )
-        client.force_authenticate(user=admin_user)
-
-        # 1. Bad zip file
-        bad_file = SimpleUploadedFile("test.docx", b"not a zip file", content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-        res = client.post(f"/templates/{self.template.id}/upload-docx/", {"file": bad_file}, format="multipart")
-        self.assertEqual(res.status_code, 400)
-        self.assertIn("không phải là file DOCX hợp lệ", res.data.get("error", ""))
-
-        # 2. Non-docx file extension
-        txt_file = SimpleUploadedFile("test.txt", b"plain text", content_type="text/plain")
-        res2 = client.post(f"/templates/{self.template.id}/upload-docx/", {"file": txt_file}, format="multipart")
-        self.assertEqual(res2.status_code, 400)
-        self.assertIn(".docx", res2.data.get("error", ""))
-
 
 
 class HeaderFooterSignatureIntegrationTestCase(TestCase):
-    """Kiểm thử tích hợp HeaderFooterRenderer và hệ thống Chữ ký điện tử."""
     def setUp(self):
         from handlers.header_footer_renderer import HeaderFooterRenderer
         self.renderer = HeaderFooterRenderer()
@@ -729,7 +677,6 @@ class HeaderFooterSignatureIntegrationTestCase(TestCase):
     def test_validate_date_line(self):
         from handlers.header_footer_validator import validate_date_line
 
-        # Hợp lệ
         ok, _ = validate_date_line("TP.HCM, ngày {DD} tháng {MM} năm {YYYY}")
         self.assertTrue(ok)
         ok, _ = validate_date_line("{DD}/{MM}/{YYYY}")
@@ -737,21 +684,17 @@ class HeaderFooterSignatureIntegrationTestCase(TestCase):
         ok, _ = validate_date_line("")
         self.assertTrue(ok)
 
-        # Thiếu mốc
         ok, err = validate_date_line("Ngày {DD} tháng {MM}")
         self.assertFalse(ok)
         self.assertIn("{YYYY}", err)
 
-        # Cú pháp ngoặc sai
         ok, err = validate_date_line("Ngày {DD tháng {MM} năm {YYYY}")
         self.assertFalse(ok)
 
-        # Thẻ lạ không hợp lệ
         ok, err = validate_date_line("Ngày {DD} tháng {MM} năm {YY}")
         self.assertFalse(ok)
         self.assertIn("{YY}", err)
 
-        # Trùng lặp thẻ
         ok, err = validate_date_line("Ngày {DD} {DD} tháng {MM} năm {YYYY}")
         self.assertFalse(ok)
         self.assertIn("DD", err)

@@ -127,9 +127,6 @@ export const normalizeHeaderConfig = (raw = {}) => {
   };
 };
 
-/**
- * Chuẩn hóa cấu hình Footer từ dữ liệu API về cấu trúc thống nhất gồm date_line và signature_table.
- */
 export const normalizeFooterConfig = (raw = {}) => {
   const f = raw?.footer || raw || {};
   let dateLine = f.date_line || f.date_location;
@@ -181,9 +178,6 @@ export const normalizeFooterConfig = (raw = {}) => {
   };
 };
 
-/**
- * Chuyển đổi đường dẫn tương đối của media/logo sang URL đầy đủ theo REACT_APP_BASE_URL.
- */
 export const getMediaUrl = (url) => {
   if (!url) return "";
   if (

@@ -28,9 +28,6 @@ import StatusTag from "../../components/common/StatusTag";
 import {cleanFormData} from "../../utils/stringUtils";
 import LazySelect from "../../components/common/LazySelect";
 
-/**
- * Màn hình quản lý danh sách biểu mẫu đề cương theo thiết kế Figma (10 - Quản lý Biểu mẫu & Panel Nguồn tạo).
- */
 const TemplateManagement = () => {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(false);
