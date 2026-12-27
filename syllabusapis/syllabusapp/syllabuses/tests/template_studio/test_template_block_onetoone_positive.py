@@ -1,7 +1,7 @@
 from django.test import TestCase
 
 from handlers.preview_builder import PreviewBuilder
-from services.template_block_sync_service import TemplateBlockSyncService
+from services.template.template_block_sync_service import TemplateBlockSyncService
 from syllabuses.models import (
     TemplateBlock,
     TemplateMainSection,

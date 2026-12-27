@@ -1,12 +1,13 @@
+import asyncio
 import logging
+import time
 
-from services.redis_client import get_redis_client
+from asgiref.sync import sync_to_async
+from django.conf import settings
 from django.http import (
     HttpResponse,
     StreamingHttpResponse,
 )
-
-logger = logging.getLogger(__name__)
 from rest_framework import (
     permissions,
     status,
@@ -14,29 +15,35 @@ from rest_framework import (
 )
 from rest_framework.decorators import action
 from rest_framework.response import Response
+
+from services.realtime.sse_broker import format_sse_frame, sse_broker
+from services.realtime.sse_metrics import (
+    SSE_ACTIVE_CONNECTIONS,
+    SSE_CONNECTION_DURATION_SECONDS,
+    record_connection_attempt,
+    render_prometheus_metrics,
+)
 from syllabuses.models import Notification
-from syllabuses.paginators import NotificationPagination
+from syllabuses.core.paginators import NotificationPagination
 from syllabuses.serializer import NotificationSerializer
+
+logger = logging.getLogger(__name__)
 
 
 def _authenticate_sse_request(request):
-    from oauth2_provider.contrib.rest_framework import OAuth2Authentication
-    from oauth2_provider.models import AccessToken
+    from services.auth.token_auth_cache import (
+        CachedOAuth2Authentication,
+        TokenAuthCacheService,
+    )
 
-    auth_result = OAuth2Authentication().authenticate(request)
+    auth_result = CachedOAuth2Authentication().authenticate(request)
     if auth_result and auth_result[0] and auth_result[0].is_active:
         return auth_result[0]
 
-    raw_token = request.GET.get('token', '').strip()
+    raw_token = request.GET.get("token", "").strip()
     if not raw_token:
         return None
-
-    access_token = AccessToken.objects.select_related('user').filter(token=raw_token).first()
-    if not access_token or not access_token.is_valid():
-        return None
-    if not access_token.user or not access_token.user.is_active:
-        return None
-    return access_token.user
+    return TokenAuthCacheService.resolve_token_user(raw_token)
 
 
 class NotificationView(viewsets.GenericViewSet):
@@ -79,34 +86,85 @@ class NotificationView(viewsets.GenericViewSet):
         return Response({'updated_count': updated, 'unread_count': 0}, status=status.HTTP_200_OK)
 
 
-def sse_sync_stream(request):
-    user = _authenticate_sse_request(request)
+class _ManagedSseStream:
+    def __init__(self, user_id: int, channels: tuple[str, ...], queue: asyncio.Queue):
+        self._user_id = user_id
+        self._channels = channels
+        self._queue = queue
+        self._started_at = time.monotonic()
+        self._heartbeat_sec = getattr(settings, "SSE_HEARTBEAT_SECONDS", 20.0)
+        self._connected_sent = False
+        self._released = False
+        SSE_ACTIVE_CONNECTIONS.inc()
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self) -> str:
+        if self._released:
+            raise StopAsyncIteration
+        if not self._connected_sent:
+            self._connected_sent = True
+            return ": connected\n\n"
+        try:
+            _, raw_data = await asyncio.wait_for(
+                self._queue.get(), timeout=self._heartbeat_sec
+            )
+            return format_sse_frame(raw_data)
+        except asyncio.TimeoutError:
+            return ": keep-alive\n\n"
+        except asyncio.CancelledError:
+            await self.aclose()
+            raise StopAsyncIteration
+
+    async def aclose(self) -> None:
+        if self._released:
+            return
+        self._released = True
+        SSE_ACTIVE_CONNECTIONS.dec()
+        SSE_CONNECTION_DURATION_SECONDS.observe(time.monotonic() - self._started_at)
+        await sse_broker.unsubscribe(self._user_id, self._channels, self._queue)
+
+    def close(self) -> None:
+        if self._released:
+            return
+        self._released = True
+        SSE_ACTIVE_CONNECTIONS.dec()
+        SSE_CONNECTION_DURATION_SECONDS.observe(time.monotonic() - self._started_at)
+        try:
+            loop = asyncio.get_running_loop()
+            loop.create_task(
+                sse_broker.unsubscribe(self._user_id, self._channels, self._queue)
+            )
+        except RuntimeError:
+            pass
+
+
+async def sse_sync_stream(request):
+    user = await sync_to_async(_authenticate_sse_request)(request)
     if not user:
+        record_connection_attempt("rejected_auth")
         return HttpResponse("Unauthorized", status=401)
 
-    user_channel = f"user_notify:{user.id}"
+    channels = ("syllabus_sync_channel", "template_style_channel", f"user_notify:{user.id}")
+    queue = await sse_broker.subscribe(user.id, channels)
+    if queue is None:
+        record_connection_attempt("rejected_limit")
+        return HttpResponse("Too Many SSE Connections", status=429)
 
-    def event_stream():
-        pubsub = None
-        try:
-            r = get_redis_client()
-            pubsub = r.pubsub()
-            pubsub.subscribe('syllabus_sync_channel', 'template_style_channel', user_channel)
-
-            for message in pubsub.listen():
-                if message['type'] == 'message':
-                    yield f"data: {message['data'].decode('utf-8')}\n\n"
-        except Exception as err:
-            logger.warning("SSE Redis connection unavailable: %s", err)
-            yield ": redis-unavailable\n\n"
-        finally:
-            if pubsub is not None:
-                try:
-                    pubsub.close()
-                except Exception:
-                    pass
-
-    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
-    response['Cache-Control'] = 'no-cache'
-    response['X-Accel-Buffering'] = 'no'
+    record_connection_attempt("accepted")
+    response = StreamingHttpResponse(
+        _ManagedSseStream(user.id, channels, queue),
+        content_type="text/event-stream",
+    )
+    response["Cache-Control"] = "no-cache"
+    response["X-Accel-Buffering"] = "no"
     return response
+
+
+def prometheus_metrics_view(request):
+    """Xuất Prometheus metrics nội bộ phục vụ giám sát hiệu năng."""
+    if not getattr(settings, "METRICS_ENABLED", True):
+        return HttpResponse("Metrics disabled", status=404)
+    payload, content_type = render_prometheus_metrics()
+    return HttpResponse(payload, content_type=content_type)

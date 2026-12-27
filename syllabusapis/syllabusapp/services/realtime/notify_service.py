@@ -1,7 +1,10 @@
 import json
+import time
+import uuid
 from datetime import datetime, timezone
 
-from services.redis_client import get_redis_client
+from services.cache.redis_client import get_redis_client
+from services.realtime.sse_metrics import observe_publish_latency, record_event_dropped
 
 _redis_client = get_redis_client()
 
@@ -27,11 +30,14 @@ class NotifyService:
         template_name: str,
         label_overrides: dict | None = None,
     ) -> dict:
+        now_iso = datetime.now(tz=timezone.utc).isoformat()
         payload = {
+            'event_id': str(uuid.uuid4()),
             'action': 'style_updated',
             'template_id': template_id,
             'template_name': template_name,
-            'updated_at': datetime.now(tz=timezone.utc).isoformat(),
+            'updated_at': now_iso,
+            'emitted_at': now_iso,
         }
         if label_overrides:
             payload['label_overrides'] = label_overrides
@@ -57,8 +63,14 @@ class NotifyService:
             return []
 
         created = Notification.objects.bulk_create(objects)
-        for notif in created:
-            cls._publish_user_notification(notif)
+        messages = [
+            (
+                f'{USER_NOTIFY_CHANNEL_PREFIX}{notif.recipient_id}',
+                cls._build_user_notification_payload(notif),
+            )
+            for notif in created
+        ]
+        cls._publish_batch_safe(messages)
         return created
 
     @classmethod
@@ -217,23 +229,52 @@ class NotifyService:
         return cls.notify_users(items=items)
 
 
-    @classmethod
-    def _publish_user_notification(cls, notif) -> None:
-        payload = {
+    @staticmethod
+    def _build_user_notification_payload(notif) -> dict:
+        now_iso = datetime.now(tz=timezone.utc).isoformat()
+        return {
+            'event_id': str(uuid.uuid4()),
             'action': 'user_notification',
+            'emitted_at': now_iso,
             'notification': {
                 'id': notif.id,
                 'message': notif.message,
                 'redirect_url': notif.redirect_url,
                 'is_read': notif.is_read,
-                'created_at': notif.created_at.isoformat() if notif.created_at else datetime.now(tz=timezone.utc).isoformat(),
+                'created_at': notif.created_at.isoformat() if notif.created_at else now_iso,
             },
         }
+
+    @classmethod
+    def _publish_user_notification(cls, notif) -> None:
+        """Đẩy 1 thông báo cá nhân của người dùng lên kênh Redis tương ứng."""
+        payload = cls._build_user_notification_payload(notif)
         cls._publish_safe(f'{USER_NOTIFY_CHANNEL_PREFIX}{notif.recipient_id}', payload)
+
+    @classmethod
+    def _publish_batch_safe(cls, messages: list[tuple[str, dict]]) -> None:
+        """Đẩy lô sự kiện lên Redis bằng Pipeline (1 round-trip) khi có >2 thông báo."""
+        if not messages:
+            return
+        if len(messages) <= 2:
+            for channel, payload in messages:
+                cls._publish_safe(channel, payload)
+            return
+        start_ts = time.perf_counter()
+        try:
+            pipe = _redis_client.pipeline(transaction=False)
+            for channel, payload in messages:
+                pipe.publish(channel, json.dumps(payload))
+            pipe.execute()
+            observe_publish_latency('user_notify_batch', time.perf_counter() - start_ts)
+        except Exception:
+            record_event_dropped('redis_pipeline_publish_error')
 
     @staticmethod
     def _publish_safe(channel: str, payload: dict) -> None:
+        start_ts = time.perf_counter()
         try:
             _redis_client.publish(channel, json.dumps(payload))
+            observe_publish_latency(channel, time.perf_counter() - start_ts)
         except Exception:
-            pass
+            record_event_dropped('redis_publish_error')

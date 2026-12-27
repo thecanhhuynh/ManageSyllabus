@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 
 from django.test import TestCase
 
-from syllabuses.filters import (
+from syllabuses.core.filters import (
     FacultyFilter,
     LecturerFilter,
     MajorFilter,
@@ -38,7 +38,7 @@ from syllabuses.models import (
     TrainingProgram,
     User,
 )
-from syllabuses.perms import IsAdmin, IsSpecialist
+from syllabuses.core.perms import IsAdmin, IsSpecialist
 from syllabuses.strategies import (
     DefaultStrategy,
     ReferenceStrategy,

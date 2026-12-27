@@ -43,6 +43,15 @@ export const NotificationProvider = ({ children, userOverride }) => {
 
   const isFetchingMoreRef = useRef(false);
   const seenIdsRef = useRef(new Set());
+  const sseListenersRef = useRef(new Set());
+
+  const subscribeSseEvent = useCallback((listener) => {
+    if (typeof listener !== "function") return () => {};
+    sseListenersRef.current.add(listener);
+    return () => {
+      sseListenersRef.current.delete(listener);
+    };
+  }, []);
 
   const fetchFirstPage = useCallback(async () => {
     if (!userId) return;
@@ -107,30 +116,47 @@ export const NotificationProvider = ({ children, userOverride }) => {
     const es = new EventSource(streamUrl);
 
     es.onmessage = (event) => {
+      if (!event?.data) return;
+      let payload;
       try {
-        const payload = JSON.parse(event.data);
-        if (payload?.action !== "user_notification" || !payload.notification) {
-          return;
-        }
-        const incoming = payload.notification;
-        const isNewUnread =
-          incoming.id != null &&
-          !seenIdsRef.current.has(incoming.id) &&
-          !incoming.is_read;
-        if (incoming.id != null) {
-          seenIdsRef.current.add(incoming.id);
-        }
-        setItems((prev) => mergeUniqueNotifications(prev, [incoming], true));
-        if (isNewUnread) {
-          setUnreadCount((cnt) => cnt + 1);
-        }
-        notification.info({
-          title: "Thông báo mới",
-          description: incoming.message,
-          placement: "bottomRight",
-          duration: 4,
-        });
+        payload = JSON.parse(event.data);
       } catch {
+        return;
+      }
+
+      sseListenersRef.current.forEach((listener) => {
+        try {
+          listener(payload);
+        } catch {
+        }
+      });
+
+      if (payload?.action !== "user_notification" || !payload.notification) {
+        return;
+      }
+      const incoming = payload.notification;
+      const isNewUnread =
+        incoming.id != null &&
+        !seenIdsRef.current.has(incoming.id) &&
+        !incoming.is_read;
+      if (incoming.id != null) {
+        seenIdsRef.current.add(incoming.id);
+      }
+      setItems((prev) => mergeUniqueNotifications(prev, [incoming], true));
+      if (isNewUnread) {
+        setUnreadCount((cnt) => cnt + 1);
+      }
+      notification.info({
+        title: "Thông báo mới",
+        description: incoming.message,
+        placement: "bottomRight",
+        duration: 4,
+      });
+    };
+
+    es.onerror = () => {
+      if (!cookies.load("token")) {
+        es.close();
       }
     };
 
@@ -170,6 +196,7 @@ export const NotificationProvider = ({ children, userOverride }) => {
       fetchNextPage,
       markAsRead,
       markAllAsRead,
+      subscribeSseEvent,
     }),
     [
       items,
@@ -181,6 +208,7 @@ export const NotificationProvider = ({ children, userOverride }) => {
       fetchNextPage,
       markAsRead,
       markAllAsRead,
+      subscribeSseEvent,
     ],
   );
 

@@ -1,7 +1,7 @@
 import logging
 import uuid
 from django.conf import settings
-from services.redis_client import get_redis_client
+from services.cache.redis_client import get_redis_client
 
 logger = logging.getLogger(__name__)
 

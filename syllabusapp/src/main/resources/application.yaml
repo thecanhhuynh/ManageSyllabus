@@ -6,21 +6,23 @@ spring:
     name: syllabusapp
     
   datasource:
-    url: jdbc:mysql://localhost:3306/managesyllabusv2
+    url: jdbc:mysql://localhost:3306/managesyllabusv2?rewriteBatchedStatements=true
     username: root
     password: 123456
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: none
-    show-sql: true
+    show-sql: ${JPA_SHOW_SQL:false}
     properties:
       hibernate:
-        # Cấu hình Batch Insert
+        # Cấu hình Batch Insert/Update
         jdbc:
           batch_size: 50
-          order_inserts: true
+        order_inserts: true
+        order_updates: true
           
   security:
     oauth2:
@@ -47,3 +49,12 @@ rate-limit:
       capacity: 60
       refill-tokens: 60
       refill-period-seconds: 60
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}

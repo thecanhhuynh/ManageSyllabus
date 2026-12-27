@@ -4,9 +4,20 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import cookies from "react-cookies";
 import SyllabusEdit from "../SyllabusEdit";
 import { MyUserContext } from "../../../config/contexts/MyContext";
+import { NotificationProvider } from "../../../config/contexts/NotificationContext";
 import { authApis } from "../../../config/Apis";
 import CustomColumnService from "../../../services/customColumnService";
+import NotificationService from "../../../services/notificationService";
 import { useSyllabusStore } from "../../../store/useSyllabusStore";
+
+jest.mock("../../../services/notificationService", () => ({
+  __esModule: true,
+  default: {
+    getNotifications: jest.fn().mockResolvedValue({ results: [], unread_count: 0, next: null }),
+    markAsRead: jest.fn().mockResolvedValue({}),
+    markAllAsRead: jest.fn().mockResolvedValue({}),
+  },
+}));
 
 jest.mock("../../../config/Apis", () => ({
   authApis: jest.fn(),
@@ -47,6 +58,11 @@ describe("SyllabusEdit SSE Observer", () => {
     jest.spyOn(cookies, "load").mockReturnValue("mock-jwt-token");
     CustomColumnService.getCustomColumns.mockResolvedValue([]);
     CustomColumnService.getCustomValues.mockResolvedValue([]);
+    NotificationService.getNotifications.mockResolvedValue({
+      results: [],
+      unread_count: 0,
+      next: null,
+    });
     authApis.mockReturnValue({
       get: jest.fn().mockResolvedValue({
         status: 200,
@@ -77,11 +93,13 @@ describe("SyllabusEdit SSE Observer", () => {
   const renderPage = () =>
     render(
       <MyUserContext.Provider value={[mockUser, jest.fn()]}>
-        <MemoryRouter initialEntries={["/syllabuses/50"]}>
-          <Routes>
-            <Route path="/syllabuses/:syllabusId" element={<SyllabusEdit />} />
-          </Routes>
-        </MemoryRouter>
+        <NotificationProvider userOverride={mockUser}>
+          <MemoryRouter initialEntries={["/syllabuses/50"]}>
+            <Routes>
+              <Route path="/syllabuses/:syllabusId" element={<SyllabusEdit />} />
+            </Routes>
+          </MemoryRouter>
+        </NotificationProvider>
       </MyUserContext.Provider>,
     );
 

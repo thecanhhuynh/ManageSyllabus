@@ -81,7 +81,9 @@ DATABASES = {
         'NAME': 'managesyllabusv2',
         'USER': 'root',
         'PASSWORD': '123456',
-        'HOST': ''
+        'HOST': '',
+        'CONN_MAX_AGE': 0 if 'test' in sys.argv else int(os.getenv('DB_CONN_MAX_AGE', '0')),
+        'CONN_HEALTH_CHECKS': True,
     }
 }
 
@@ -118,7 +120,7 @@ CKEDITOR_UPLOAD_PATH = "images/ckeditors/"
 REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'oauth2_provider.contrib.rest_framework.OAuth2Authentication',
+        'services.auth.token_auth_cache.CachedOAuth2Authentication',
         'rest_framework.authentication.SessionAuthentication',
         'rest_framework.authentication.BasicAuthentication',
     ),
@@ -126,11 +128,11 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.IsAuthenticated',
     ),
     'DEFAULT_THROTTLE_CLASSES': (
-        'syllabuses.throttles.ReadGreedyThrottle',
+        'syllabuses.core.throttles.ReadGreedyThrottle',
     ),
-    'EXCEPTION_HANDLER': 'syllabuses.exception_handler.custom_exception_handler',
+    'EXCEPTION_HANDLER': 'syllabuses.core.exception_handler.custom_exception_handler',
     'DEFAULT_RENDERER_CLASSES': (
-        'syllabuses.renderers.StandardMessageRenderer',
+        'syllabuses.core.renderers.StandardMessageRenderer',
         'rest_framework.renderers.BrowsableAPIRenderer',
     ),
 }
@@ -158,6 +160,11 @@ REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 REDIS_PUBSUB_DB = int(os.getenv("REDIS_PUBSUB_DB", "0"))
 REDIS_CACHE_DB = int(os.getenv("REDIS_CACHE_DB", "1"))
 
+SSE_HEARTBEAT_SECONDS = float(os.getenv("SSE_HEARTBEAT_SECONDS", "20.0"))
+SSE_MAX_CONNECTIONS_PER_USER = int(os.getenv("SSE_MAX_CONNECTIONS_PER_USER", "5"))
+SSE_QUEUE_MAX_SIZE = int(os.getenv("SSE_QUEUE_MAX_SIZE", "100"))
+METRICS_ENABLED = os.getenv("METRICS_ENABLED", "true").lower() == "true"
+
 
 if IS_TESTING:
     CACHES = {
@@ -173,6 +180,9 @@ else:
             "LOCATION": f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CACHE_DB}",
             "OPTIONS": {
                 "CLIENT_CLASS": "django_redis.client.DefaultClient",
+                "IGNORE_EXCEPTIONS": True,
+                "SOCKET_CONNECT_TIMEOUT": 1,
+                "SOCKET_TIMEOUT": 2,
             },
         }
     }

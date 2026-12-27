@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 from django.test import TestCase
 from rest_framework.exceptions import ValidationError
 
-from syllabuses.filters import (
+from syllabuses.core.filters import (
     FacultyFilter,
     LecturerFilter,
     MajorFilter,
@@ -47,7 +47,7 @@ from syllabuses.strategies import (
     TableStrategy,
     TextStrategy,
 )
-from syllabuses.perms import IsAdmin, IsSpecialist
+from syllabuses.core.perms import IsAdmin, IsSpecialist
 from syllabuses.strategies import ReferenceStrategy, SelectionStrategy, TableStrategy
 
 

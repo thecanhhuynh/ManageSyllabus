@@ -9,8 +9,8 @@ from rest_framework import (
 )
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from syllabuses import perms
-from syllabuses.filters import (
+from syllabuses.core import perms
+from syllabuses.core.filters import (
     FacultyFilter,
     LearningMaterialsFilter,
     MajorFilter,
@@ -32,7 +32,7 @@ from syllabuses.models import (
     TypeLearningMaterial,
     TypeRequirement,
 )
-from syllabuses.paginators import (
+from syllabuses.core.paginators import (
     FacultyPagination,
     LearningMaterialsPagination,
     MajorPagination,
@@ -53,7 +53,7 @@ from syllabuses.serializer import (
     TypeRequirementSerializer,
 )
 
-from services.cache_service import CachedCatalogMixin
+from services.cache.cache_service import CachedCatalogMixin
 from syllabuses.views.base_viewsets import (
     CatalogCrudViewSet,
     ListCreateViewSet,
@@ -61,7 +61,7 @@ from syllabuses.views.base_viewsets import (
 )
 
 class FacultyView(CachedCatalogMixin, CatalogCrudViewSet):
-    queryset = Faculty.objects.all()
+    queryset = Faculty.objects.all().order_by('id')
     serializer_class = FacultySerializer
     pagination_class = FacultyPagination
     filter_backends = [DjangoFilterBackend]
@@ -76,7 +76,7 @@ class FacultyView(CachedCatalogMixin, CatalogCrudViewSet):
 
 
 class SubjectView(CatalogCrudViewSet):
-    queryset = Subject.objects.all()
+    queryset = Subject.objects.select_related('credit').all().order_by('id')
     serializer_class = SubjectSerializer
     pagination_class = SubjectsPagination
 
@@ -89,7 +89,7 @@ class SubjectView(CatalogCrudViewSet):
 
 
 class MajorView(CachedCatalogMixin, CatalogCrudViewSet):
-    queryset = Major.objects.all()
+    queryset = Major.objects.select_related('faculty').all().order_by('id')
     serializer_class = MajorSerializer
     pagination_class = MajorPagination
     filter_backends = [DjangoFilterBackend]
@@ -122,7 +122,7 @@ class MajorView(CachedCatalogMixin, CatalogCrudViewSet):
 
 
 class TrainingProgramView(CatalogCrudViewSet):
-    queryset = TrainingProgram.objects.all()
+    queryset = TrainingProgram.objects.select_related('major__faculty').all().order_by('id')
     serializer_class = TrainingProgramSerializer
     pagination_class = TrainingPagination
     filter_backends = [DjangoFilterBackend]
@@ -290,7 +290,7 @@ class ProgrammeLearningOutcomeView(CachedCatalogMixin, CatalogCrudViewSet):
 
 
 class LearningMaterialsView(ListOnlyViewSet):
-    queryset = LearningMaterial.objects.all()
+    queryset = LearningMaterial.objects.all().order_by('id')
     serializer_class = LearningMaterialSerializer
     pagination_class = LearningMaterialsPagination
     permission_classes = [permissions.IsAuthenticated]

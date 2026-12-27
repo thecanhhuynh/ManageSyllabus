@@ -1,7 +1,7 @@
 import copy
 from django.db import transaction
 
-from services.template_block_sync_service import TemplateBlockSyncService
+from services.template.template_block_sync_service import TemplateBlockSyncService
 from syllabuses.models import CustomColumn, TemplateBlock, TemplateMainSection, TemplateSyllabus
 from syllabuses.strategies import DefaultStrategy, SUB_SECTION_STRATEGIES
 

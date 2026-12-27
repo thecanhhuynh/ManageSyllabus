@@ -1,6 +1,6 @@
 from rest_framework.renderers import JSONRenderer
 
-from syllabuses.exception_handler import extract_error_message
+from syllabuses.core.exception_handler import extract_error_message
 
 
 class StandardMessageRenderer(JSONRenderer):

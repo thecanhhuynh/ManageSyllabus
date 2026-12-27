@@ -19,16 +19,16 @@ from rest_framework import (
 )
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from services.distributed_lock import RedisDistributedLock
-from services.docx_cache_service import DEFAULT_PREVIEW_TTL, DocxCacheService
-from services.notify_service import NotifyService
+from services.cache.distributed_lock import RedisDistributedLock
+from services.cache.docx_cache_service import DEFAULT_PREVIEW_TTL, DocxCacheService
+from services.realtime.notify_service import NotifyService
 from services.template import (
     TemplateBulkSpacingService,
     TemplateCloneService,
     TemplateHeaderFooterService,
 )
-from syllabuses import perms
-from syllabuses.filters import TemplateFilter
+from syllabuses.core import perms
+from syllabuses.core.filters import TemplateFilter
 from syllabuses.models import (
     CustomColumn,
     Syllabus,
@@ -37,14 +37,14 @@ from syllabuses.models import (
     TemplateSyllabus,
     generate_custom_column_key,
 )
-from syllabuses.paginators import TemplatePagination
+from syllabuses.core.paginators import TemplatePagination
 from syllabuses.serializer import (
     CustomColumnSerializer,
     TemplateBlockSerializer,
     TemplateSyllabusBasicSerializer,
     TemplateSyllabusSerializer,
 )
-from syllabuses.throttles import (
+from syllabuses.core.throttles import (
     BulkBroadcastIntervalThrottle,
     DocxExportIntervalThrottle,
     PreviewInlineGreedyThrottle,
@@ -70,14 +70,17 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
             .annotate(total=Count('id'))
             .values('total')[:1]
         )
-        return (
-            TemplateSyllabus.objects.prefetch_related('main_sections__sub_sections')
-            .annotate(
-                annotated_syllabuses_count=Count('syllabuses', distinct=True),
-                annotated_publish_syllabuses_count=Coalesce(Subquery(parent_count_sq), Value(0)),
+        qs = TemplateSyllabus.objects.annotate(
+            annotated_syllabuses_count=Count('syllabuses', distinct=True),
+            annotated_publish_syllabuses_count=Coalesce(Subquery(parent_count_sq), Value(0)),
+        ).order_by('id')
+        if self.action in ['retrieve', 'update', 'partial_update']:
+            return qs.prefetch_related(
+                'main_sections__sub_sections__templatetextsubsection',
+                'main_sections__sub_sections__templateselectionsubsection',
+                'main_sections__sub_sections__templatetablesubsection',
             )
-            .all()
-        )
+        return qs
 
     def destroy(self, request, *args, **kwargs):
         template = self.get_object()
@@ -160,6 +163,8 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
             )
         template.block_layout = block_layout
         template.save(update_fields=['block_layout'])
+        from services.cache.syllabus_cache_service import SyllabusCacheService
+        SyllabusCacheService.invalidate_template(template.id)
 
         should_notify = bool(request.data.get('notify'))
         should_sync = bool(request.data.get('sync_syllabuses'))
@@ -194,6 +199,8 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
             template.layout_published_at = timezone.now()
             template.is_active = True
             template.save(update_fields=['block_layout', 'layout_published_at', 'is_active'])
+            from services.cache.syllabus_cache_service import SyllabusCacheService
+            SyllabusCacheService.invalidate_template(template.id)
 
             NotifyService.notify_template_updated(
                 template.id, template.name,
@@ -210,7 +217,7 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
     def blocks(self, request, pk=None):
         template = self.get_object()
         if request.method == 'GET':
-            from services.template_block_sync_service import TemplateBlockSyncService
+            from services.template.template_block_sync_service import TemplateBlockSyncService
             items = TemplateBlockSyncService.sync_blocks_for_template(template)
             return Response(TemplateBlockSerializer(items, many=True).data)
 
@@ -380,11 +387,13 @@ class TemplateBlockView(viewsets.ModelViewSet):
     permission_classes = [perms.IsSpecialist | perms.IsAdmin]
 
     def get_queryset(self):
-        qs = TemplateBlock.objects.filter(is_active=True)
+        qs = TemplateBlock.objects.filter(is_active=True).select_related(
+            'sub_section__templatetablesubsection'
+        )
         template_id = self.request.query_params.get('template_id') or self.request.query_params.get('template')
         if template_id:
             try:
-                from services.template_block_sync_service import TemplateBlockSyncService
+                from services.template.template_block_sync_service import TemplateBlockSyncService
                 from syllabuses.models import TemplateSyllabus
                 template = TemplateSyllabus.objects.filter(id=template_id).first()
                 if template:
