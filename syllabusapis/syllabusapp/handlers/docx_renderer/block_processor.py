@@ -280,7 +280,6 @@ class BlockProcessor:
             "learning_material": 4,
             "course_learning_outcomes": 3,
             "objective_outcomes": 3,
-            "objectives_and_outcomes": 3,
             "requirement_subject": 3,
         }
         return base_map.get(resolved_code, 3) + extra

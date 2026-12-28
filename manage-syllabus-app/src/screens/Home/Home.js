@@ -22,7 +22,11 @@ import StatusTag from "../../components/common/StatusTag";
 import {useNavigate} from "react-router-dom";
 import {MyUserContext} from "../../config/contexts/MyContext";
 import SignatureService from "../../services/signatureService";
-import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
+import {
+  extractBlobErrorMessage,
+  getApiErrorMessage,
+  getApiSuccessMessage,
+} from "../../utils/apiMessage";
 import CleanInput from "../../components/common/CleanInput";
 
 const Home = () => {
@@ -217,19 +221,9 @@ const Home = () => {
       });
     } catch (error) {
       console.error(error);
-      if (error?.response?.data instanceof Blob) {
-        try {
-          const text = await error.response.data.text();
-          message.warning({
-            content: text || "Đề cương chưa được Lãnh đạo Khoa phê duyệt.",
-            key: `export_${syllabusId}`,
-          });
-          return;
-        } catch {
-        }
-      }
+      const errMsg = await extractBlobErrorMessage(error, "Lỗi khi xuất tệp Word!");
       message.error({
-        content: "Lỗi khi xuất tệp Word!",
+        content: errMsg,
         key: `export_${syllabusId}`,
       });
     } finally {
@@ -296,6 +290,27 @@ const Home = () => {
     const isAdmin = user?.is_superuser || user?.user_role === "admin";
     if (isSelfAuthored && !isAdmin) return false;
     return true;
+  };
+
+  const canExportItem = (item) => {
+    if (!user || !item) return false;
+    if (user.is_superuser || user.user_role === "admin") return true;
+    const isOwner = Boolean(
+      (item.lecturer?.user?.id && item.lecturer.user.id === user.id) ||
+      (item.lecturer?.id && user.lecturer?.id && item.lecturer.id === user.lecturer.id) ||
+      (item.lecturer_id &&
+        (item.lecturer_id === user.lecturer?.id || item.lecturer_id === user.id)),
+    );
+    if (isOwner) return true;
+    const userFacultyId =
+      user.lecturer?.faculty?.id ?? user.lecturer?.faculty_id ?? user.lecturer?.faculty;
+    const itemFacultyId = item.faculty?.id ?? item.faculty_id ?? item.faculty;
+    return Boolean(
+      user.lecturer?.is_leader &&
+      userFacultyId &&
+      itemFacultyId &&
+      userFacultyId === itemFacultyId,
+    );
   };
 
   const columns = [
@@ -424,6 +439,7 @@ const Home = () => {
       fixed: "right",
       render: (_, item) => {
         const canApprove = canApproveItem(item);
+        const canExport = canExportItem(item);
         const isApproved = Boolean(
           item.status === "Approved" || item.is_approved,
         );
@@ -455,31 +471,33 @@ const Home = () => {
                 </Button>
               </Tooltip>
             )}
-            <Tooltip
-              title={
-                isApproved
-                  ? "Tải xuống file Word"
-                  : "Đề cương chưa được phê duyệt"
-              }
-            >
-              <span>
-                <Button
-                  size="small"
-                  icon={<DownloadOutlined />}
-                  disabled={!isApproved}
-                  loading={exportingId === item.id}
-                  className="rounded-[6px] font-medium"
-                  style={
-                    isApproved
-                      ? {color: "#16a34a", borderColor: "#16a34a"}
-                      : undefined
-                  }
-                  onClick={() => handleExportDocx(item)}
-                >
-                  Xuất file
-                </Button>
-              </span>
-            </Tooltip>
+            {canExport && (
+              <Tooltip
+                title={
+                  isApproved
+                    ? "Tải xuống file Word"
+                    : "Đề cương chưa được phê duyệt"
+                }
+              >
+                <span>
+                  <Button
+                    size="small"
+                    icon={<DownloadOutlined />}
+                    disabled={!isApproved}
+                    loading={exportingId === item.id}
+                    className="rounded-[6px] font-medium"
+                    style={
+                      isApproved
+                        ? {color: "#16a34a", borderColor: "#16a34a"}
+                        : undefined
+                    }
+                    onClick={() => handleExportDocx(item)}
+                  >
+                    Xuất file
+                  </Button>
+                </span>
+              </Tooltip>
+            )}
           </Space>
         );
       },

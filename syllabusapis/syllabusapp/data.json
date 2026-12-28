@@ -132,7 +132,7 @@
               "position": 3,
               "name": "Mục tiêu môn học, Chuẩn đầu ra và PLOs",
               "type": "reference",
-              "reference_code": "objectives_and_outcomes",
+              "reference_code": "objective_outcomes",
               "code": "objective_outcomes"
             },
             {
@@ -377,7 +377,7 @@
               "position": 3,
               "name": "Mục tiêu môn học, Chuẩn đầu ra và PLOs",
               "type": "reference",
-              "reference_code": "objectives_and_outcomes",
+              "reference_code": "objective_outcomes",
               "code": "objective_outcomes"
             },
             {
@@ -606,7 +606,7 @@
               "position": 3,
               "name": "Mục tiêu môn học, Chuẩn đầu ra và PLOs",
               "type": "reference",
-              "reference_code": "objectives_and_outcomes",
+              "reference_code": "objective_outcomes",
               "code": "objective_outcomes"
             },
             {

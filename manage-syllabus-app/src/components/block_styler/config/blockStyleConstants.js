@@ -120,7 +120,6 @@ export const TABLE_DEFAULT_COLUMNS = {
   credit: ["Tổng số/Total", "Lý thuyết/Theory", "Thực hành/Practice", "Số giờ tự học/Self-study"],
   requirement_subject: ["STT/No.", "Môn học điều kiện/Requirements", "Mã môn học/Code"],
   objective_outcomes: OBJECTIVE_OUTCOMES_DEFAULT_LABELS,
-  objectives_and_outcomes: OBJECTIVE_OUTCOMES_DEFAULT_LABELS,
   course_learning_outcomes: ["Mục tiêu (CO)", "CĐR môn học (CLO)", "Nội dung/Content"],
   assessment_method: ASSESSMENT_METHOD_DEFAULT_LABELS,
   assessment_methods: ASSESSMENT_METHOD_DEFAULT_LABELS,
@@ -146,7 +145,6 @@ export const DEFAULT_COLUMN_LABELS = {
     { key: "col_code", defaultLabel: "Mã môn học/Code" },
   ],
   objective_outcomes: OBJECTIVE_OUTCOMES_COLUMNS,
-  objectives_and_outcomes: OBJECTIVE_OUTCOMES_COLUMNS,
   course_learning_outcomes: [
     { key: "col_co", defaultLabel: "Mục tiêu (CO)" },
     { key: "col_clo", defaultLabel: "CĐR môn học (CLO)" },
@@ -212,7 +210,6 @@ export const DEFAULT_COLUMN_WIDTH_FORMULAS = {
   credit: "3 3 3 3",
   requirement_subject: "1.5 7.5 3",
   objective_outcomes: "2 7.5 2.5",
-  objectives_and_outcomes: "2 7.5 2.5",
   course_learning_outcomes: "2 2.5 7.5",
   assessment_method: "2.9 3 2.6 2.3 1.2",
   assessment_methods: "2.9 3 2.6 2.3 1.2",

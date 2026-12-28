@@ -25,7 +25,11 @@ import MainSectionForm from "./MainSectionForm";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
 import CustomColumnService from "../../services/customColumnService";
 import SignatureService from "../../services/signatureService";
-import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
+import {
+  extractBlobErrorMessage,
+  getApiErrorMessage,
+  getApiSuccessMessage,
+} from "../../utils/apiMessage";
 import SignaturePadModal from "../../components/signature/SignaturePadModal";
 import {resolveMediaUrl} from "../../utils/mediaUtils";
 
@@ -96,6 +100,22 @@ const SyllabusEdit = () => {
     !isApproved &&
     !isSubmitted &&
     !isApproverPreview;
+  const userFacultyId =
+    user?.lecturer?.faculty?.id ??
+    user?.lecturer?.faculty_id ??
+    user?.lecturer?.faculty;
+  const syllabusFacultyId =
+    syllabusData?.faculty?.id ??
+    syllabusData?.faculty_id ??
+    syllabusData?.faculty;
+  const canExportDocx = Boolean(
+    isAdmin ||
+    isSelfAuthored ||
+    (user?.lecturer?.is_leader &&
+      userFacultyId &&
+      syllabusFacultyId &&
+      userFacultyId === syllabusFacultyId),
+  );
 
   const handleStartSignAndSubmit = async () => {
     try {
@@ -225,8 +245,9 @@ const SyllabusEdit = () => {
       });
     } catch (err) {
       console.error(err);
+      const errMsg = await extractBlobErrorMessage(err, "Lỗi khi xuất tệp Word!");
       message.error({
-        content: "Lỗi khi xuất tệp Word!",
+        content: errMsg,
         key: `export_${syllabusId}`,
       });
     } finally {
@@ -478,7 +499,7 @@ const SyllabusEdit = () => {
               </div>
 
               <div className="flex items-center flex-wrap gap-2.5">
-                {!isApproverPreview && (
+                {canExportDocx && (
                   <Button
                     icon={<FileWordOutlined />}
                     loading={exporting}

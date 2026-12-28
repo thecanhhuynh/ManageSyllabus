@@ -226,7 +226,6 @@ const CourseLearningOutcomeEditor = ({item, basePath}) => {
   const coReferenceData = useSyllabusStore(
     (state) =>
       state.localBlocks["objective_outcomes"]?.data?.reference_data ||
-      state.localBlocks["objectives_and_outcomes"]?.data?.reference_data ||
       EMPTY_ARRAY,
   );
 

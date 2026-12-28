@@ -412,8 +412,9 @@ class DigitalSignatureTestCase(TestCase):
         self.syllabus.approved_by = None
         self.syllabus.save()
 
+        client.force_authenticate(user=self.user_gv)
         res_unapproved = client.get(f"/export-syllabus/{self.syllabus.id}/")
-        self.assertEqual(res_unapproved.status_code, 400)
+        self.assertEqual(res_unapproved.status_code, 409)
 
         self.syllabus.status = "Approved"
         self.syllabus.approved_by = self.user_dean

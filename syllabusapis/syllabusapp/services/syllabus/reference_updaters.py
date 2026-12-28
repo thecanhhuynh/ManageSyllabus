@@ -433,7 +433,6 @@ REFERENCE_UPDATERS: dict[str, ReferenceUpdater] = {
     "credit": CreditReferenceUpdater(),
     "requirement_subject": RequirementSubjectReferenceUpdater(),
     "objective_outcomes": ObjectiveOutcomesReferenceUpdater(),
-    "objectives_and_outcomes": ObjectiveOutcomesReferenceUpdater(),
     "course_learning_outcomes": CourseLearningOutcomesReferenceUpdater(),
     "learning_material": LearningMaterialReferenceUpdater(),
     "assessment_method": AssessmentReferenceUpdater(),

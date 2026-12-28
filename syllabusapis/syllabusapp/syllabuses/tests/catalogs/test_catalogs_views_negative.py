@@ -352,7 +352,7 @@ class CatalogsViewsExtendedNegativeTestCase(TestCase):
         res = self.client.patch(f"/syllabuses/{self.syllabus.id}/", {"name": "Blocked Admin Edit"})
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
-    @patch("syllabuses.views.SyllabusDocxRenderer.render")
+    @patch("syllabuses.views.syllabus_views.SyllabusDocxRenderer.render")
     def test_export_docx_fallback_legacy_renderer(self, mock_render):
         mock_render.return_value = io.BytesIO(b"PK\x03\x04fake")
         self.syllabus.status = "Approved"

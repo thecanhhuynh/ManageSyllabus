@@ -11,7 +11,6 @@ from rest_framework import (
     viewsets,
 )
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from services.cache.distributed_lock import RedisDistributedLock
@@ -421,19 +420,38 @@ class SyllabusView(viewsets.ModelViewSet):
 
 
 class ExportSyllabusDocxView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
     throttle_classes = [DocxExportIntervalThrottle]
 
+    @staticmethod
+    def _can_export_syllabus(user, syllabus) -> bool:
+        if not user or not user.is_authenticated:
+            return False
+        if user.is_superuser or getattr(user, 'user_role', None) == 'admin':
+            return True
+        lecturer_user_id = getattr(getattr(syllabus, 'lecturer', None), 'user_id', None)
+        if lecturer_user_id and lecturer_user_id == user.id:
+            return True
+        lecturer = getattr(user, 'lecturer_profile', None)
+        if lecturer and lecturer.is_leader and syllabus.faculty_id and lecturer.faculty_id == syllabus.faculty_id:
+            return True
+        return False
+
     def get(self, request, syllabus_id):
-        syllabus = Syllabus.objects.select_related('template').filter(id=syllabus_id).first()
+        syllabus = Syllabus.objects.select_related('template', 'lecturer__user').filter(id=syllabus_id).first()
         if not syllabus:
-            return HttpResponse("Không tìm thấy đề cương.", status=404)
+            return Response({"err_msg": "Không tìm thấy đề cương."}, status=status.HTTP_404_NOT_FOUND)
+
+        if not self._can_export_syllabus(request.user, syllabus):
+            return Response(
+                {"err_msg": "Bạn không có quyền xuất tệp đề cương này."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         if not syllabus.is_approved:
-            return HttpResponse(
-                "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất tệp ban hành chính thức.",
+            return Response(
+                {"err_msg": "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất tệp ban hành chính thức."},
                 status=status.HTTP_409_CONFLICT,
-                content_type="text/plain; charset=utf-8"
             )
 
         cache_key = DocxCacheService.build_export_key(syllabus, getattr(syllabus, 'template', None))
@@ -479,7 +497,10 @@ class ExportSyllabusDocxView(APIView):
             response['X-Docx-Cache'] = 'MISS'
             return response
         except Exception as e:
-            return HttpResponse(f"Đã xảy ra lỗi khi xuất tệp: {str(e)}", status=500)
+            return Response(
+                {"err_msg": f"Đã xảy ra lỗi khi xuất tệp: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
     @staticmethod
     def _render_docx(syllabus):

@@ -22,11 +22,6 @@ class TableLabelOverrider:
             "col_content": ["mô tả", "content", "nội dung"],
             "col_plo": ["plo", "cđr ctđt"],
         },
-        "objectives_and_outcomes": {
-            "col_objective": ["mục tiêu", "objective"],
-            "col_content": ["mô tả", "content", "nội dung"],
-            "col_plo": ["plo", "cđr ctđt"],
-        },
         "course_learning_outcomes": {
             "col_co": ["co", "mục tiêu"],
             "col_clo": ["clo", "cđr môn học"],
@@ -58,7 +53,6 @@ class TableLabelOverrider:
         "credit": {"credit_total": 0, "number_theory": 1, "number_practice": 2, "hour_self_study": 3},
         "requirement_subject": {"col_index": 0, "col_name": 1, "col_code": 2},
         "objective_outcomes": {"col_objective": 0, "col_content": 1, "col_plo": 2},
-        "objectives_and_outcomes": {"col_objective": 0, "col_content": 1, "col_plo": 2},
         "course_learning_outcomes": {"col_co": 0, "col_clo": 1, "col_content": 2},
         "learning_material": {"col_index": 0, "col_name": 1, "col_author": 2, "col_type": 3},
         "assessment_method": {"col_type": 0, "col_method": 1, "col_time": 2, "col_clo": 3, "col_weight": 4},

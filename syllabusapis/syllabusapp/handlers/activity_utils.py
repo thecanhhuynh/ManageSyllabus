@@ -1,4 +1,16 @@
-TEACHING_SESSIONS_CODE = "teaching_sessions"
+class ReferenceCode:
+    CREDIT = "credit"
+    LECTURER_INFO = "lecturer_info"
+    REQUIREMENT_SUBJECT = "requirement_subject"
+    OBJECTIVE_OUTCOMES = "objective_outcomes"
+    COURSE_LEARNING_OUTCOMES = "course_learning_outcomes"
+    CLO_PLO_MATRIX = "clo_plo_matrix"
+    LEARNING_MATERIAL = "learning_material"
+    ASSESSMENT_METHOD = "assessment_method"
+    TEACHING_SESSIONS = "teaching_sessions"
+
+
+TEACHING_SESSIONS_CODE = ReferenceCode.TEACHING_SESSIONS
 
 DEFAULT_SCHEDULE_ACTIVITIES = [
     {"id": 3, "name": "Tự học (Self-study)"},

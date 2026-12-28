@@ -149,7 +149,7 @@ class SignatureService:
             if not methods.exists() or total_weight != 100:
                 missing.append(f"Phương pháp đánh giá (tổng trọng số = {total_weight}%, yêu cầu 100%)")
 
-        if cls._has_section_code(active_codes, "objective_outcomes", "objectives_and_outcomes"):
+        if cls._has_section_code(active_codes, "objective_outcomes"):
             if not CourseObjective.objects.filter(syllabus=syllabus).exists():
                 missing.append("Mục tiêu môn học (CO)")
 

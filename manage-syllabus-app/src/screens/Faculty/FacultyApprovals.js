@@ -21,7 +21,11 @@ import { WarningAlert } from "../../components/common";
 import { useAuth } from "../../config/contexts/MyContext";
 import { authApis, endpoints } from "../../config/Apis";
 import SignatureService from "../../services/signatureService";
-import { getApiErrorMessage, getApiSuccessMessage } from "../../utils/apiMessage";
+import {
+  extractBlobErrorMessage,
+  getApiErrorMessage,
+  getApiSuccessMessage,
+} from "../../utils/apiMessage";
 import { resolveMediaUrl } from "../../utils/mediaUtils";
 import MySpinner from "../../components/common/LoadingSpinner";
 import LazySelect from "../../components/common/LazySelect";
@@ -316,7 +320,8 @@ const FacultyApprovals = () => {
       message.success({ content: "Đã tải tệp Word thành công!", key: `export_${record.id}` });
     } catch (err) {
       console.error(err);
-      message.error({ content: "Lỗi khi xuất tệp Word!", key: `export_${record.id}` });
+      const errMsg = await extractBlobErrorMessage(err, "Lỗi khi xuất tệp Word!");
+      message.error({ content: errMsg, key: `export_${record.id}` });
     } finally {
       setExportingId(null);
     }

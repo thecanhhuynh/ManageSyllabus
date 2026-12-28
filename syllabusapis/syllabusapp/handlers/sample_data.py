@@ -9,7 +9,6 @@ from handlers.data_mapper import SyllabusDataMapper
 SAMPLE_JSON_PATH = Path(__file__).resolve().with_name("sample_syllabus.json")
 
 _REFERENCE_ALIASES = {
-    "objectives_and_outcomes": "objective_outcomes",
     "clo_plo_matrix": "course_learning_outcomes",
 }
 

@@ -1,4 +1,5 @@
 from docx import Document
+from handlers.activity_utils import ReferenceCode
 from handlers.renderers.base_sub_renderer import BaseSubRenderer
 
 
@@ -8,7 +9,7 @@ class ObjectiveSubRenderer(BaseSubRenderer):
         if not isinstance(sub_section, dict):
             return False
         code = (sub_section.get("code") or "").strip().lower()
-        return code in {"objective_outcomes", "objectives_and_outcomes"}
+        return code == ReferenceCode.OBJECTIVE_OUTCOMES
 
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
         table = self._find_objectives_table(doc)
