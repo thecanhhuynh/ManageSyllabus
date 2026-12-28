@@ -105,6 +105,8 @@ export const buildScheduleDefaultWidthFormula = (activityTypes) => {
   return parts.join(" ");
 };
 
+export const TEACHING_SESSIONS_CODE = "teaching_sessions";
+
 const TEACHING_SCHEDULE_COLUMNS = buildScheduleDefaultColumns(DEFAULT_SCHEDULE_ACTIVITIES);
 const TEACHING_SCHEDULE_DEFAULT_LABELS = TEACHING_SCHEDULE_COLUMNS.map((c) => c.defaultLabel);
 const OBJECTIVE_OUTCOMES_DEFAULT_LABELS = OBJECTIVE_OUTCOMES_COLUMNS.map((c) => c.defaultLabel);
@@ -122,8 +124,7 @@ export const TABLE_DEFAULT_COLUMNS = {
   course_learning_outcomes: ["Mục tiêu (CO)", "CĐR môn học (CLO)", "Nội dung/Content"],
   assessment_method: ASSESSMENT_METHOD_DEFAULT_LABELS,
   assessment_methods: ASSESSMENT_METHOD_DEFAULT_LABELS,
-  teaching_schedule: TEACHING_SCHEDULE_DEFAULT_LABELS,
-  teaching_sessions: TEACHING_SCHEDULE_DEFAULT_LABELS,
+  [TEACHING_SESSIONS_CODE]: TEACHING_SCHEDULE_DEFAULT_LABELS,
 };
 
 export const DEFAULT_COLUMN_LABELS = {
@@ -159,8 +160,7 @@ export const DEFAULT_COLUMN_LABELS = {
   ],
   assessment_method: ASSESSMENT_METHOD_COLUMNS,
   assessment_methods: ASSESSMENT_METHOD_COLUMNS,
-  teaching_schedule: TEACHING_SCHEDULE_COLUMNS,
-  teaching_sessions: TEACHING_SCHEDULE_COLUMNS,
+  [TEACHING_SESSIONS_CODE]: TEACHING_SCHEDULE_COLUMNS,
 };
 
 export const FONT_OPTIONS = [
@@ -216,8 +216,7 @@ export const DEFAULT_COLUMN_WIDTH_FORMULAS = {
   course_learning_outcomes: "2 2.5 7.5",
   assessment_method: "2.9 3 2.6 2.3 1.2",
   assessment_methods: "2.9 3 2.6 2.3 1.2",
-  teaching_schedule: DEFAULT_SCHEDULE_WIDTH_FORMULA,
-  teaching_sessions: DEFAULT_SCHEDULE_WIDTH_FORMULA,
+  [TEACHING_SESSIONS_CODE]: DEFAULT_SCHEDULE_WIDTH_FORMULA,
   learning_material: "1 6 3 2",
 };
 

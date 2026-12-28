@@ -181,7 +181,7 @@ class TestTeachingActivityPositive(TestCase):
 
         ctx = {}
         _extract_schedule_sub([item_data], ctx)
-        mapped = ctx["TEACHING_SCHEDULE"][0]
+        mapped = ctx["TEACHING_SESSIONS"][0]
         self.assertEqual(mapped["offline_activity"], "Hoạt động trực tiếp")
         self.assertEqual(mapped["online_hours"], 1.0)
         self.assertEqual(mapped["self_study_hours"], 5.0)
@@ -226,18 +226,18 @@ class TestTeachingActivityPositive(TestCase):
 
         block = TemplateBlock.objects.create(
             template=self.template,
-            code="teaching_schedule",
+            code="teaching_sessions",
             name="Kế hoạch giảng dạy",
             block_type="reference",
-            config={"code": "teaching_schedule", "table_code": "teaching_schedule"},
+            config={"code": "teaching_sessions", "table_code": "teaching_sessions"},
         )
 
         save_res = self.client.post(
             f"/blocks/{block.id}/batch-save/",
             {
                 "config": {
-                    "code": "teaching_schedule",
-                    "table_code": "teaching_schedule",
+                    "code": "teaching_sessions",
+                    "table_code": "teaching_sessions",
                     "activity_types": [
                         {"name": "Tự học (Self-study)"},
                         {"name": "Thực hành phòng Lab"},
@@ -265,7 +265,7 @@ class TestTeachingActivityPositive(TestCase):
         self.assertEqual(clone_res.status_code, status.HTTP_201_CREATED)
         cloned_tpl_id = clone_res.data["id"]
         cloned_block = TemplateBlock.objects.get(
-            template_id=cloned_tpl_id, code="teaching_schedule"
+            template_id=cloned_tpl_id, code="teaching_sessions"
         )
         self.assertEqual(
             [a["name"] for a in cloned_block.config.get("activity_types", [])],
@@ -275,7 +275,7 @@ class TestTeachingActivityPositive(TestCase):
     def test_schedule_renderer_dynamic_columns_add_and_remove_activity(self):
         doc_two = Document()
         sub_two = {
-            "code": "teaching_schedule",
+            "code": "teaching_sessions",
             "_block_config": {
                 "activity_types": [
                     {"name": "Tự học (Self-study)"},
@@ -306,7 +306,7 @@ class TestTeachingActivityPositive(TestCase):
 
         doc_four = Document()
         sub_four = {
-            "code": "teaching_schedule",
+            "code": "teaching_sessions",
             "_block_config": {
                 "activity_types": [
                     {"name": "Tự học (Self-study)"},

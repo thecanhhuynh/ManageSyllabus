@@ -1,3 +1,5 @@
+from handlers.activity_utils import TEACHING_SESSIONS_CODE
+
 from .width_calculator import TableWidthCalculator
 
 
@@ -103,7 +105,7 @@ class TableLabelOverrider:
             return
 
         key_map = cls.TABLE_COLUMN_KEY_MAP.get(table_code, {})
-        if table_code in {"teaching_schedule", "teaching_sessions"}:
+        if table_code == TEACHING_SESSIONS_CODE:
             _, dyn_key_map, dyn_coords = TableWidthCalculator.build_dynamic_schedule_maps(block_config)
             for key, (r, c) in dyn_coords.items():
                 if key in overrides and r < len(table.rows) and c < len(table.columns):

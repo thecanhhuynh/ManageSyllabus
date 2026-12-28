@@ -240,7 +240,7 @@ const SessionContent = ({
   const labelOverrides =
     useSyllabusStore((state) => state.labelOverrides) || EMPTY_OBJECT;
   const scheduleLabels =
-    labelOverrides.teaching_sessions || labelOverrides.teaching_schedule || EMPTY_OBJECT;
+    labelOverrides.teaching_sessions || EMPTY_OBJECT;
   const customColumns =
     useSyllabusStore((state) => state.customColumns) || EMPTY_ARRAY;
   const customValues =
@@ -251,7 +251,7 @@ const SessionContent = ({
 
   const scheduleCustomCols = customColumns.filter(
     (c) =>
-      (c.table_code === "teaching_sessions" || c.table_code === "teaching_schedule") &&
+      c.table_code === "teaching_sessions" &&
       c.is_active !== false,
   );
   const effectiveActivityTypes =

@@ -5,6 +5,7 @@ from docx import Document
 from docx.enum.section import WD_SECTION, WD_ORIENT
 from docx.shared import Mm
 from handlers.renderers.renderer_factory import SubRendererFactory
+from handlers.activity_utils import TEACHING_SESSIONS_CODE
 from syllabuses.models import Syllabus, TemplateBlock, CustomColumn
 
 from .xml_helpers import (
@@ -254,7 +255,7 @@ class BlockProcessor:
             return True
         if orientation == "portrait":
             return False
-        if resolved_code in {"teaching_schedule", "teaching_sessions"}:
+        if resolved_code == TEACHING_SESSIONS_CODE:
             return True
         return col_count is not None and col_count >= 10
 
@@ -268,7 +269,7 @@ class BlockProcessor:
             grid_cols, _ = TableManager._split_credit_custom_columns(custom_columns)
             return 4 + len(grid_cols)
         extra = len(custom_columns or [])
-        if resolved_code in {"teaching_schedule", "teaching_sessions"}:
+        if resolved_code == TEACHING_SESSIONS_CODE:
             acts = (block.config or {}).get("activity_types")
             act_cnt = len(acts) if isinstance(acts, list) and acts else 3
             return 5 + 2 * act_cnt + extra

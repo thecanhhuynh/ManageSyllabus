@@ -103,7 +103,7 @@ class TestSubRenderers(TestCase):
         tbl_practice.rows[0].cells[2].text = "CLO"
 
         sub_schedule = {
-            "code": "teaching_schedule",
+            "code": "teaching_sessions",
             "reference_data": [
                 {"session_no": 1, "content": "Nội dung sáng 1", "schedule_group": {"name": "Lớp buổi sáng"}},
                 {"session_no": 2, "content": "Nội dung sáng 2", "schedule_group": {"name": "Lớp buổi sáng"}},
@@ -145,7 +145,7 @@ class TestSubRenderers(TestCase):
         tbl.rows[5].cells[0].text = "Tổng cộng/Total"
 
         sub_schedule = {
-            "code": "teaching_schedule",
+            "code": "teaching_sessions",
             "reference_data": [
                 {
                     "schedule_group": {"name": "Lớp buổi sáng"},
@@ -228,10 +228,10 @@ class TestSubRenderers(TestCase):
 
         doc = Document()
         doc.add_paragraph("Nội dung mục trước")
-        block = TemplateBlock(code="teaching_schedule", name="Kế hoạch giảng dạy chi tiết", block_type="reference")
+        block = TemplateBlock(code="teaching_sessions", name="Kế hoạch giảng dạy chi tiết", block_type="reference")
         sub_map = {
-            "teaching_schedule": {
-                "code": "teaching_schedule",
+            "teaching_sessions": {
+                "code": "teaching_sessions",
                 "reference_data": [
                     {"session_no": 1, "content": "Bài 1", "schedule_group": {"name": "Lớp buổi sáng"}},
                 ],
@@ -252,10 +252,10 @@ class TestSubRenderers(TestCase):
         from handlers.docx_renderer.block_processor import BlockProcessor
 
         doc = Document()
-        block = TemplateBlock(code="teaching_schedule", name="Kế hoạch giảng dạy chi tiết", block_type="reference")
+        block = TemplateBlock(code="teaching_sessions", name="Kế hoạch giảng dạy chi tiết", block_type="reference")
         sub_map = {
-            "teaching_schedule": {
-                "code": "teaching_schedule",
+            "teaching_sessions": {
+                "code": "teaching_sessions",
                 "reference_data": [
                     {"session_no": 1, "content": "Bài 1", "schedule_group": {"name": "Lớp buổi sáng"}},
                     {"session_no": 2, "content": "Bài 2", "schedule_group": {"name": "Lớp buổi sáng"}},
@@ -263,7 +263,7 @@ class TestSubRenderers(TestCase):
             }
         }
         custom_cols = [
-            {"column_key": "custom_teaching_schedule_001", "column_label": "Ghi chú GV", "column_type": "text", "default_value": "Lưu ý"},
+            {"column_key": "custom_teaching_sessions_001", "column_label": "Ghi chú GV", "column_type": "text", "default_value": "Lưu ý"},
         ]
         BlockProcessor._render_block(doc, block, {}, {}, sub_sections_map=sub_map, custom_columns=custom_cols)
 
@@ -752,9 +752,9 @@ class ScheduleMultiTableAlignmentTestCase(TestCase):
         table1 = self._create_mock_schedule_table(doc, num_sessions=1)
         table2 = self._create_mock_schedule_table(doc, num_sessions=3)
 
-        block = TemplateBlock(code="teaching_schedule", name="Kế hoạch giảng dạy chi tiết", block_type="reference")
+        block = TemplateBlock(code="teaching_sessions", name="Kế hoạch giảng dạy chi tiết", block_type="reference")
         block.config = {
-            "code": "teaching_schedule",
+            "code": "teaching_sessions",
             "cell_alignments": {
                 "0,0": "CENTER",
                 "3,2": "CENTER",
@@ -1237,7 +1237,7 @@ class MaterialSubRendererIsolationTestCase(TestCase):
         MaterialSubRenderer().render(doc, materials_sub, ctx)
 
         sched_sub = {
-            "code": "teaching_schedule",
+            "code": "teaching_sessions",
             "reference_data": [
                 {
                     "schedule_group": {"name": "Sáng"},

@@ -2,6 +2,7 @@ from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
 from lxml import etree
 from handlers.docx_utils import wtag
+from handlers.activity_utils import TEACHING_SESSIONS_CODE
 from .xml_helpers import _apply_paragraph_style, _apply_run_style, _extract_styles
 from .table_manager import TableManager
 
@@ -207,7 +208,7 @@ class StyleManager:
         col_count = len(getattr(table, "columns", []) or [])
         should_fit = bool(
             formula
-            or code in {"teaching_schedule", "teaching_sessions"}
+            or code == TEACHING_SESSIONS_CODE
             or custom_columns
             or col_count >= 8
         )
@@ -288,7 +289,7 @@ class StyleManager:
     ) -> None:
         formatted_tcs = set()
         last_row_idx = len(table.rows) - 1
-        is_sched = table_code in {"teaching_schedule", "teaching_sessions"}
+        is_sched = table_code == TEACHING_SESSIONS_CODE
         header_cnt = cls._detect_schedule_header_count(table) if is_sched else 1
 
         for row_idx, row in enumerate(table.rows):

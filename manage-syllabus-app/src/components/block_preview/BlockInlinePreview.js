@@ -141,10 +141,9 @@ const BlockInlinePreview = ({
   }
 
   const isScheduleBlock = Boolean(
-    previewData?.code === "teaching_schedule" ||
     previewData?.code === "teaching_sessions" ||
-    previewData?.block_code === "teaching_schedule" ||
-    blockConfig?.code === "teaching_schedule"
+    previewData?.block_code === "teaching_sessions" ||
+    blockConfig?.code === "teaching_sessions"
   );
 
   let renderedElements = previewData?.elements || [];

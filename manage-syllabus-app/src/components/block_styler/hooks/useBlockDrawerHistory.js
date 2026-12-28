@@ -4,12 +4,12 @@ import useHistoryStack from "../../../hooks/useHistoryStack";
 import {
   DEFAULT_COLUMN_WIDTH_FORMULAS,
   DEFAULT_SCHEDULE_ACTIVITIES,
+  TEACHING_SESSIONS_CODE,
   buildScheduleDefaultWidthFormula,
 } from "../config/blockStyleConstants";
 
 const resolveInitialActivities = (cfg, resolvedCode) => {
-  const isSchedule =
-    resolvedCode === "teaching_schedule" || resolvedCode === "teaching_sessions";
+  const isSchedule = resolvedCode === TEACHING_SESSIONS_CODE;
   if (!isSchedule) return [];
   const saved = cfg?.activity_types;
   if (Array.isArray(saved) && saved.length > 0) {
@@ -162,7 +162,7 @@ export const useBlockDrawerHistory = ({
     const initOrientation = (block.config || {}).page_orientation || "auto";
     setPageOrientation(initOrientation);
     const savedFormula = (block.config || {}).column_widths_formula;
-    const isSched = resolvedCode === "teaching_schedule" || resolvedCode === "teaching_sessions";
+    const isSched = resolvedCode === TEACHING_SESSIONS_CODE;
     const defaultFormula = isSched
       ? buildScheduleDefaultWidthFormula(initActivities)
       : DEFAULT_COLUMN_WIDTH_FORMULAS[resolvedCode] || "";
@@ -265,7 +265,7 @@ export const useBlockDrawerHistory = ({
     if ((cfg.page_orientation || "auto") !== pageOrientation) return true;
 
     const savedFormula = (cfg.column_widths_formula || "").trim();
-    const isSched = resolvedCode === "teaching_schedule" || resolvedCode === "teaching_sessions";
+    const isSched = resolvedCode === TEACHING_SESSIONS_CODE;
     const defaultFormula = (
       isSched
         ? buildScheduleDefaultWidthFormula(initialActs)

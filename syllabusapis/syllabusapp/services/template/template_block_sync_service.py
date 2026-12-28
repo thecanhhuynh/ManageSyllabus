@@ -1,5 +1,6 @@
 from xml.sax.saxutils import escape
 from django.db import transaction
+from handlers.activity_utils import TEACHING_SESSIONS_CODE
 from syllabuses.models import TemplateBlock, TemplateSubSection, TemplateSyllabus
 
 REFERENCE_CLASS_MAP = {
@@ -12,8 +13,7 @@ REFERENCE_CLASS_MAP = {
     "clo_plo_matrix": "CLOPLOMatrixSubRenderer",
     "learning_material": "MaterialSubRenderer",
     "assessment_method": "AssessmentSubRenderer",
-    "teaching_sessions": "ScheduleSubRenderer",
-    "teaching_schedule": "ScheduleSubRenderer",
+    TEACHING_SESSIONS_CODE: "ScheduleSubRenderer",
 }
 
 

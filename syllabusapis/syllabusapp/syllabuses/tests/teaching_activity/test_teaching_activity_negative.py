@@ -106,17 +106,17 @@ class TestTeachingActivityNegative(TestCase):
         self.client.force_authenticate(user=admin_user)
         block = TemplateBlock.objects.create(
             template=self.template,
-            code="teaching_schedule",
+            code="teaching_sessions",
             name="Kế hoạch giảng dạy",
             block_type="reference",
-            config={"code": "teaching_schedule", "table_code": "teaching_schedule"},
+            config={"code": "teaching_sessions", "table_code": "teaching_sessions"},
         )
         res = self.client.post(
             f"/blocks/{block.id}/batch-save/",
             {
                 "config": {
-                    "code": "teaching_schedule",
-                    "table_code": "teaching_schedule",
+                    "code": "teaching_sessions",
+                    "table_code": "teaching_sessions",
                     "activity_types": [],
                 }
             },

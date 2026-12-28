@@ -310,10 +310,11 @@ class SyllabusView(viewsets.ModelViewSet):
             )
 
         from services.syllabus.signature_service import SignatureService
+        from handlers.activity_utils import TEACHING_SESSIONS_CODE
         from syllabuses.models import TeachingSession, Assessment, Method, SyllabusSignature
 
         active_codes = SignatureService.get_syllabus_subsection_codes(syllabus)
-        has_schedule = SignatureService._has_section_code(active_codes, "teaching_sessions", "teaching_schedule")
+        has_schedule = SignatureService._has_section_code(active_codes, TEACHING_SESSIONS_CODE)
         has_assessment = SignatureService._has_section_code(active_codes, "assessment_method", "assessment_methods")
 
         if has_schedule and not TeachingSession.objects.filter(syllabus=syllabus).exists():

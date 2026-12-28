@@ -189,8 +189,7 @@ export const ScheduleActivitySection = ({
     [activityTypes],
   );
 
-  const isScheduleBlock =
-    tableCode === "teaching_schedule" || tableCode === "teaching_sessions";
+  const isScheduleBlock = tableCode === "teaching_sessions";
 
   if (!isScheduleBlock) return null;
 

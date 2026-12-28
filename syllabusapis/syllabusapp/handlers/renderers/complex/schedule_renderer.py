@@ -2,6 +2,7 @@ import docx.text.paragraph
 from docx import Document
 
 from handlers.activity_utils import (
+    TEACHING_SESSIONS_CODE,
     build_schedule_activity_specs,
     extract_session_activity,
     resolve_template_schedule_activities,
@@ -45,7 +46,7 @@ class ScheduleSubRenderer(BaseSubRenderer):
         if not isinstance(sub_section, dict):
             return False
         code = (sub_section.get("code") or "").strip().lower()
-        return code in {"teaching_schedule", "teaching_sessions"}
+        return code == TEACHING_SESSIONS_CODE
 
     @staticmethod
     def _resolve_activity_specs(sub_section: dict, context: dict | None = None) -> list[dict]:

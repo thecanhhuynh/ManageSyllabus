@@ -225,7 +225,6 @@ def _extract_schedule_sub(ref_data, context: dict) -> None:
         })
 
     context["TEACHING_SESSIONS"] = sched_list
-    context["TEACHING_SCHEDULE"] = sched_list
 
 def _extract_reference_sub(sub: dict, context: dict) -> None:
     if sub.get("type") != "reference":
@@ -245,7 +244,6 @@ def _extract_reference_sub(sub: dict, context: dict) -> None:
         "learning_material": _extract_materials_sub,
         "assessment_method": _extract_assessments_sub,
         "teaching_sessions": _extract_schedule_sub,
-        "teaching_schedule": _extract_schedule_sub,
     }
     extractor = extractors.get(code)
     if extractor:

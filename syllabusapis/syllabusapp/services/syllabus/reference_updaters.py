@@ -438,5 +438,4 @@ REFERENCE_UPDATERS: dict[str, ReferenceUpdater] = {
     "learning_material": LearningMaterialReferenceUpdater(),
     "assessment_method": AssessmentReferenceUpdater(),
     "teaching_sessions": TeachingScheduleReferenceUpdater(),
-    "teaching_schedule": TeachingScheduleReferenceUpdater(),
 }

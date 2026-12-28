@@ -3,6 +3,7 @@ from lxml import etree
 from docx.shared import Inches, Pt
 
 from handlers.activity_utils import (
+    TEACHING_SESSIONS_CODE,
     build_schedule_activity_specs,
     resolve_template_schedule_activities,
 )
@@ -12,7 +13,7 @@ PRINTABLE_TABLE_WIDTH = Inches(6.48)
 PRINTABLE_LANDSCAPE_TABLE_WIDTH = Inches(10.10)
 COMPACT_COL_THRESHOLD = 12
 ULTRA_COMPACT_COL_THRESHOLD = 14
-SCHEDULE_TABLE_CODES = {"teaching_sessions", "teaching_schedule"}
+SCHEDULE_TABLE_CODES = {TEACHING_SESSIONS_CODE}
 
 
 class TableWidthCalculator:

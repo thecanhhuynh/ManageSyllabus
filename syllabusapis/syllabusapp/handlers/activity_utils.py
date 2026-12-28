@@ -1,3 +1,5 @@
+TEACHING_SESSIONS_CODE = "teaching_sessions"
+
 DEFAULT_SCHEDULE_ACTIVITIES = [
     {"id": 3, "name": "Tự học (Self-study)"},
     {"id": 1, "name": "Hoạt động trên lớp (Offline)"},
@@ -56,7 +58,7 @@ def _find_schedule_block_on_template(template):
         for blk in blocks:
             cfg = blk.config or {}
             code = (cfg.get("table_code") or cfg.get("code") or blk.code or "").lower()
-            if code in {"teaching_schedule", "teaching_sessions"}:
+            if code == TEACHING_SESSIONS_CODE:
                 return blk
     except Exception:
         return None

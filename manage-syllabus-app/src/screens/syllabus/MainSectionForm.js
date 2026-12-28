@@ -25,7 +25,7 @@ const findDuplicateInGroup = (sessions) => {
 const findDuplicateScheduleGroup = (dirtyBlocks) => {
   for (const block of dirtyBlocks) {
     const code = block.data.code || block.data.reference_type;
-    if (code !== "teaching_sessions" && code !== "teaching_schedule") continue;
+    if (code !== "teaching_sessions") continue;
     const groups = block.data.reference_data || [];
     for (let idx = 0; idx < groups.length; idx += 1) {
       const grp = groups[idx];

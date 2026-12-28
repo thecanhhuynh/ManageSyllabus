@@ -258,16 +258,6 @@ class ReferenceSubSectionSerializer(BaseSubSectionSerializer):
                 ).all(),
                 True,
             ),
-            'teaching_schedule': (
-                TeachingSessionSerializer,
-                syllabus.teaching_sessions.select_related('schedule_group').prefetch_related(
-                    'activities',
-                    'course_learning_outcomes__plo_association',
-                    'assessments__type_assessment',
-                    'learning_materials',
-                ).all(),
-                True,
-            ),
         }
 
         strategy = strategy_map.get(code)

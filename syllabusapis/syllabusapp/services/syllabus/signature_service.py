@@ -137,7 +137,9 @@ class SignatureService:
         active_codes = cls.get_syllabus_subsection_codes(syllabus)
         missing = []
 
-        if cls._has_section_code(active_codes, "teaching_sessions", "teaching_schedule"):
+        from handlers.activity_utils import TEACHING_SESSIONS_CODE
+
+        if cls._has_section_code(active_codes, TEACHING_SESSIONS_CODE):
             if not TeachingSession.objects.filter(syllabus=syllabus).exists():
                 missing.append("Kế hoạch giảng dạy (chưa có buổi học nào)")
 

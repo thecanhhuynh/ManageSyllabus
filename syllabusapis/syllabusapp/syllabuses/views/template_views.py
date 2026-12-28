@@ -27,6 +27,7 @@ from services.template import (
     TemplateCloneService,
     TemplateHeaderFooterService,
 )
+from handlers.activity_utils import TEACHING_SESSIONS_CODE
 from syllabuses.core import perms
 from syllabuses.core.filters import TemplateFilter
 from syllabuses.models import (
@@ -354,14 +355,10 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-    @action(detail=True, methods=['patch'], url_path=r'main-sections/(?P<ms_id>[^/.]+)/style')
+    @action(detail=True, methods=['patch'], url_path=r'main-sections/(?P<ms_id>\d+)/style')
     def update_main_section_style(self, request, pk=None, ms_id=None):
         template = self.get_object()
-        ms = None
-        if str(ms_id).isdigit():
-            ms = TemplateMainSection.objects.filter(id=int(ms_id), template=template).first()
-        if not ms:
-            ms = TemplateMainSection.objects.filter(code=str(ms_id), template=template).first()
+        ms = TemplateMainSection.objects.filter(id=int(ms_id), template=template).first()
         if not ms:
             return Response({"err_msg": "Không tìm thấy phần lớn của đề cương mẫu."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -372,8 +369,6 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
         layout = dict(template.block_layout or {})
         main_styles = dict(layout.get("main_sections_style", {}))
         main_styles[str(ms.id)] = style_config or {}
-        if ms.code:
-            main_styles[str(ms.code)] = style_config or {}
         layout["main_sections_style"] = main_styles
         template.block_layout = layout
         template.save(update_fields=["block_layout"])
@@ -542,11 +537,6 @@ class TemplateBlockView(viewsets.ModelViewSet):
         layout = dict(tpl.block_layout or {})
         all_overrides = dict(layout.get("label_overrides") or {})
         clean = dict(label_overrides)
-        while any(isinstance(k, str) and k.lower() == table_code.lower() for k in clean.keys()):
-            for k in list(clean.keys()):
-                if isinstance(k, str) and k.lower() == table_code.lower() and isinstance(clean[k], dict):
-                    clean = dict(clean[k])
-                    break
         all_overrides[table_code] = clean
         layout["label_overrides"] = all_overrides
         tpl.block_layout = layout
@@ -578,7 +568,7 @@ class TemplateBlockView(viewsets.ModelViewSet):
 
     @classmethod
     def _sync_schedule_activity_types(cls, config: dict, table_code: str) -> dict:
-        if table_code not in {"teaching_schedule", "teaching_sessions"}:
+        if table_code != TEACHING_SESSIONS_CODE:
             return config
         if not isinstance(config, dict) or "activity_types" not in config:
             return config

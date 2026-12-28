@@ -1155,7 +1155,7 @@ class TemplateLogoUploadTestCase(TestCase):
             main_section=ms, name="Tín chỉ", code="credit", type="reference", position=5
         )
         CustomColumn.objects.create(
-            template=self.template, table_code="teaching_schedule", column_label="Ghi chú GV", default_value="-"
+            template=self.template, table_code="teaching_sessions", column_label="Ghi chú GV", default_value="-"
         )
         from services.template.template_block_sync_service import TemplateBlockSyncService
         TemplateBlockSyncService.sync_blocks_for_template(self.template)

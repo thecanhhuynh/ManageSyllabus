@@ -147,8 +147,7 @@ export const BlockFormatDrawer = ({
     return block?.table_schema || block?.config?.table_schema || null;
   }, [block]);
 
-  const isScheduleBlock =
-    tableCode === "teaching_schedule" || tableCode === "teaching_sessions";
+  const isScheduleBlock = tableCode === "teaching_sessions";
 
   const effectiveDefaultFormula = useMemo(
     () =>

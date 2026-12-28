@@ -33,7 +33,7 @@ class TableAutofitAndLandscapeTest(SimpleTestCase):
         printable_emu = BlockProcessor._get_current_printable_width(doc)
         TableManager._apply_column_width(
             table,
-            table_code="teaching_schedule",
+            table_code="teaching_sessions",
             is_landscape=True,
             printable_width=printable_emu,
         )
@@ -62,7 +62,7 @@ class TableAutofitAndLandscapeTest(SimpleTestCase):
         printable_emu = BlockProcessor._get_current_printable_width(doc)
         TableManager._apply_column_width(
             table,
-            table_code="teaching_schedule",
+            table_code="teaching_sessions",
             is_landscape=True,
             printable_width=printable_emu,
         )
@@ -83,8 +83,8 @@ class TableAutofitAndLandscapeTest(SimpleTestCase):
         normal_landscape = SimpleNamespace(config={"page_orientation": "landscape"})
         wide_auto = SimpleNamespace(config={"page_orientation": "auto"})
 
-        self.assertTrue(BlockProcessor._should_use_landscape(sched_auto, "teaching_schedule", 11))
-        self.assertFalse(BlockProcessor._should_use_landscape(sched_portrait, "teaching_schedule", 14))
+        self.assertTrue(BlockProcessor._should_use_landscape(sched_auto, "teaching_sessions", 11))
+        self.assertFalse(BlockProcessor._should_use_landscape(sched_portrait, "teaching_sessions", 14))
         self.assertTrue(BlockProcessor._should_use_landscape(normal_landscape, "credit", 4))
         self.assertTrue(BlockProcessor._should_use_landscape(wide_auto, "custom_table", 10))
         self.assertFalse(BlockProcessor._should_use_landscape(wide_auto, "custom_table", 5))

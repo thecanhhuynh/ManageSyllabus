@@ -278,7 +278,6 @@ class ReferenceStrategy(SubSectionStrategy):
                     'learning_material': serializer_instance._update_learning_material,
                     'assessment_method': serializer_instance._update_assessment,
                     'teaching_sessions': serializer_instance._update_teaching_schedule,
-                    'teaching_schedule': serializer_instance._update_teaching_schedule
                 }
 
                 update_func = strategy_map.get(ref_code)

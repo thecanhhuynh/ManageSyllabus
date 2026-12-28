@@ -213,7 +213,6 @@ class ReferenceRenderer(BaseSubSectionRenderer):
             'course_learning_outcomes': self._render_course_learning_outcomes,
             'assessment_method': self._render_assessment_method,
             'teaching_sessions': self._render_teaching_schedule,
-            'teaching_schedule': self._render_teaching_schedule
         }
         handler = handlers.get(ref_sub.code)
         if handler:
