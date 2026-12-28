@@ -8,9 +8,9 @@ from django.test import AsyncClient, TestCase, override_settings
 from django.utils import timezone
 from oauth2_provider.models import AccessToken, get_application_model
 
-from services.notify_service import NotifyService
-from services.sse_broker import SseBroker, format_sse_frame, sse_broker
-from services.sse_metrics import SSE_ACTIVE_CONNECTIONS
+from services.realtime.notify_service import NotifyService
+from services.realtime.sse_broker import SseBroker, format_sse_frame, sse_broker
+from services.realtime.sse_metrics import SSE_ACTIVE_CONNECTIONS
 from syllabuses.models import User
 
 
@@ -65,7 +65,7 @@ class SseBrokerAndProtocolTestCase(TestCase):
             fake_redis.aclose = AsyncMock()
 
             with patch(
-                "services.sse_broker.get_async_redis_client", return_value=fake_redis
+                "services.realtime.sse_broker.get_async_redis_client", return_value=fake_redis
             ) as mock_factory:
                 q1 = await broker.subscribe(1, ("template_style_channel",), max_per_user=5)
                 q2 = await broker.subscribe(2, ("template_style_channel",), max_per_user=5)
@@ -126,7 +126,7 @@ class SseBrokerAndProtocolTestCase(TestCase):
         self.assertIn("sse_events_emitted_total", body)
 
     def test_normalize_channel_label_prevents_prometheus_high_cardinality(self):
-        from services.sse_metrics import normalize_channel_label
+        from services.realtime.sse_metrics import normalize_channel_label
 
         self.assertEqual(normalize_channel_label("user_notify:12345"), "user_notify")
         self.assertEqual(
@@ -146,7 +146,7 @@ class SseBrokerAndProtocolTestCase(TestCase):
             }
             for idx in range(5)
         ]
-        with patch("services.notify_service._redis_client", fake_redis):
+        with patch("services.realtime.notify_service._redis_client", fake_redis):
             created = NotifyService.notify_users(items)
         self.assertEqual(len(created), 5)
         fake_redis.pipeline.assert_called_once_with(transaction=False)

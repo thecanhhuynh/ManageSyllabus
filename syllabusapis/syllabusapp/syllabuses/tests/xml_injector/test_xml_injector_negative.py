@@ -38,14 +38,9 @@ from handlers.preview_builder import PreviewBuilder
 _W_STYLES_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 
 def _wts(name):
-    """Helper tag builder for injector tests."""
     return f'{{{_W_STYLES_NS}}}{name}'
 
 def _build_docx_with_styles(styles_xml_body: str) -> bytes:
-    """
-    Helper: Tạo DOCX tối giản với word/styles.xml tuỳ chỉnh.
-    Dùng để kiểm thử StylesXmlInjector mà không cần file thật.
-    """
     W = _W_STYLES_NS
     full_styles = (
         f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -67,13 +62,11 @@ def _build_docx_with_styles(styles_xml_body: str) -> bytes:
     return output.getvalue()
 
 def _parse_styles_xml(docx_buf: io.BytesIO) -> etree._Element:
-    """Helper: Parse word/styles.xml từ kết quả inject."""
     docx_buf.seek(0)
     with zipfile.ZipFile(docx_buf) as z:
         return etree.fromstring(z.read('word/styles.xml'))
 
 def _find_style(root, style_id: str):
-    """Helper: Tìm <w:style w:styleId='...'>."""
     for s in root.findall(_wts('style')):
         if s.get(_wts('styleId')) == style_id:
             return s
@@ -82,7 +75,6 @@ def _find_style(root, style_id: str):
 
 
 class TestStylesXmlInjector_Input(TestCase):
-    """Kiểm thử validation input."""
     def test_raise_bad_zip_on_invalid_bytes(self):
         from handlers.styles_xml_injector import StylesXmlInjector
         with self.assertRaises(zipfile.BadZipFile):
@@ -98,7 +90,6 @@ class TestStylesXmlInjector_Input(TestCase):
         self.assertIn('styles.xml', str(ctx.exception))
 
     def test_empty_named_styles_returns_original_bytes(self):
-        """block_layout rỗng → trả lại bytes gốc không thay đổi."""
         from handlers.styles_xml_injector import StylesXmlInjector
         docx = _build_docx_with_styles('<w:style w:styleId="Normal" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>')
         result = StylesXmlInjector.inject(docx, {'named_styles': {}})
@@ -107,7 +98,6 @@ class TestStylesXmlInjector_Input(TestCase):
 
 
 class TestStylesXmlInjector_BoldItalic(TestCase):
-    """Kiểm thử inject bold và italic."""
     def _inject_style(self, existing_rpr_body: str, config: dict):
         from handlers.styles_xml_injector import StylesXmlInjector
         W = _W_STYLES_NS
@@ -122,14 +112,12 @@ class TestStylesXmlInjector_BoldItalic(TestCase):
         root = _parse_styles_xml(result)
         return _find_style(root, 'TestStyle').find(_wts('rPr'))
     def test_no_bold_by_default(self):
-        """Không truyền bold → không tạo w:b."""
         rPr = self._inject_style('', {'font_size_pt': 13})
         self.assertIsNone(rPr.find(_wts('b')))
 
 
 
 class TestStylesXmlInjector_Spacing(TestCase):
-    """Kiểm thử inject line/paragraph spacing."""
     def _inject_spacing(self, space_before=None, space_after=None, line_spacing=None):
         from handlers.styles_xml_injector import StylesXmlInjector
         W = _W_STYLES_NS
@@ -148,7 +136,6 @@ class TestStylesXmlInjector_Spacing(TestCase):
         pPr = _find_style(root, 'S1').find(_wts('pPr'))
         return pPr.find(_wts('spacing')) if pPr is not None else None
     def test_no_spacing_element_when_not_configured(self):
-        """Không truyền spacing → w:spacing không được tạo."""
         spacing = self._inject_spacing()
         self.assertIsNone(spacing)
 

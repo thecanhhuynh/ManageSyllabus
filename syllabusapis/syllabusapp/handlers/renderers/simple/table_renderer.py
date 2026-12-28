@@ -1,10 +1,3 @@
-"""handlers/renderers/simple/table_renderer.py
-
-Sub-Renderer generic xử lý các tiểu mục dạng bảng (Table Sub-Sections).
-Dựng bảng dữ liệu động từ schema được thiết kế qua TableSchemaBuilder.
-Tuân thủ Clean Code: SRP, Guard Clauses, hàm <= 30 dòng.
-"""
-
 import re
 from docx import Document
 from handlers.docx_utils import set_cell_bold_text
@@ -12,16 +5,13 @@ from handlers.renderers.base_sub_renderer import BaseSubRenderer
 
 
 class TableSubRenderer(BaseSubRenderer):
-    """Render các tiểu mục dạng bảng (Table) vào tài liệu DOCX."""
 
     def can_render(self, sub_section: dict) -> bool:
-        """Kiểm tra tiểu mục có phải dạng bảng (table) không."""
         if not isinstance(sub_section, dict):
             return False
         return sub_section.get("type") == "table"
 
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
-        """Render tiêu đề và bảng dữ liệu động theo schema."""
         if not doc or not sub_section:
             return
 
@@ -38,7 +28,6 @@ class TableSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _resolve_schema(sub_section: dict, context: dict) -> dict | None:
-        """Lấy schema bảng từ tiểu mục hoặc ngữ cảnh render."""
         schema = sub_section.get("table_schema")
         if isinstance(schema, dict) and schema.get("columns"):
             return schema
@@ -57,14 +46,11 @@ class TableSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _render_heading(doc: Document, sub_section: dict) -> None:
-        """Thêm đoạn tiêu đề in đậm trước bảng dữ liệu."""
         name = (sub_section.get("name") or "").strip()
         position = sub_section.get("position")
         if not name:
             return
 
-        # Regex kiểm tra tên mục đã có sẵn số thứ tự đầu dòng (vd: "1. ", "2) ")
-        # để tránh ghép bị lặp dạng "1. 1. Tên mục".
         label = name
         if position and not re.match(r"^\d+[\.\)\-]\s+", name):
             label = f"{position}. {name}"
@@ -73,12 +59,8 @@ class TableSubRenderer(BaseSubRenderer):
         run = p.add_run(label)
         run.bold = True
 
-    # [Kỹ thuật: Extract Method (SRP) làm phẳng vòng lặp]
-    # Tách việc gán chữ + in đậm của 1 ô header ra helper riêng để hàm tạo bảng
-    # không phải lồng 3 cấp vòng lặp (cột -> đoạn -> run).
     @staticmethod
     def _set_bold_cell_text(cell, text: str) -> None:
-        """Gán nội dung văn bản và bật in đậm cho toàn bộ run trong một ô."""
         cell.text = text
         for p in cell.paragraphs:
             for r in p.runs:
@@ -86,12 +68,10 @@ class TableSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _create_table_element(cls, doc: Document, schema: dict):
-        """Khởi tạo và điền dữ liệu cho bảng theo schema cột."""
         raw_columns = list(schema.get("columns", []))
         first_col_header = schema.get("firstColumnHeader")
         rows = schema.get("rows", [])
 
-        # Tự động chèn thêm cột đầu "rowTitle" nếu bảng có tiêu đề hàng (ma trận).
         columns = []
         if first_col_header or any("rowTitle" in r for r in rows if isinstance(r, dict)):
             columns.append({"field": "rowTitle", "headerName": first_col_header or "Tiêu đề hàng"})
@@ -100,7 +80,6 @@ class TableSubRenderer(BaseSubRenderer):
         if not columns:
             return None
 
-        # Nếu chưa có dữ liệu hàng nào, tạo 1 hàng trống mẫu để bảng vẫn có khung.
         if not rows:
             rows = [{col.get("field") or col.get("id"): "" for col in columns}]
 

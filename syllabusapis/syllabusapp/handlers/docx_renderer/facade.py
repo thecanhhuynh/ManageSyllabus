@@ -1,10 +1,9 @@
-"""Facade ShellDocxRenderer cho DOCX rendering."""
 import copy
 import io
-import os
 import logging
 from types import SimpleNamespace
 from docx import Document
+from docx.shared import Cm
 
 from handlers.docx_utils import get_or_add_xml, wtag
 from handlers.header_footer_renderer import HeaderFooterRenderer
@@ -24,9 +23,15 @@ from .table_manager import TableManager
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_PAGE_WIDTH_CM = 21.0
+DEFAULT_PAGE_HEIGHT_CM = 29.7
+DEFAULT_TOP_MARGIN_CM = 2.22
+DEFAULT_BOTTOM_MARGIN_CM = 2.54
+DEFAULT_LEFT_MARGIN_CM = 2.54
+DEFAULT_RIGHT_MARGIN_CM = 1.91
+
 
 def _to_roman(n: int) -> str:
-    """Chuyển đổi số nguyên dương sang chữ số La Mã."""
     if n <= 0:
         return str(n)
     val_map = (
@@ -43,7 +48,6 @@ def _to_roman(n: int) -> str:
 
 
 class ShellDocxRenderer:
-    """Renderer lắp ráp các TemplateBlock vào file Shell DOCX theo Spec V3."""
 
     _apply_run_style = staticmethod(_apply_run_style)
     _apply_style_to_xml = staticmethod(_apply_style_to_xml)
@@ -57,10 +61,6 @@ class ShellDocxRenderer:
     def __init__(self):
         self.header_footer_renderer = HeaderFooterRenderer()
 
-    # [Kỹ thuật: Facade Pattern & Render Pipeline]
-    # Gom nhiều subsystem phức tạp (HeaderFooterRenderer, BlockProcessor,
-    # TableManager, StyleManager, StylesXmlInjector) sau một cổng render()
-    # duy nhất chạy theo pipeline tuần tự, giúp caller không cần biết chi tiết.
     def render(
         self,
         template: TemplateSyllabus,
@@ -68,8 +68,7 @@ class ShellDocxRenderer:
         data_context: dict | None = None,
         block_layout_override: dict | None = None,
     ) -> io.BytesIO:
-        """Thực hiện 6 bước render file DOCX từ shell và blocks."""
-        doc = self._load_shell_doc(template)
+        doc = self._create_base_document()
         block_layout = block_layout_override or (template.block_layout or {})
         data_ctx = dict(data_context or {})
         sub_sections_map = self._extract_sub_sections(syllabus)
@@ -87,8 +86,6 @@ class ShellDocxRenderer:
 
         if not sub_sections_map and isinstance(data_ctx.get("sub_sections_map"), dict):
             sub_sections_map = data_ctx.get("sub_sections_map")
-
-        self._clean_body_preserve_sect_pr(doc)
 
         hf_config = block_layout.get("header_footer") if isinstance(block_layout, dict) else None
         header_cfg = hf_config.get("header") if hf_config else None
@@ -119,7 +116,6 @@ class ShellDocxRenderer:
 
     @staticmethod
     def _load_template_custom_columns(template: TemplateSyllabus) -> dict[str, list[dict]]:
-        """Load all custom columns của template, group theo table_code."""
         if not template:
             return {}
         cols = CustomColumn.objects.filter(
@@ -143,7 +139,6 @@ class ShellDocxRenderer:
         sub_sections_map: dict,
         syllabus: Syllabus | None,
     ) -> None:
-        """Duyệt các mục chính và render lần lượt từng block có áp style."""
         main_sections = template.main_sections.all().order_by("position")
         blocks = list(TemplateBlock.objects.filter(template=template, is_active=True))
         block_by_sub_id = {b.sub_section_id: b for b in blocks if b.sub_section_id}
@@ -202,7 +197,6 @@ class ShellDocxRenderer:
         draft_styles: dict,
         draft_configs: dict,
     ) -> None:
-        """Render DOCX theo danh sách sections hiện tại từ UI preview."""
         for idx, ms_data in enumerate(preview_sections, start=1):
             ms_obj = SimpleNamespace(
                 id=ms_data.get("id"),
@@ -242,7 +236,6 @@ class ShellDocxRenderer:
         draft_configs: dict | None = None,
         sub_name_override: str | None = None,
     ) -> None:
-        """Áp dụng cấu hình nháp và ủy quyền render một block cho processor."""
         temp_block = copy.copy(block)
         if sub_name_override and sub_name_override != (block.name or "").strip():
             temp_block.name = sub_name_override
@@ -269,7 +262,6 @@ class ShellDocxRenderer:
     def _render_main_section_header(
         self, doc: Document, main_section, block_layout: dict | None = None
     ) -> None:
-        """Render tiêu đề mục lớn kèm số La Mã và style tương ứng."""
         pos = getattr(main_section, "position", 1) or 1
         roman = _to_roman(pos)
         ms_name = (main_section.name or "").strip()
@@ -296,7 +288,6 @@ class ShellDocxRenderer:
         _append_xml_to_body(doc, xml_header)
 
     def _extract_sub_sections(self, syllabus: Syllabus | None) -> dict:
-        """Trích xuất bản đồ sub_sections theo mã từ đối tượng syllabus."""
         if not syllabus:
             return {}
         try:
@@ -312,72 +303,24 @@ class ShellDocxRenderer:
             logger.exception("Không thể trích xuất sub_sections cho syllabus %s", getattr(syllabus, "id", None))
             return {}
 
-    def _load_shell_doc(self, template: TemplateSyllabus) -> Document:
-        """Load document từ shell path của template hoặc fallback."""
-        shell_path = self._resolve_shell_path(template)
-        if shell_path and os.path.exists(shell_path):
-            return Document(shell_path)
-        return Document()
+    @staticmethod
+    def _create_base_document() -> Document:
+        doc = Document()
+        section = doc.sections[0]
+        section.page_width = Cm(DEFAULT_PAGE_WIDTH_CM)
+        section.page_height = Cm(DEFAULT_PAGE_HEIGHT_CM)
+        section.top_margin = Cm(DEFAULT_TOP_MARGIN_CM)
+        section.bottom_margin = Cm(DEFAULT_BOTTOM_MARGIN_CM)
+        section.left_margin = Cm(DEFAULT_LEFT_MARGIN_CM)
+        section.right_margin = Cm(DEFAULT_RIGHT_MARGIN_CM)
+        section.different_first_page_header_footer = False
+        return doc
 
-    def _resolve_shell_path(self, template: TemplateSyllabus) -> str | None:
-        """Tìm đường dẫn file shell DOCX khả dụng từ đối tượng template."""
-        if template.file and os.path.exists(template.file.path):
-            return template.file.path
-
-        if template.file_clean and os.path.exists(template.file_clean.path):
-            base_dir = os.path.dirname(template.file_clean.path)
-            candidate = os.path.abspath(os.path.join(base_dir, "..", "shell", "shell.docx"))
-            if os.path.exists(candidate):
-                return candidate
-
-        return None
-
-    # [Kỹ thuật: OOXML Settings Injection (updateFields)]
-    # Ghi thẻ <w:updateFields w:val="true"/> vào word/settings.xml để MS Word
-    # tự động tính lại các trường động (PAGE/NUMPAGES) ngay khi người dùng mở.
     @staticmethod
     def _enable_update_fields_on_open(doc: Document) -> None:
-        """Bật cờ updateFields để MS Word tự cập nhật số trang PAGE/NUMPAGES khi mở file."""
         try:
             settings_el = doc.settings.element
         except Exception:
             return
         existing = get_or_add_xml(settings_el, "updateFields")
         existing.set(wtag("val"), "true")
-
-    @staticmethod
-    def _clear_hf_part(part) -> None:
-        """Xóa toàn bộ phần tử XML con trong một phần header hoặc footer."""
-        if part is None or part.is_linked_to_previous:
-            return
-        el = part._element
-        for child in list(el):
-            el.remove(child)
-
-    @classmethod
-    def _clear_section_headers_footers(cls, doc: Document) -> None:
-        """Xóa toàn bộ header/footer cũ từ shell DOCX để tránh thừa số trang ở đầu trang."""
-        for sec in doc.sections:
-            sec.different_first_page_header_footer = False
-            for attr in (
-                "header",
-                "first_page_header",
-                "even_page_header",
-                "footer",
-                "first_page_footer",
-                "even_page_footer",
-            ):
-                cls._clear_hf_part(getattr(sec, attr, None))
-
-    def _clean_body_preserve_sect_pr(self, doc: Document) -> None:
-        """Xóa toàn bộ nội dung body nhưng bảo toàn thẻ sectPr ở cuối và làm sạch header/footer cũ."""
-        self._clear_section_headers_footers(doc)
-        body = doc._body._element
-        sect_pr = body.find(wtag("sectPr"))
-        if sect_pr is not None:
-            pg_num = sect_pr.find(wtag("pgNumType"))
-            if pg_num is not None:
-                sect_pr.remove(pg_num)
-        for child in list(body):
-            if child != sect_pr:
-                body.remove(child)

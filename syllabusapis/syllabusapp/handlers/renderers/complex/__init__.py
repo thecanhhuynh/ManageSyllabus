@@ -1,7 +1,3 @@
-"""
-handlers/renderers/complex/__init__.py
-"""
-
 from .requirement_renderer import RequirementSubRenderer
 from .objective_renderer import ObjectiveSubRenderer
 from .clo_renderer import CLOSubRenderer

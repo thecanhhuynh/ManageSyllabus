@@ -1,4 +1,3 @@
-"""Unit tests cho cả 4 giai đoạn tối ưu hóa Redis (Cache, Lock, DOCX Cache, Notify)."""
 import io
 from datetime import timedelta
 from unittest.mock import MagicMock, patch
@@ -9,10 +8,10 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from services.cache_service import CatalogCacheService
-from services.distributed_lock import RedisDistributedLock
-from services.docx_cache_service import DocxCacheService
-from services.notify_service import NotifyService
+from services.cache.cache_service import CatalogCacheService
+from services.cache.distributed_lock import RedisDistributedLock
+from services.cache.docx_cache_service import DocxCacheService
+from services.realtime.notify_service import NotifyService
 from syllabuses.models import (
     AttributeGroup,
     AttributeValue,
@@ -32,7 +31,6 @@ from syllabuses.models import (
     CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 )
 class RedisOptimizationTestCase(APITestCase):
-    """Kiểm thử positive & negative/fail-safe cho 4 giai đoạn tối ưu hóa Redis."""
 
     def setUp(self):
         cache.clear()
@@ -76,7 +74,6 @@ class RedisOptimizationTestCase(APITestCase):
         )
         self.client.force_authenticate(user=self.admin)
 
-    # --- Giai đoạn 1: Catalog Caching ---
 
     def test_catalog_cache_hit_and_invalidation_on_attribute_group(self):
         grp = AttributeGroup.objects.create(name="Hình thức Redis")
@@ -101,15 +98,14 @@ class RedisOptimizationTestCase(APITestCase):
         res3 = self.client.get("/attribute-groups/")
         self.assertEqual(len(res3.data[0]["attribute_values"]), 2)
 
-    @patch("services.cache_service.cache.get", side_effect=ConnectionError("Redis down"))
-    @patch("services.cache_service.cache.set", side_effect=ConnectionError("Redis down"))
+    @patch("services.cache.cache_service.cache.get", side_effect=ConnectionError("Redis down"))
+    @patch("services.cache.cache_service.cache.set", side_effect=ConnectionError("Redis down"))
     def test_catalog_cache_fail_safe_when_redis_down(self, _mock_set, _mock_get):
         result = CatalogCacheService.get_or_set("catalog:test", lambda: ["ok"], timeout=60)
         self.assertEqual(result, ["ok"])
 
-    # --- Giai đoạn 2: Distributed Lock ---
 
-    @patch("services.distributed_lock.get_redis_client")
+    @patch("services.cache.distributed_lock.get_redis_client")
     def test_distributed_lock_acquire_and_release_with_lua(self, mock_get_client):
         mock_redis = MagicMock()
         mock_redis.set.return_value = True
@@ -122,12 +118,12 @@ class RedisOptimizationTestCase(APITestCase):
         mock_redis.eval.assert_called_once()
         self.assertFalse(lock.acquired)
 
-    @patch("services.distributed_lock.get_redis_client", side_effect=ConnectionError("Redis down"))
+    @patch("services.cache.distributed_lock.get_redis_client", side_effect=ConnectionError("Redis down"))
     def test_distributed_lock_fail_open_when_redis_down(self, _mock_get_client):
         with RedisDistributedLock("lock:fail_open", timeout=10) as lock:
             self.assertTrue(lock.acquired)
 
-    @patch("services.distributed_lock.get_redis_client")
+    @patch("services.cache.distributed_lock.get_redis_client")
     def test_clone_template_returns_409_when_locked(self, mock_get_client):
         mock_redis = MagicMock()
         mock_redis.set.return_value = None
@@ -136,7 +132,7 @@ class RedisOptimizationTestCase(APITestCase):
         res = self.client.post(f"/templates/{self.template.id}/clone/", {}, format="json")
         self.assertEqual(res.status_code, status.HTTP_409_CONFLICT)
 
-    @patch("services.distributed_lock.get_redis_client")
+    @patch("services.cache.distributed_lock.get_redis_client")
     def test_approve_syllabus_returns_409_when_locked(self, mock_get_client):
         mock_redis = MagicMock()
         mock_redis.set.return_value = None
@@ -145,7 +141,6 @@ class RedisOptimizationTestCase(APITestCase):
         res = self.client.post(f"/syllabuses/{self.syllabus.id}/approve/", {}, format="json")
         self.assertEqual(res.status_code, status.HTTP_409_CONFLICT)
 
-    # --- Giai đoạn 3: Export DOCX Cache ---
 
     @patch("syllabuses.views.syllabus_views.ExportSyllabusDocxView._render_docx")
     def test_export_docx_cache_miss_then_hit_and_invalidates_on_revision(self, mock_render):
@@ -175,9 +170,8 @@ class RedisOptimizationTestCase(APITestCase):
         self.assertFalse(saved)
         self.assertIsNone(DocxCacheService.get_docx_bytes("docx:big"))
 
-    # --- Giai đoạn 4: Redis Notify phân công & đổi hạn ---
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_assignment_change_notifies_old_and_new_lecturers(self, mock_redis):
         created = NotifyService.notify_syllabus_assignment_changed(
             self.syllabus,
@@ -197,7 +191,7 @@ class RedisOptimizationTestCase(APITestCase):
         )
         self.assertEqual(mock_redis.publish.call_count, 2)
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_bulk_update_deadlines_notifies_lecturers(self, mock_redis):
         start_dt = timezone.now()
         end_dt = start_dt + timedelta(days=5)
@@ -251,11 +245,8 @@ class RedisOptimizationTestCase(APITestCase):
         self.assertEqual(res_a2.status_code, 200)
         self.assertEqual(res_a2["X-Docx-Cache"], "HIT")
         self.assertEqual(mock_renderer.render.call_count, 2)
-        path_a1 = res_a1.data["preview_url"].split("?")[0]
-        path_b = res_b.data["preview_url"].split("?")[0]
-        path_a2 = res_a2.data["preview_url"].split("?")[0]
-        self.assertNotEqual(path_a1, path_b)
-        self.assertEqual(path_a1, path_a2)
+        self.assertNotEqual(res_a1.content, res_b.content)
+        self.assertEqual(res_a1.content, res_a2.content)
 
     @patch("handlers.preview_builder.PreviewBuilder.build")
     def test_preview_inline_block_caches_in_redis_by_payload_hash(self, mock_build):
@@ -287,3 +278,42 @@ class RedisOptimizationTestCase(APITestCase):
         self.assertEqual(res3.status_code, 200)
         self.assertEqual(res3["X-Preview-Cache"], "MISS")
         self.assertEqual(mock_build.call_count, 2)
+
+    def test_preview_keys_invalidate_on_custom_column_and_xml_template_changes(self):
+        from syllabuses.models import CustomColumn
+
+        block = TemplateBlock.objects.create(
+            template=self.template,
+            code="sig_blk",
+            name="Mục kiểm tra chữ ký",
+            block_type="text",
+            xml_template="<w:p><w:r><w:t>V1</w:t></w:r></w:p>",
+            config={"display_type": "TABLE"},
+            position=1,
+            is_active=True,
+        )
+        key_before = DocxCacheService.build_preview_key(self.template, None, {})
+        inline_before = DocxCacheService.build_inline_preview_key(
+            block, None, [], None, False, None
+        )
+
+        col = CustomColumn.objects.create(
+            template=self.template,
+            table_code="credit",
+            column_key="custom_credit_001",
+            column_label="Ghi chú mới",
+            position=1,
+            is_active=True,
+        )
+        key_after_col = DocxCacheService.build_preview_key(self.template, None, {})
+        self.assertNotEqual(key_before, key_after_col)
+        col.delete()
+
+        block.xml_template = "<w:p><w:r><w:t>V2</w:t></w:r></w:p>"
+        block.save(update_fields=["xml_template"])
+        key_after_xml = DocxCacheService.build_preview_key(self.template, None, {})
+        inline_after_xml = DocxCacheService.build_inline_preview_key(
+            block, None, [], None, False, None
+        )
+        self.assertNotEqual(key_before, key_after_xml)
+        self.assertNotEqual(inline_before, inline_after_xml)

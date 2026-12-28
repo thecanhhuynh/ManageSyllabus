@@ -1,4 +1,4 @@
-"""Tiện ích trích xuất, phân loại và cấu hình hoạt động buổi học (TeachingSessionActivity)."""
+TEACHING_SESSIONS_CODE = "teaching_sessions"
 
 DEFAULT_SCHEDULE_ACTIVITIES = [
     {"id": 3, "name": "Tự học (Self-study)"},
@@ -14,7 +14,6 @@ STANDARD_COLUMN_KEYS = {
 
 
 def classify_activity_category(type_name: str = "", type_code: str = "") -> str:
-    """Phân loại hoạt động về 3 nhóm chuẩn bảng đề cương: self_study, online, offline."""
     code = (type_code or "").strip().lower()
     if code in {"self_study", "self"}:
         return "self_study"
@@ -34,7 +33,6 @@ def classify_activity_category(type_name: str = "", type_code: str = "") -> str:
 
 
 def normalize_activity_types_config(raw_list) -> list[dict]:
-    """Chuẩn hóa danh sách activity_types từ cấu hình JSON."""
     if not isinstance(raw_list, list):
         return []
     normalized = []
@@ -49,12 +47,10 @@ def normalize_activity_types_config(raw_list) -> list[dict]:
 
 
 def get_default_schedule_activities() -> list[dict]:
-    """Trả về 3 hoạt động mặc định theo thứ tự cột chuẩn của bảng kế hoạch giảng dạy."""
     return [dict(item) for item in DEFAULT_SCHEDULE_ACTIVITIES]
 
 
 def _find_schedule_block_on_template(template):
-    """Tìm TemplateBlock của mục teaching_schedule trên một TemplateSyllabus."""
     if not template:
         return None
     try:
@@ -62,7 +58,7 @@ def _find_schedule_block_on_template(template):
         for blk in blocks:
             cfg = blk.config or {}
             code = (cfg.get("table_code") or cfg.get("code") or blk.code or "").lower()
-            if code in {"teaching_schedule", "teaching_sessions"}:
+            if code == TEACHING_SESSIONS_CODE:
                 return blk
     except Exception:
         return None
@@ -73,7 +69,6 @@ def resolve_template_schedule_activities(
     template=None,
     block_config: dict | None = None,
 ) -> list[dict]:
-    """Trả về danh sách activity_types áp dụng cho block hoặc phiên bản TemplateSyllabus."""
     if isinstance(block_config, dict) and "activity_types" in block_config:
         configured = normalize_activity_types_config(block_config.get("activity_types"))
         if configured:
@@ -91,7 +86,6 @@ def resolve_template_schedule_activities(
 
 
 def build_schedule_activity_specs(activity_types: list[dict] | None = None) -> list[dict]:
-    """Sinh thông số cột đầy đủ (id, name, category, header_label, act_key, hrs_key)."""
     items = normalize_activity_types_config(activity_types)
     if not items:
         items = get_default_schedule_activities()
@@ -122,7 +116,6 @@ def build_schedule_activity_specs(activity_types: list[dict] | None = None) -> l
 
 
 def _matches_target_activity(act: dict, target) -> bool:
-    """Kiểm tra một bản ghi hoạt động có khớp với tên hoặc nhóm hoạt động mục tiêu không."""
     type_obj = act.get("activity_type") if isinstance(act.get("activity_type"), dict) else {}
     act_name = str(act.get("name") or type_obj.get("name") or act.get("type_name") or "").strip()
     target_str = str(target or "").strip().lower()
@@ -137,7 +130,6 @@ def _matches_target_activity(act: dict, target) -> bool:
 
 
 def _extract_from_activity_list(acts: list, target) -> tuple[bool, str, float]:
-    """Quét danh sách session_activities để gom nội dung và tổng giờ."""
     contents = []
     total_hours = 0.0
     matched = False
@@ -158,7 +150,6 @@ def extract_session_activity(
     target,
     fallback_category: str = "",
 ) -> tuple[str, float]:
-    """Trích xuất (content, hours) cho một hoạt động, hỗ trợ fallback theo nhóm chuẩn."""
     if not isinstance(session_item, dict):
         return "", 0.0
 

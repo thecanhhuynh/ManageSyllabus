@@ -1,4 +1,3 @@
-"""Facade PreviewBuilder dựng JSON AST xem trước nội tuyến cho 1 TemplateBlock."""
 import copy
 from docx import Document
 
@@ -10,7 +9,6 @@ from syllabuses.models import Syllabus, TemplateBlock
 
 
 class PreviewBuilder:
-    """Build structured JSON preview cho 1 block in-memory, ủy quyền parse XML cho OoxmlAstSerializer."""
 
     _serialize_body = staticmethod(OoxmlAstSerializer.serialize_body)
     _serialize_paragraph = staticmethod(OoxmlAstSerializer.serialize_paragraph)
@@ -35,7 +33,6 @@ class PreviewBuilder:
         with_context: bool = False,
         block_config: dict | None = None,
     ) -> dict:
-        """Render một block trong bộ nhớ và trả về dữ liệu JSON preview."""
         if not block:
             return {
                 "block_code": "",
@@ -83,7 +80,6 @@ class PreviewBuilder:
 
     @staticmethod
     def _find_linked_subsection(block: TemplateBlock):
-        """Tìm TemplateSubSection tương ứng với block (ưu tiên liên kết 1-1 sub_section_id)."""
         if not block:
             return None
         if getattr(block, "sub_section_id", None):
@@ -105,7 +101,6 @@ class PreviewBuilder:
 
     @classmethod
     def _resolve_context_blocks(cls, block: TemplateBlock) -> dict:
-        """Lookup prev/next sub-section trong cùng main_section."""
         current_sub = cls._find_linked_subsection(block)
         if not current_sub:
             return {"prev": None, "next": None}
@@ -122,7 +117,6 @@ class PreviewBuilder:
 
     @classmethod
     def _resolve_sub_position(cls, block: TemplateBlock) -> int | None:
-        """Tìm số thứ tự vị trí của sub-section tương ứng với block."""
         if not block:
             return None
         sub = cls._find_linked_subsection(block)
@@ -134,7 +128,6 @@ class PreviewBuilder:
         style_config: dict | None,
         block_config: dict | None = None,
     ) -> TemplateBlock:
-        """Tạo bản sao nông của block và ghi đè style hoặc config tạm."""
         temp = copy.copy(block)
         if style_config is not None:
             temp.style_config = style_config
@@ -148,7 +141,6 @@ class PreviewBuilder:
         syllabus: Syllabus | None,
         block: TemplateBlock | None = None,
     ) -> tuple[dict, dict]:
-        """Xây dựng data_context và sub_sections_map từ syllabus hoặc mẫu."""
         sample_ctx, sample_subs = build_sample_context([block] if block else None)
         if not syllabus:
             return sample_ctx, sample_subs

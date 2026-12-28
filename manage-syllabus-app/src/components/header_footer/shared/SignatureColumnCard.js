@@ -3,9 +3,6 @@ import {Input, Button, Popconfirm} from "antd";
 import {DeleteOutlined, DownOutlined, RightOutlined} from "@ant-design/icons";
 import TypographyPopover from "./TypographyPopover";
 
-/**
- * Thẻ cấu hình một cột chữ ký trong Footer theo thiết kế Figma (dạng thẻ mở rộng khi chọn).
- */
 export const SignatureColumnCard = ({
   col,
   cIdx,
@@ -29,7 +26,6 @@ export const SignatureColumnCard = ({
           : "border-[#e2e8f0] hover:border-[#1890ff]"
       }`}
     >
-      {/* Clickable Summary Header matching Figma Screen 24 */}
       <div
         role="button"
         tabIndex={0}
@@ -56,7 +52,6 @@ export const SignatureColumnCard = ({
         </div>
       </div>
 
-      {/* Expanded Edit Form */}
       {isActive && (
         <div className="px-3.5 py-3 border-t border-[#e2e8f0] bg-[#f8fafc]/60 rounded-b-[10px] flex flex-col gap-3">
           {canDelete && (

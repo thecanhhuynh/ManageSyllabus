@@ -20,9 +20,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-/**
- * Unit test và MockMvc test cho Bucket4j RateLimitService & RateLimitFilter (GREEDY và INTERVALLY).
- */
 class RateLimitServiceTest {
 
     private RateLimitProperties properties;

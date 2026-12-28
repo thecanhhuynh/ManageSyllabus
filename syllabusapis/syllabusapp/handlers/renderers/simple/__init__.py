@@ -1,7 +1,3 @@
-"""
-handlers/renderers/simple/__init__.py
-"""
-
 from .text_renderer import TextSubRenderer
 from .selection_renderer import SelectionSubRenderer
 from .credit_renderer import CreditSubRenderer

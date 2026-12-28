@@ -36,7 +36,6 @@ from syllabuses.views import CustomOauth2TokenView
 
 
 class AuthAndCurrentUserPositiveTestCase(TestCase):
-    """Kiểm thử positive cho CustomOauth2TokenView và UserView.current_user."""
 
     def setUp(self):
         self.client = APIClient()
@@ -98,7 +97,6 @@ class AuthAndCurrentUserPositiveTestCase(TestCase):
 
 
 class CatalogViewsPositiveTestCase(TestCase):
-    """Kiểm thử positive cho Faculty, Subject, Major, TrainingProgram, PLO, Lecturer và AttributeGroup."""
 
     def setUp(self):
         self.client = APIClient()
@@ -286,7 +284,6 @@ class CatalogViewsPositiveTestCase(TestCase):
 
 
 class SyllabusDetailActionsAndExportPositiveTestCase(TestCase):
-    """Kiểm thử positive cho SyllabusView actions, control-fields và ExportSyllabusDocxView fallback."""
 
     def setUp(self):
         self.client = APIClient()
@@ -334,57 +331,6 @@ class SyllabusDetailActionsAndExportPositiveTestCase(TestCase):
         self.syllabus.refresh_from_db()
         self.assertEqual(self.syllabus.name, "Đề cương Web Cập nhật")
         self.assertIn("Phạm Bình đã chỉnh sửa", self.syllabus.edit_date)
-
-    def test_syllabus_get_clos_assessments_and_materials(self):
-        co = CourseObjective.objects.create(syllabus=self.syllabus, content="Hiểu Web", position=1)
-        CourseLearningOutcome.objects.create(course_objective=co, content="Viết API", position=1)
-        t_ass = TypeAssessment.objects.create(name="Giữa kỳ")
-        Assessment.objects.create(syllabus=self.syllabus, type_assessment=t_ass)
-        t_mat = TypeLearningMaterial.objects.create(name="Giáo trình")
-        mat = LearningMaterial.objects.create(name="Django in Action")
-        SyllabusLearningMaterial.objects.create(
-            syllabus=self.syllabus, learning_material=mat, type_material=t_mat
-        )
-
-        self.client.force_authenticate(user=self.lecturer_user)
-        clos_res = self.client.get(f"/syllabuses/{self.syllabus.id}/clos/")
-        self.assertEqual(clos_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(clos_res.data), 1)
-        self.assertEqual(clos_res.data[0]["name"], "CLO1.1")
-
-        ass_res = self.client.get(f"/syllabuses/{self.syllabus.id}/assessments/")
-        self.assertEqual(ass_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(ass_res.data[0]["name"], "Giữa kỳ")
-
-        mat_res = self.client.get(f"/syllabuses/{self.syllabus.id}/learning-materials/")
-        self.assertEqual(mat_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(mat_res.data[0]["name"], "Django in Action")
-
-    @patch("syllabuses.views.MasterTemplateRenderer.get_all_available_tags")
-    def test_template_control_fields_returns_tags_for_specialist(self, mock_tags):
-        mock_tags.return_value = [{"tag": "SUBJECT_NAME", "label": "Tên môn học"}]
-        self.client.force_authenticate(user=self.specialist)
-
-        res = self.client.get(f"/templates/{self.template.id}/control-fields/")
-
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(res.data[0]["tag"], "SUBJECT_NAME")
-
-    @patch("syllabuses.views.BlockStyleDocxRenderer")
-    def test_export_syllabus_falls_back_to_block_style_renderer_when_no_blocks(self, mock_renderer_cls):
-        self.syllabus.status = Syllabus.Status.APPROVED
-        self.syllabus.approved_by = self.specialist
-        self.syllabus.save(update_fields=["status", "approved_by"])
-        self.template.file_clean.save("clean.docx", ContentFile(b"PK\x03\x04fake"), save=True)
-        mock_instance = MagicMock()
-        mock_instance.render.return_value = io.BytesIO(b"PK\x03\x04rendered")
-        mock_renderer_cls.return_value = mock_instance
-
-        res = self.client.get(f"/export-syllabus/{self.syllabus.id}/")
-
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-        mock_instance.render.assert_called_once()
-        self.template.file_clean.delete(save=False)
 
     @patch("syllabuses.views.SyllabusDocxRenderer")
     def test_export_syllabus_falls_back_to_v1_renderer_when_no_template_file(self, mock_v1_cls):

@@ -7,9 +7,6 @@ const HOME_ROUTE_BY_ROLE = {
   specialist: "/specialist",
 };
 
-/**
- * Hook tập trung thông tin người dùng hiện tại cùng các cờ phân quyền dùng chung toàn ứng dụng.
- */
 export const useAuth = () => {
   const ctx = useContext(MyUserContext);
   const [user, dispatch] = Array.isArray(ctx) ? ctx : [null, () => {}];

@@ -29,9 +29,6 @@ const mergeUniqueNotifications = (existing, incoming, prepend = false) => {
   });
 };
 
-/**
- * Provider dùng chung danh sách thông báo, số chưa đọc và 1 kết nối SSE duy nhất cho toàn bộ ứng dụng.
- */
 export const NotificationProvider = ({ children, userOverride }) => {
   const { user: authUser } = useAuth();
   const activeUser = userOverride !== undefined ? userOverride : authUser;
@@ -68,7 +65,6 @@ export const NotificationProvider = ({ children, userOverride }) => {
       setPage(1);
       setHasMore(Boolean(data?.next));
     } catch {
-      // Giữ im lặng nếu tải thông báo nền lỗi tạm thời
     } finally {
       setLoading(false);
     }
@@ -92,7 +88,6 @@ export const NotificationProvider = ({ children, userOverride }) => {
       setPage(nextPage);
       setHasMore(Boolean(data?.next));
     } catch {
-      // Bỏ qua lỗi mạng tạm thời khi cuộn tải thêm
     } finally {
       isFetchingMoreRef.current = false;
       setLoadingMore(false);
@@ -133,7 +128,6 @@ export const NotificationProvider = ({ children, userOverride }) => {
         try {
           listener(payload);
         } catch {
-          // Cô lập lỗi của từng subscriber để không làm gián đoạn luồng SSE chung
         }
       });
 
@@ -178,7 +172,6 @@ export const NotificationProvider = ({ children, userOverride }) => {
     try {
       await NotificationService.markAsRead(item.id);
     } catch {
-      // Đã cập nhật lạc quan trên UI
     }
   }, []);
 
@@ -189,7 +182,6 @@ export const NotificationProvider = ({ children, userOverride }) => {
     try {
       await NotificationService.markAllAsRead();
     } catch {
-      // Giữ trạng thái UI và sẽ đồng bộ lại ở lần tải sau
     }
   }, [unreadCount]);
 

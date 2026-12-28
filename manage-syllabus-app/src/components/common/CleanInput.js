@@ -4,8 +4,6 @@ import { cleanWhitespace } from "../../utils/stringUtils";
 
 const { TextArea, Search, Password } = Input;
 
-// Helper dùng chung: chỉ trim() 2 đầu khi rời khỏi ô nhập liệu (onBlur),
-// không can thiệp chuỗi trong lúc người dùng đang gõ (onChange).
 const createTrimBlurHandler = (autoTrim, onChange, onBlur) => (e) => {
   if (!autoTrim || typeof e?.target?.value !== "string") {
     onBlur?.(e);

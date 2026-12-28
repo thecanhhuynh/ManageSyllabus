@@ -15,7 +15,6 @@ from syllabuses.models import (
 
 
 class TemplateStylerRealtimeEndpointPositiveTestCase(TestCase):
-    """Endpoint tests positive phủ đầy đủ Template Styler, Blocks, CustomColumns, Notifications."""
 
     def setUp(self):
         self.specialist = User.objects.create_user(
@@ -58,9 +57,6 @@ class TemplateStylerRealtimeEndpointPositiveTestCase(TestCase):
 
         blocks_res = self.client.get(f"/templates/{self.template.id}/blocks/")
         self.assertEqual(blocks_res.status_code, 200)
-
-        fields_res = self.client.get(f"/templates/{self.template.id}/control-fields/")
-        self.assertEqual(fields_res.status_code, 200)
 
     def test_clone_template_endpoint_creates_draft_child(self):
         res = self.client.post(
@@ -125,13 +121,6 @@ class TemplateStylerRealtimeEndpointPositiveTestCase(TestCase):
         self.assertEqual(apply_res.status_code, 200)
         self.block.refresh_from_db()
         self.assertEqual(self.block.style_config["title_style"]["space_before_pt"], 14)
-
-        rb_res = self.client.post(
-            f"/templates/{self.template.id}/rollback-bulk-spacing/"
-        )
-        self.assertEqual(rb_res.status_code, 200)
-        self.block.refresh_from_db()
-        self.assertEqual(self.block.style_config["title_style"]["space_before_pt"], 6)
 
     def test_block_batch_save_updates_style_config_atomically(self):
         res = self.client.post(

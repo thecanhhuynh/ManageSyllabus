@@ -51,9 +51,6 @@ const formatDisplayDate = (record) => {
   return parsed.isValid() ? parsed.format("DD/MM/YYYY") : String(raw);
 };
 
-/**
- * Trang quản lý và phê duyệt đề cương dành cho Lãnh đạo Khoa và Quản trị viên theo thiết kế Figma (Screen 08).
- */
 const FacultyApprovals = () => {
   const { user, isFacultyLeader, homeRoute } = useAuth();
   const nav = useNavigate();
@@ -536,7 +533,6 @@ const FacultyApprovals = () => {
 
   return (
     <div className="w-full pb-10">
-      {/* Header matching Figma Screen 08 */}
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
           <h1 className="text-[24px] font-bold text-[#1f2937] m-0 leading-tight">
@@ -572,7 +568,6 @@ const FacultyApprovals = () => {
         </div>
       </div>
 
-      {/* Filter & Status Bar */}
       <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-4 mb-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -649,7 +644,6 @@ const FacultyApprovals = () => {
         </div>
       </div>
 
-      {/* Main Approval Table */}
       <div className="bg-white border border-[#e2e8f0] rounded-[12px] overflow-hidden">
         {loading ? (
           <div className="p-10">
@@ -677,7 +671,6 @@ const FacultyApprovals = () => {
         )}
       </div>
 
-      {/* Single Approve Modal */}
       <Modal
         title={
           <span className="text-[18px] font-bold text-[#1f2937]">
@@ -753,7 +746,6 @@ const FacultyApprovals = () => {
         )}
       </Modal>
 
-      {/* Batch Approve Modal */}
       <Modal
         title={
           <span className="text-[18px] font-bold text-[#1f2937]">
@@ -822,7 +814,6 @@ const FacultyApprovals = () => {
         </div>
       </Modal>
 
-      {/* Reject / Revision Request Modal */}
       <Modal
         title={
           <span className="text-[18px] font-bold text-[#1f2937]">

@@ -1,4 +1,3 @@
-"""Serializers danh mục đào tạo (Khoa, Tín chỉ, Môn học, Ngành, CTĐT, Thuộc tính)."""
 from rest_framework import serializers
 from syllabuses.models import (
     AttributeGroup,
@@ -22,7 +21,6 @@ class FacultySerializer(serializers.ModelSerializer):
         }
 
     def validate_name(self, value):
-        """Kiểm tra tên khoa không trống và không bị trùng."""
         cleaned = (value or '').strip()
         if not cleaned:
             raise serializers.ValidationError("Tên khoa không được để trống.")
@@ -50,7 +48,6 @@ class SubjectSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'code', 'credit']
 
     def validate(self, attrs):
-        """Kiểm tra mã môn học và tổng số tín chỉ hợp lệ."""
         code = attrs.get('code')
         if code:
             import re
@@ -66,7 +63,6 @@ class SubjectSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-        """Tạo môn học mới kèm bản ghi tín chỉ tương ứng."""
         credit_data = validated_data.pop('credit')
         credit_instance = Credit.objects.create(**credit_data)
 
@@ -74,7 +70,6 @@ class SubjectSerializer(serializers.ModelSerializer):
         return subject
 
     def update(self, instance, validated_data):
-        """Cập nhật thông tin môn học và tín chỉ liên kết."""
         credit_data = validated_data.pop('credit', None)
 
         instance.code = validated_data.get('code', instance.code)
@@ -91,7 +86,6 @@ class SubjectSerializer(serializers.ModelSerializer):
         return instance
 
     def delete(self, instance, validated_data):
-        """Placeholder xử lý xóa môn học (không thực thi)."""
         pass
 
 
@@ -142,7 +136,6 @@ class MajorSerializer(serializers.ModelSerializer):
         }
 
     def validate(self, attrs):
-        """Kiểm tra định dạng mã chuyên ngành hợp lệ."""
         code = attrs.get('code')
         if code:
             import re
@@ -151,7 +144,6 @@ class MajorSerializer(serializers.ModelSerializer):
         return attrs
 
     def update(self, instance, validated_data):
-        """Cập nhật thông tin chuyên ngành và khoa trực thuộc."""
         faculty_data = validated_data.pop('faculty', None)
 
         instance.name = validated_data.get('name', instance.name)
@@ -169,7 +161,6 @@ class MajorSerializer(serializers.ModelSerializer):
         return instance
 
     def create(self, validated_data):
-        """Tạo chuyên ngành mới gắn với khoa đã chọn."""
         faculty_data = validated_data.pop('faculty', None)
 
         faculty_id = faculty_data.get('id')
@@ -191,7 +182,6 @@ class TrainingProgramSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'academic_year', 'major', 'inherit_from_id']
 
     def validate(self, attrs):
-        """Kiểm tra năm học nằm trong khoảng hợp lệ 2000-2100."""
         academic_year = attrs.get('academic_year')
         if academic_year is not None:
             if academic_year < 2000 or academic_year > 2100:
@@ -199,7 +189,6 @@ class TrainingProgramSerializer(serializers.ModelSerializer):
         return attrs
 
     def update(self, instance, validated_data):
-        """Cập nhật chương trình đào tạo và tùy chọn kế thừa đề cương."""
         major_data = validated_data.pop('major', None)
         inherit_from_id = validated_data.pop('inherit_from_id', None)
 
@@ -226,7 +215,6 @@ class TrainingProgramSerializer(serializers.ModelSerializer):
         return instance
 
     def create(self, validated_data):
-        """Tạo chương trình đào tạo mới và kế thừa đề cương nếu có."""
         major_data = validated_data.pop('major')
         inherit_from_id = validated_data.pop('inherit_from_id', None)
 

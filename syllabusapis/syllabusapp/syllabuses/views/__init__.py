@@ -1,4 +1,3 @@
-"""Package views cho ứng dụng syllabuses, chia theo miền nghiệp vụ."""
 from .user_views import (
     UserView,
     LecturerView,

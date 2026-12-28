@@ -17,10 +17,6 @@ import {
 import SignatureService from "../../services/signatureService";
 import {resolveMediaUrl} from "../../utils/mediaUtils";
 
-/**
- * Hộp thoại ký số hỗ trợ vẽ chữ ký trực tiếp trên canvas, tải ảnh chữ ký lên
- * hoặc chọn chữ ký mẫu đã lưu trong hồ sơ cá nhân.
- */
 const SignaturePadModal = ({
   visible,
   onCancel,
@@ -60,7 +56,6 @@ const SignaturePadModal = ({
         setSavedProfileSig(data.signature_url);
       }
     } catch {
-      // Ignore if no saved signature
     } finally {
       setLoadingProfile(false);
     }
@@ -117,9 +112,6 @@ const SignaturePadModal = ({
     setHasDrawn(false);
   };
 
-  /**
-   * Kiểm tra định dạng PNG/JPG, giới hạn dung lượng 2MB và đọc tệp ảnh chữ ký sang Data URL.
-   */
   const handleFileProcess = (file) => {
     if (!file) return;
     const isImage =
@@ -142,10 +134,6 @@ const SignaturePadModal = ({
     reader.readAsDataURL(file);
   };
 
-  /**
-   * Xác thực điều kiện cam kết và dữ liệu chữ ký theo tab đang chọn,
-   * tùy chọn lưu làm chữ ký mẫu cá nhân rồi trả dữ liệu chữ ký qua onConfirm.
-   */
   const handleOk = async () => {
     if (!agreed) {
       message.warning("Vui lòng xác nhận cam kết trước khi ký.");
@@ -176,7 +164,6 @@ const SignaturePadModal = ({
       try {
         await SignatureService.saveUserSignature(sigData);
       } catch {
-        // Non-blocking
       }
     }
 

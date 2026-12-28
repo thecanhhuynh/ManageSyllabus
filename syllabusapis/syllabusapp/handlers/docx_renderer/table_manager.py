@@ -1,4 +1,3 @@
-"""Facade TableManager điều phối CustomColumnStrategy, TableWidthCalculator và TableLabelOverrider."""
 from syllabuses.models import Syllabus
 
 from .table import (
@@ -24,7 +23,6 @@ from .table import (
 
 
 class TableManager:
-    """Facade quản lý cấu trúc, custom columns, độ rộng cột và ghi đè nhãn cho bảng DOCX."""
 
     PRINTABLE_TABLE_WIDTH = PRINTABLE_TABLE_WIDTH
     PRINTABLE_LANDSCAPE_TABLE_WIDTH = PRINTABLE_LANDSCAPE_TABLE_WIDTH
@@ -57,7 +55,6 @@ class TableManager:
 
     @classmethod
     def _append_schedule_custom_columns(cls, table, custom_columns, syllabus=None, object_ids=None) -> None:
-        """Ủy quyền chèn cột tùy biến bảng kế hoạch giảng dạy cho ScheduleColumnStrategy."""
         ScheduleColumnStrategy().append(table, custom_columns, syllabus=syllabus, object_ids=object_ids, table_code="teaching_sessions")
 
     @classmethod
@@ -71,7 +68,6 @@ class TableManager:
         target_table_index: int,
         table_code: str,
     ) -> None:
-        """Điều phối chèn các cột tùy biến vào một hoặc toàn bộ bảng."""
         block_cfg = getattr(block, "config", None)
         if table_code in APPEND_ALL_TABLES:
             for tbl in tables:
@@ -101,7 +97,6 @@ class TableManager:
         table_code: str | None = None,
         block_config: dict | None = None,
     ) -> None:
-        """Chọn đúng CustomColumnStrategy và chèn cột tùy biến vào bảng mục tiêu."""
         if not tables or not custom_columns or target_table_index >= len(tables):
             return
         table = tables[target_table_index]
@@ -122,7 +117,6 @@ class TableManager:
 
     @staticmethod
     def _resolve_column_keys(table, code: str, custom_columns: list[dict] | None = None) -> list[str]:
-        """Resolve danh sách column_key cho table."""
         if not table or not table.rows:
             return []
         credit_cols = ["credit_total", "number_theory", "number_practice", "hour_self_study"]
@@ -149,7 +143,6 @@ class TableManager:
         label_overrides: dict,
         block_config: dict | None = None,
     ) -> None:
-        """Ủy quyền ghi đè nhãn tiêu đề bảng cho TableLabelOverrider."""
         TableLabelOverrider.apply(
             table,
             table_code=table_code,

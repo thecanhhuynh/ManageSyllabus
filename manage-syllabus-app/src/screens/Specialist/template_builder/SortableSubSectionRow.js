@@ -7,10 +7,6 @@ import {CSS} from "@dnd-kit/utilities";
 const DELETABLE_BLOCK_TYPES = new Set(["text", "selection", "table", "reference"]);
 const PROTECTED_SYSTEM_CODES = new Set(["subject_name_vi", "subject_code"]);
 
-/**
- * Kiểm tra tiểu mục có được phép xóa/gỡ trong Template Builder hay không
- * (chỉ khóa 2 mã định danh môn học subject_name_vi, subject_code; các mục reference khác có thể gỡ và thêm lại).
- */
 const isDeletableBlock = (resolvedType, code) => {
   if (PROTECTED_SYSTEM_CODES.has(String(code || "").trim())) {
     return false;

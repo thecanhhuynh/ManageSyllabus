@@ -34,12 +34,6 @@ class SignatureService {
     return res.data;
   }
 
-  static async getSyllabusSignatures(syllabusId) {
-    if (!syllabusId) return [];
-    const res = await authApis().get(endpoints["syllabus-signatures"](syllabusId));
-    return res.data;
-  }
-
   static async checkValidationStatus(syllabusId) {
     if (!syllabusId) return { is_complete: false, missing_items: [] };
     const res = await authApis().get(endpoints["syllabus-validation-status"](syllabusId));

@@ -1,9 +1,9 @@
-"""Tính toán và áp dụng độ rộng cột OOXML cùng bố cục thu gọn cho bảng DOCX."""
 import re
 from lxml import etree
 from docx.shared import Inches, Pt
 
 from handlers.activity_utils import (
+    TEACHING_SESSIONS_CODE,
     build_schedule_activity_specs,
     resolve_template_schedule_activities,
 )
@@ -13,18 +13,16 @@ PRINTABLE_TABLE_WIDTH = Inches(6.48)
 PRINTABLE_LANDSCAPE_TABLE_WIDTH = Inches(10.10)
 COMPACT_COL_THRESHOLD = 12
 ULTRA_COMPACT_COL_THRESHOLD = 14
-SCHEDULE_TABLE_CODES = {"teaching_sessions", "teaching_schedule"}
+SCHEDULE_TABLE_CODES = {TEACHING_SESSIONS_CODE}
 
 
 class TableWidthCalculator:
-    """Tính trọng số, phân bổ bề rộng dxa (có xét gridSpan) và thu gọn bảng nhiều cột."""
 
     PRINTABLE_TABLE_WIDTH = PRINTABLE_TABLE_WIDTH
     PRINTABLE_LANDSCAPE_TABLE_WIDTH = PRINTABLE_LANDSCAPE_TABLE_WIDTH
 
     @staticmethod
     def build_dynamic_schedule_maps(block_config: dict | None = None):
-        """Xây dựng trọng số cột, bản đồ khóa và tọa độ tiêu đề lịch học."""
         raw_acts = resolve_template_schedule_activities(block_config=block_config)
         specs = build_schedule_activity_specs(raw_acts)
         weights = [850, 2600, 900]
@@ -60,7 +58,6 @@ class TableWidthCalculator:
         is_landscape: bool | None = None,
         printable_width: int | None = None,
     ) -> None:
-        """Tính toán và áp dụng độ rộng cột cố định vừa vùng in cho bảng."""
         if not getattr(table, "columns", None) or len(table.columns) == 0:
             return
         col_count = len(table.columns)
@@ -90,7 +87,6 @@ class TableWidthCalculator:
         is_schedule: bool,
         block_config: dict | None = None,
     ) -> list[float] | None:
-        """Phân tích trọng số cột từ công thức hoặc cấu hình lịch giảng dạy."""
         if formula and isinstance(formula, str):
             tokens = re.findall(r"\d+(?:\.\d+)?", formula)
             parsed = [float(t) for t in tokens if float(t) > 0]
@@ -111,7 +107,6 @@ class TableWidthCalculator:
 
     @staticmethod
     def set_table_grid_and_width(table, dxa_widths: list[int]) -> None:
-        """Ghi tổng bề rộng, kiểu layout cố định và tblGrid vào XML bảng."""
         tbl = table._tbl
         tbl_pr = tbl.tblPr
         if tbl_pr is None:
@@ -140,7 +135,6 @@ class TableWidthCalculator:
 
     @classmethod
     def apply_widths_to_cells(cls, table, col_widths: list) -> None:
-        """Áp dụng độ rộng dxa cho từng ô bảng có xét đến thuộc tính gridSpan."""
         dxa_widths = [max(300, int(int(w) / 635)) for w in col_widths]
         cls.set_table_grid_and_width(table, dxa_widths)
 
@@ -164,7 +158,6 @@ class TableWidthCalculator:
 
     @staticmethod
     def cap_cell_font_size(cell, max_pt) -> None:
-        """Giới hạn cỡ chữ tối đa cho toàn bộ run trong một ô bảng."""
         for p in cell.paragraphs:
             for run in p.runs:
                 if run.font.size is None or run.font.size > max_pt:
@@ -172,7 +165,6 @@ class TableWidthCalculator:
 
     @classmethod
     def apply_compact_table_layout(cls, table, col_count: int) -> None:
-        """Thu gọn padding ô và cỡ chữ khi bảng có số lượng cột lớn."""
         if col_count < COMPACT_COL_THRESHOLD:
             return
         lr_margin = 45 if col_count >= ULTRA_COMPACT_COL_THRESHOLD else 60

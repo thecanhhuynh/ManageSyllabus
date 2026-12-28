@@ -323,9 +323,6 @@ const resolveCellAlign = (
   return null;
 };
 
-/**
- * Ô bảng tương tác trong Live Preview: hỗ trợ Popover sửa nhãn/căn lề và handle kéo viền phải đổi độ rộng cột.
- */
 export const InteractiveTableCell = ({
   cell,
   ri,

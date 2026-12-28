@@ -1,4 +1,3 @@
-"""Serializers tài khoản người dùng, giảng viên, chữ ký số và thông báo."""
 from .academic_serializers import FacultySerializer
 from django.db import transaction
 from rest_framework import serializers
@@ -20,7 +19,6 @@ class LecturerSerializer(serializers.ModelSerializer):
         fields = ['id', 'room', 'faculty', 'faculty_role', 'signature_image', 'is_leader']
 
     def get_signature_image(self, obj):
-        """Trả về URL đầy đủ ảnh chữ ký của giảng viên."""
         if not obj or not obj.signature_image:
             return None
         request = self.context.get('request')
@@ -44,7 +42,6 @@ class LecturerBasicSerializer(serializers.ModelSerializer):
         fields = ['id', 'first_name', 'last_name', 'room', 'faculty_name', 'has_signature']
 
     def get_has_signature(self, obj):
-        """Kiểm tra giảng viên đã có ảnh chữ ký hay chưa."""
         return bool(getattr(obj, 'signature_image', None))
 
 
@@ -70,7 +67,6 @@ class SyllabusSignatureSerializer(serializers.ModelSerializer):
         ]
 
     def get_signature_image(self, obj):
-        """Trả về URL đầy đủ ảnh chữ ký trên đề cương."""
         if not obj or not obj.signature_image:
             return None
         request = self.context.get('request')
@@ -93,20 +89,17 @@ class UserSerializer(serializers.ModelSerializer):
         }
 
     def validate_password(self, value):
-        """Xác thực độ mạnh mật khẩu theo quy tắc Django."""
         from django.contrib.auth.password_validation import validate_password
         validate_password(value)
         return value
 
     def validate_username(self, value):
-        """Kiểm tra định dạng tên đăng nhập hợp lệ."""
         import re
         if not re.match(r'^[a-zA-Z0-9_]{3,30}$', value):
             raise serializers.ValidationError("Tên đăng nhập chỉ được chứa chữ cái, chữ số và dấu gạch dưới (3-30 ký tự).")
         return value
 
     def validate_email(self, value):
-        """Chuẩn hóa và kiểm tra email không bị trùng lặp."""
         if not value:
             return value
         clean_email = value.strip().lower()
@@ -118,14 +111,12 @@ class UserSerializer(serializers.ModelSerializer):
         return clean_email
 
     def to_representation(self, instance):
-        """Chuyển đổi dữ liệu người dùng và bổ sung URL ảnh đại diện."""
         data = super().to_representation(instance)
         if instance.avatar:
             data['avatar'] = instance.avatar.url
         return data
 
     def create(self, validated_data):
-        """Tạo tài khoản người dùng mới kèm hồ sơ giảng viên mặc định."""
         with transaction.atomic():
             user = User(**validated_data)
             user.set_password(validated_data['password'])
@@ -162,7 +153,6 @@ class UserDetailSerializer(UserSerializer):
         read_only_fields = ['date_joined', 'last_login']
 
     def validate(self, attrs):
-        """Kiểm tra quyền đổi vai trò và ràng buộc khoa cho lãnh đạo."""
         request = self.context.get('request')
         user_role = attrs.get('user_role')
         if user_role and request and request.user:
@@ -181,7 +171,6 @@ class UserDetailSerializer(UserSerializer):
         return attrs
 
     def update(self, instance, validated_data):
-        """Cập nhật thông tin người dùng và hồ sơ giảng viên liên quan."""
         has_room = 'room' in validated_data
         has_faculty = 'faculty' in validated_data
         has_faculty_role = 'faculty_role' in validated_data

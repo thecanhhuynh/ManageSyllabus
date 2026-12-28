@@ -36,7 +36,6 @@ from handlers.preview_builder import PreviewBuilder
 
 
 class TestBlockStyleDocxRenderer(TestCase):
-    """Kiểm thử pipeline render DOCX của BlockStyleDocxRenderer."""
     def test_init_raises_on_empty_bytes(self):
         from handlers.block_style_renderer import BlockStyleDocxRenderer
         with self.assertRaises(ValueError):
@@ -51,7 +50,6 @@ class TestBlockStyleDocxRenderer(TestCase):
 
 
 class TestBlockStyleValidator(TestCase):
-    """Kiểm thử schema validation trong handlers.block_style_validator."""
     def test_invalid_display_type(self):
         from handlers.block_style_validator import get_default_block_layout, validate_block_layout
         layout = get_default_block_layout()
@@ -85,7 +83,6 @@ class TestBlockStyleValidator(TestCase):
 
 
 class TestBuildDataContext(TestCase):
-    """Kiểm thử tính năng làm phẳng (flatten) dữ liệu JSON thành context dictionary."""
     def setUp(self):
         self.sample_json = {
             "id": 1,

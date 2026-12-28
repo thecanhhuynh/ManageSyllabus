@@ -36,9 +36,7 @@ from handlers.preview_builder import PreviewBuilder
 
 
 class TestBlockStyleDocxRenderer(TestCase):
-    """Kiểm thử pipeline render DOCX của BlockStyleDocxRenderer."""
     def test_render_real_template_with_syllabus(self):
-        """Integration test: Render trên file template_master_final.docx thật."""
         import os
         from docx import Document
         from handlers.block_style_renderer import BlockStyleDocxRenderer
@@ -100,7 +98,6 @@ class TestBlockStyleDocxRenderer(TestCase):
 
 
 class TestBlockStyleValidator(TestCase):
-    """Kiểm thử schema validation trong handlers.block_style_validator."""
     def test_default_layout_valid(self):
         from handlers.block_style_validator import get_default_block_layout, validate_block_layout
         layout = get_default_block_layout()
@@ -127,7 +124,6 @@ class TestBlockStyleValidator(TestCase):
 
 
 class TestBlockStyleDocxRenderer_NewFeatures(TestCase):
-    """Kiểm thử tính năng mới của BlockStyleDocxRenderer: Line alignment, Display type, Symbol switch."""
     def test_symbol_replacement_radio(self):
         from docx import Document
         from handlers.block_style_renderer import BlockStyleDocxRenderer
@@ -203,7 +199,6 @@ class TestBlockStyleDocxRenderer_NewFeatures(TestCase):
 
 
 class TestBuildDataContext(TestCase):
-    """Kiểm thử tính năng làm phẳng (flatten) dữ liệu JSON thành context dictionary."""
     def setUp(self):
         self.sample_json = {
             "id": 1,
@@ -346,7 +341,6 @@ class TestBuildDataContext(TestCase):
 
 
 class ShellDocxRendererTestCase(TestCase):
-    """Bộ kiểm thử cho HeaderFooterRenderer và ShellDocxRenderer (Giai đoạn 1)."""
     def setUp(self):
         self.template = TemplateSyllabus.objects.create(
             name="Template Test V3",
@@ -418,7 +412,6 @@ class ShellDocxRendererTestCase(TestCase):
 
 
 class RunColorTestCase(TestCase):
-    """Bộ kiểm thử cho tính năng Text Color Picker theo Nghị định 30/2020."""
     def setUp(self):
         self.client = APIClient()
         self.admin = User.objects.create_user(
@@ -449,7 +442,6 @@ class RunColorTestCase(TestCase):
 
     def test_apply_run_style_explicit_black(self):
         r = etree.Element(f"{{{W_NS}}}r")
-        # Apply black -> tag must be explicitly written as 000000 to override Heading1 blue style
         ShellDocxRenderer._apply_run_style(r, {"color": "#000000"})
         color_el = r.find(f".//{{{W_NS}}}color")
         self.assertIsNotNone(color_el)
@@ -460,11 +452,9 @@ class RunColorTestCase(TestCase):
         ShellDocxRenderer._apply_run_style(r, {"color": "#C00000"})
         self.assertIsNotNone(r.find(f".//{{{W_NS}}}color"))
 
-        # Apply None -> tag is removed
         ShellDocxRenderer._apply_run_style(r, {"color": None})
         self.assertIsNone(r.find(f".//{{{W_NS}}}color"))
 
-        # Re-add color then apply AUTO -> tag is removed
         ShellDocxRenderer._apply_run_style(r, {"color": "#C00000"})
         ShellDocxRenderer._apply_run_style(r, {"color": "AUTO"})
         self.assertIsNone(r.find(f".//{{{W_NS}}}color"))
@@ -503,7 +493,6 @@ class RunColorTestCase(TestCase):
         self.client.force_authenticate(user=self.admin)
         url = f"/templates/{self.template.id}/main-sections/{self.main_sec.id}/style/"
 
-        # 1. Set color #C00000
         res1 = self.client.patch(url, {"style_config": {"color": "#C00000"}}, format='json')
         self.assertEqual(res1.status_code, status.HTTP_200_OK)
         self.template.refresh_from_db()
@@ -512,14 +501,12 @@ class RunColorTestCase(TestCase):
             "#C00000"
         )
 
-        # 2. Reset color to null/empty
         res2 = self.client.patch(url, {"style_config": {"color": None}}, format='json')
         self.assertEqual(res2.status_code, status.HTTP_200_OK)
         self.template.refresh_from_db()
         saved_style = self.template.block_layout["main_sections_style"][str(self.main_sec.id)]
         self.assertIsNone(saved_style.get("color"))
 
-        # 3. Render DOCX -> verify <w:color> is absent
         doc = Document()
         renderer = ShellDocxRenderer()
         renderer._render_main_section_header(doc, self.main_sec, self.template.block_layout)

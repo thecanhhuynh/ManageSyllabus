@@ -19,10 +19,6 @@ export const UserService = {
     return authApis().get(endpoints["admin-users"], {params});
   },
 
-  getUserDetail: async (userId) => {
-    return authApis().get(endpoints["admin-user-detail"](userId));
-  },
-
   updateUser: async (userId, data) => {
     return authApis().patch(endpoints["admin-user-detail"](userId), data);
   },

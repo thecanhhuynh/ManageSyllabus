@@ -1,21 +1,15 @@
-"""Views quản lý Template Studio, TemplateBlock và CustomColumn."""
-import io
 import logging
-import time
 
-from django.core.files.base import ContentFile
-from django.core.files.storage import default_storage
 from django.db import transaction
-from django.db.models import Count, OuterRef, Q, Subquery, Value
+from django.db.models import Count, OuterRef, Subquery, Value
 from django.db.models.functions import Coalesce
+from django.http import HttpResponse
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from handlers.block_style_validator import (
     get_default_block_layout as _default_block_layout,
     validate_block_layout as _validate_block_layout,
 )
-from handlers.docx_cleaner import DocxCleanerService
-from handlers.renderer import MasterTemplateRenderer
 from handlers.shell_renderer import ShellDocxRenderer
 from rest_framework import (
     parsers,
@@ -25,16 +19,17 @@ from rest_framework import (
 )
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from services.distributed_lock import RedisDistributedLock
-from services.docx_cache_service import DocxCacheService
-from services.notify_service import NotifyService
+from services.cache.distributed_lock import RedisDistributedLock
+from services.cache.docx_cache_service import DEFAULT_PREVIEW_TTL, DocxCacheService
+from services.realtime.notify_service import NotifyService
 from services.template import (
     TemplateBulkSpacingService,
     TemplateCloneService,
     TemplateHeaderFooterService,
 )
-from syllabuses import perms
-from syllabuses.filters import TemplateFilter
+from handlers.activity_utils import TEACHING_SESSIONS_CODE
+from syllabuses.core import perms
+from syllabuses.core.filters import TemplateFilter
 from syllabuses.models import (
     CustomColumn,
     Syllabus,
@@ -43,21 +38,20 @@ from syllabuses.models import (
     TemplateSyllabus,
     generate_custom_column_key,
 )
-from syllabuses.paginators import TemplatePagination
+from syllabuses.core.paginators import TemplatePagination
 from syllabuses.serializer import (
     CustomColumnSerializer,
     TemplateBlockSerializer,
     TemplateSyllabusBasicSerializer,
     TemplateSyllabusSerializer,
 )
-from syllabuses.throttles import (
+from syllabuses.core.throttles import (
     BulkBroadcastIntervalThrottle,
     DocxExportIntervalThrottle,
     PreviewInlineGreedyThrottle,
     ReadGreedyThrottle,
     WriteGreedyThrottle,
 )
-from services.cache_service import CatalogCacheService
 logger = logging.getLogger(__name__)
 PROTECTED_BASE_TEMPLATE_ID = 1
 
@@ -71,7 +65,6 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
     filterset_class = TemplateFilter
 
     def get_queryset(self):
-        """Annotate số đề cương hiện có và số đề cương sẽ nhân bản khi ban hành."""
         parent_count_sq = (
             Syllabus.objects.filter(template_id=OuterRef('parent_id'))
             .values('template_id')
@@ -91,7 +84,6 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
         return qs
 
     def destroy(self, request, *args, **kwargs):
-        """Xóa template và gửi Redis/DB notification tới các giảng viên có đề cương bị xóa."""
         template = self.get_object()
         if template.id == PROTECTED_BASE_TEMPLATE_ID:
             return Response(
@@ -111,7 +103,6 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
         throttle_classes=[BulkBroadcastIntervalThrottle],
     )
     def notify_published(self, request, pk=None):
-        """Gửi thông báo Redis/DB tới các giảng viên về đề cương vừa được thêm sau khi ban hành."""
         template = self.get_object()
         created = NotifyService.notify_template_published_syllabuses(template)
         return Response(
@@ -120,20 +111,17 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
         )
 
     def get_serializer_class(self):
-        """Chọn serializer chi tiết khi xem/sửa và cơ bản khi liệt kê."""
         if self.action in ['retrieve', 'update', 'partial_update']:
             return TemplateSyllabusSerializer
         return TemplateSyllabusBasicSerializer
 
     def get_permissions(self):
-        """Cho phép đăng nhập xem cột tùy biến, thao tác khác cần quyền quản trị."""
         if self.action == 'custom_columns' and self.request.method == 'GET':
             return [permissions.IsAuthenticated()]
         return [(perms.IsSpecialist | perms.IsAdmin)()]
 
     @action(detail=True, methods=['post'], url_path='clone', throttle_classes=[DocxExportIntervalThrottle])
     def clone_template(self, request, pk=None):
-        """Nhân bản toàn bộ biểu mẫu gồm file, phần mục, cột tùy biến và block."""
         with RedisDistributedLock(f"lock:template_clone:{pk}", timeout=30) as lock:
             if not lock.acquired:
                 return Response(
@@ -149,104 +137,8 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
                 return Response({"err_msg": str(err)}, status=status.HTTP_400_BAD_REQUEST)
             return Response(self.get_serializer(new_template).data, status=status.HTTP_201_CREATED)
 
-    @action(detail=True, methods=['get'], url_path='control-fields')
-    def get_control_fields(self, request, pk=None):
-        """
-        API trả về danh sách các token (thẻ) khả dụng để React render lên Sidebar.
-        """
-        cache_key = f"catalog:control_fields:tpl_{pk}"
-        registry = CatalogCacheService.get_or_set(
-            cache_key, lambda:MasterTemplateRenderer.get_all_available_tags(template_id=pk), timeout=600
-        )
-        return Response(registry, status=status.HTTP_200_OK)
-
-    @action(detail=True, methods=['post'], url_path='upload-docx',
-            parser_classes=[parsers.MultiPartParser])
-    def upload_docx(self, request, pk=None):
-        """
-        Upload file DOCX gốc mới. Hệ thống tự động chạy DocxCleanerService
-        (Chiến lược A) và lưu kết quả vào `file_clean`.
-
-        Body (multipart): file=<DOCX file>
-        """
-        template = self.get_object()
-        uploaded_file = request.FILES.get('file')
-
-        if not uploaded_file:
-            return Response(
-                {'err_msg': 'Vui lòng gửi kèm tệp Word (.docx).'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        if not uploaded_file.name.endswith('.docx'):
-            return Response(
-                {'err_msg': 'Chỉ chấp nhận tệp định dạng .docx.'},
-                status=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE
-            )
-
-        if uploaded_file.size > 20 * 1024 * 1024:
-            return Response(
-                {'err_msg': 'Dung lượng tệp vượt quá giới hạn tối đa cho phép (20MB).'},
-                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
-            )
-
-        file_bytes = uploaded_file.read()
-
-        import zipfile
-        try:
-            with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
-                if 'word/document.xml' not in zf.namelist():
-                    return Response(
-                        {'err_msg': 'Tệp Word (.docx) không đúng cấu trúc chuẩn (thiếu nội dung tài liệu).'},
-                        status=status.HTTP_400_BAD_REQUEST
-                    )
-        except zipfile.BadZipFile:
-            return Response(
-                {'err_msg': 'Tệp tải lên không phải là tệp Word (.docx) hợp lệ hoặc tệp bị hỏng.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        cleaned_buffer, report = DocxCleanerService.clean(file_bytes)
-
-        old_file_name = template.file.name if template.file else None
-        old_clean_name = template.file_clean.name if template.file_clean else None
-
-        template.file.save(uploaded_file.name, ContentFile(file_bytes), save=False)
-        template.file_clean.save(
-            uploaded_file.name,
-            ContentFile(cleaned_buffer.read()),
-            save=False
-        )
-        template.save()
-
-        self._delete_orphaned_template_file(old_file_name, template.file.name, template.id)
-        self._delete_orphaned_template_file(old_clean_name, template.file_clean.name, template.id)
-
-        return Response({
-            'msg': 'Tải lên và làm sạch tệp mẫu thành công.',
-            'clean_report': report.summary(),
-        }, status=status.HTTP_200_OK)
-
-    @staticmethod
-    def _delete_orphaned_template_file(old_name: str | None, new_name: str | None, template_id: int) -> None:
-        """Xóa file biểu mẫu cũ nếu không còn biểu mẫu nào khác sử dụng."""
-        if not old_name or old_name == new_name:
-            return
-        in_use = TemplateSyllabus.objects.exclude(id=template_id).filter(
-            Q(file=old_name) | Q(file_clean=old_name)
-        ).exists()
-        if in_use:
-            return
-        try:
-            if default_storage.exists(old_name):
-                default_storage.delete(old_name)
-        except Exception:
-            logger.exception("Failed to delete replaced template file")
-
     @action(detail=True, methods=['get', 'patch'], url_path='style-config')
     def style_config(self, request, pk=None):
-        """
-        GET:   Trả về block_layout hiện tại (hoặc default nếu chưa có).
-        PATCH: Cập nhật block_layout draft, chưa publish (chưa gửi SSE).
-        """
         template = self.get_object()
 
         if request.method == 'GET':
@@ -255,7 +147,6 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
 
     @staticmethod
     def _get_style_config(template):
-        """Trả về block_layout hiện tại hoặc schema default nếu chưa có."""
         layout = template.block_layout or _default_block_layout()
         return Response({
             'template_name': template.name,
@@ -265,7 +156,6 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
 
     @staticmethod
     def _patch_style_config(request, template):
-        """Lưu draft block_layout và tùy chọn gửi notify/sync đến các đề cương."""
         block_layout = request.data.get('block_layout')
         if not isinstance(block_layout, dict):
             return Response(
@@ -274,6 +164,8 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
             )
         template.block_layout = block_layout
         template.save(update_fields=['block_layout'])
+        from services.cache.syllabus_cache_service import SyllabusCacheService
+        SyllabusCacheService.invalidate_template(template.id)
 
         should_notify = bool(request.data.get('notify'))
         should_sync = bool(request.data.get('sync_syllabuses'))
@@ -291,11 +183,6 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='publish-style', throttle_classes=[BulkBroadcastIntervalThrottle])
     def publish_style(self, request, pk=None):
-        """
-        Lưu block_layout chính thức vào DB + gửi SSE cho Lecturer.
-
-        Body (JSON): { "block_layout": { ... } }
-        """
         with RedisDistributedLock(f"lock:template_publish:{pk}", timeout=45) as lock:
             if not lock.acquired:
                 return Response(
@@ -313,6 +200,8 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
             template.layout_published_at = timezone.now()
             template.is_active = True
             template.save(update_fields=['block_layout', 'layout_published_at', 'is_active'])
+            from services.cache.syllabus_cache_service import SyllabusCacheService
+            SyllabusCacheService.invalidate_template(template.id)
 
             NotifyService.notify_template_updated(
                 template.id, template.name,
@@ -327,10 +216,9 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], url_path='blocks')
     def blocks(self, request, pk=None):
-        """Lấy danh sách block đã đồng bộ, sắp xếp lại hoặc tạo block mới."""
         template = self.get_object()
         if request.method == 'GET':
-            from services.template_block_sync_service import TemplateBlockSyncService
+            from services.template.template_block_sync_service import TemplateBlockSyncService
             items = TemplateBlockSyncService.sync_blocks_for_template(template)
             return Response(TemplateBlockSerializer(items, many=True).data)
 
@@ -349,12 +237,10 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         serializer.save(template=template)
-        CatalogCacheService.invalidate(f"catalog:control_fields:tpl_{template.id}")
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['get', 'post'], url_path='custom-columns')
     def custom_columns(self, request, pk=None):
-        """Lấy danh sách hoặc thêm mới cột tùy biến cho bảng của biểu mẫu."""
         template = self.get_object()
         if request.method == 'GET':
             qs = CustomColumn.objects.filter(template=template, is_active=True)
@@ -378,12 +264,10 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         serializer.save(template=template, column_key=key)
-        CatalogCacheService.invalidate(f"catalog:control_fields:tpl_{template.id}")
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['get', 'patch'], url_path='header-footer')
     def header_footer(self, request, pk=None):
-        """Xem hoặc cập nhật cấu hình Header/Footer của biểu mẫu."""
         template = self.get_object()
         if request.method == 'GET':
             return Response(TemplateHeaderFooterService.get_config(template))
@@ -401,7 +285,6 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
         parser_classes=[parsers.MultiPartParser, parsers.FormParser],
     )
     def upload_logo(self, request, pk=None):
-        """Tải lên ảnh logo header mới và xóa logo cũ của biểu mẫu."""
         template = self.get_object()
         logo_url, err_msg = TemplateHeaderFooterService.upload_logo(template, request.FILES.get('logo'))
         if err_msg:
@@ -410,7 +293,6 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['delete'], url_path='delete-logo')
     def delete_logo(self, request, pk=None):
-        """Xóa logo header hiện tại khỏi bộ nhớ và cấu hình biểu mẫu."""
         template = self.get_object()
         ok, err_msg = TemplateHeaderFooterService.delete_logo(template)
         if not ok:
@@ -419,60 +301,32 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='bulk-spacing', throttle_classes=[BulkBroadcastIntervalThrottle])
     def bulk_spacing(self, request, pk=None):
-        """Áp dụng hoặc khôi phục định dạng hàng loạt cho các block."""
         template = self.get_object()
         payload, err = TemplateBulkSpacingService.execute_bulk(template, request.data)
         if err:
             return Response({"err_msg": err}, status=status.HTTP_400_BAD_REQUEST)
         return Response(payload)
 
-    @action(detail=True, methods=['post'], url_path='rollback-bulk-spacing', throttle_classes=[BulkBroadcastIntervalThrottle])
-    def rollback_bulk_spacing(self, request, pk=None):
-        """Hoàn tác lần áp dụng định dạng hàng loạt gần nhất từ snapshot trình duyệt hoặc backup."""
-        template = self.get_object()
-        client_snapshot = request.data.get("snapshot") if isinstance(request.data, dict) else None
-        restored, err = TemplateBulkSpacingService.rollback(template, client_snapshot=client_snapshot)
-        if err:
-            return Response({"err_msg": err}, status=status.HTTP_404_NOT_FOUND)
-        return Response({"status": "ok", "restored_count": restored})
-
     @staticmethod
     def _resolve_preview_syllabus(template, syllabus_id):
-        """Tìm đề cương theo ID để dùng làm dữ liệu xem trước biểu mẫu."""
         if syllabus_id:
             return Syllabus.objects.filter(id=syllabus_id).first()
         return None
 
     @staticmethod
-    def _cleanup_old_previews(template_id: int, keep_path: str, max_files: int = 3) -> None:
-        """Giữ tối đa max_files bản xem trước mới nhất cho mỗi template để tránh đầy ổ đĩa."""
-        prefix = f"preview_template_{template_id}_"
-        try:
-            _, files = default_storage.listdir("previews")
-        except Exception:
-            return
-        candidates = []
-        for fname in files:
-            if not fname.startswith(prefix) or not fname.endswith(".docx"):
-                continue
-            rel_path = f"previews/{fname}"
-            if rel_path == keep_path:
-                continue
-            try:
-                mtime = default_storage.get_modified_time(rel_path)
-            except Exception:
-                mtime = timezone.now()
-            candidates.append((mtime, rel_path))
-        candidates.sort(key=lambda item: item[0], reverse=True)
-        for _, old_path in candidates[max(0, max_files - 1):]:
-            try:
-                default_storage.delete(old_path)
-            except Exception:
-                pass
+    def _build_preview_docx_response(
+        docx_bytes: bytes, template_id: int, cache_status: str
+    ) -> HttpResponse:
+        resp = HttpResponse(
+            docx_bytes,
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+        resp["Content-Disposition"] = f'inline; filename="preview_template_{template_id}.docx"'
+        resp["X-Docx-Cache"] = cache_status
+        return resp
 
     @action(detail=True, methods=['post'], url_path='preview', throttle_classes=[DocxExportIntervalThrottle])
     def preview_template(self, request, pk=None):
-        """API Render Template thành bản Preview DOCX."""
         template = self.get_object()
         syllabus = self._resolve_preview_syllabus(template, request.data.get('syllabus_id'))
 
@@ -481,18 +335,9 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
             block_layout['header_footer'] = request.data['header_footer']
 
         preview_key = DocxCacheService.build_preview_key(template, syllabus, block_layout)
-        cached_path = DocxCacheService.get_preview_path(preview_key)
-        if cached_path and default_storage.exists(cached_path):
-            file_url = f"{request.build_absolute_uri(default_storage.url(cached_path))}?t={int(time.time())}"
-            resp = Response({
-                "preview_url": file_url,
-                "document": {
-                    "url": file_url,
-                    "title": f"Bản xem trước - {template.name}.docx",
-                },
-            }, status=status.HTTP_200_OK)
-            resp["X-Docx-Cache"] = "HIT"
-            return resp
+        cached_bytes = DocxCacheService.get_docx_bytes(preview_key)
+        if cached_bytes is not None:
+            return self._build_preview_docx_response(cached_bytes, template.id, "HIT")
 
         try:
             renderer = ShellDocxRenderer()
@@ -501,37 +346,19 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
                 syllabus=syllabus,
                 block_layout_override=block_layout,
             )
-
-            digest = preview_key.rsplit("_", 1)[-1]
-            temp_filename = f"previews/preview_template_{template.id}_{digest}.docx"
-            if default_storage.exists(temp_filename):
-                default_storage.delete(temp_filename)
-            saved_path = default_storage.save(temp_filename, ContentFile(rendered_io.read()))
-            DocxCacheService.set_preview_path(preview_key, saved_path)
-            self._cleanup_old_previews(template.id, keep_path=saved_path)
-            file_url = f"{request.build_absolute_uri(default_storage.url(saved_path))}?t={int(time.time())}"
-
-            resp = Response({
-                "preview_url": file_url,
-                "document": {
-                    "url": file_url,
-                    "title": f"Bản xem trước - {template.name}.docx",
-                },
-            }, status=status.HTTP_200_OK)
-            resp["X-Docx-Cache"] = "MISS"
-            return resp
+            docx_bytes = rendered_io.getvalue()
+            DocxCacheService.set_docx_bytes(preview_key, docx_bytes, ttl=DEFAULT_PREVIEW_TTL)
+            return self._build_preview_docx_response(docx_bytes, template.id, "MISS")
         except Exception as e:
-            return Response({"err_msg": f"Lỗi khi tạo bản xem trước: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response(
+                {"err_msg": f"Lỗi khi tạo bản xem trước: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
-    @action(detail=True, methods=['patch'], url_path=r'main-sections/(?P<ms_id>[^/.]+)/style')
+    @action(detail=True, methods=['patch'], url_path=r'main-sections/(?P<ms_id>\d+)/style')
     def update_main_section_style(self, request, pk=None, ms_id=None):
-        """Cập nhật cấu hình định dạng cho một phần lớn của biểu mẫu."""
         template = self.get_object()
-        ms = None
-        if str(ms_id).isdigit():
-            ms = TemplateMainSection.objects.filter(id=int(ms_id), template=template).first()
-        if not ms:
-            ms = TemplateMainSection.objects.filter(code=str(ms_id), template=template).first()
+        ms = TemplateMainSection.objects.filter(id=int(ms_id), template=template).first()
         if not ms:
             return Response({"err_msg": "Không tìm thấy phần lớn của đề cương mẫu."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -542,8 +369,6 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
         layout = dict(template.block_layout or {})
         main_styles = dict(layout.get("main_sections_style", {}))
         main_styles[str(ms.id)] = style_config or {}
-        if ms.code:
-            main_styles[str(ms.code)] = style_config or {}
         layout["main_sections_style"] = main_styles
         template.block_layout = layout
         template.save(update_fields=["block_layout"])
@@ -557,14 +382,13 @@ class TemplateBlockView(viewsets.ModelViewSet):
     permission_classes = [perms.IsSpecialist | perms.IsAdmin]
 
     def get_queryset(self):
-        """Lấy danh sách block đang hoạt động, tự đồng bộ nếu có template_id."""
         qs = TemplateBlock.objects.filter(is_active=True).select_related(
             'sub_section__templatetablesubsection'
         )
         template_id = self.request.query_params.get('template_id') or self.request.query_params.get('template')
         if template_id:
             try:
-                from services.template_block_sync_service import TemplateBlockSyncService
+                from services.template.template_block_sync_service import TemplateBlockSyncService
                 from syllabuses.models import TemplateSyllabus
                 template = TemplateSyllabus.objects.filter(id=template_id).first()
                 if template:
@@ -575,13 +399,11 @@ class TemplateBlockView(viewsets.ModelViewSet):
         return qs.order_by('position')
 
     def perform_destroy(self, instance):
-        """Ẩn block bằng cách đặt cờ is_active thành False."""
         instance.is_active = False
         instance.save(update_fields=['is_active'])
 
     @staticmethod
     def _fallback_custom_columns_from_db(block):
-        """Truy vấn danh sách cột tùy biến đang hoạt động của block từ CSDL."""
         cfg = block.config or {}
         table_code = cfg.get("table_code") or cfg.get("code")
         if not table_code:
@@ -598,7 +420,6 @@ class TemplateBlockView(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='preview-inline', throttle_classes=[PreviewInlineGreedyThrottle])
     def preview_inline(self, request, pk=None, template_id=None):
-        """Tạo dữ liệu xem trước nội tuyến cho một block của biểu mẫu."""
         block = self.get_object()
         if template_id and str(block.template_id) != str(template_id):
             return Response({"err_msg": "Mục này không thuộc đề cương mẫu được chỉ định."}, status=status.HTTP_404_NOT_FOUND)
@@ -653,7 +474,6 @@ class TemplateBlockView(viewsets.ModelViewSet):
 
     @staticmethod
     def _create_batch_custom_columns(template_id, table_code, existing_count, new_cols):
-        """Tạo hàng loạt cột tùy biến mới cho một bảng trong biểu mẫu."""
         created = []
         for idx, col_data in enumerate(new_cols):
             col_key = generate_custom_column_key(template_id, table_code)
@@ -681,7 +501,6 @@ class TemplateBlockView(viewsets.ModelViewSet):
 
     @staticmethod
     def _update_batch_custom_columns(template_id, updated_cols):
-        """Cập nhật hàng loạt metadata các cột tùy biến hiện có."""
         updated_result = []
         for col_data in updated_cols:
             col_id = col_data.get("id")
@@ -712,18 +531,12 @@ class TemplateBlockView(viewsets.ModelViewSet):
 
     @staticmethod
     def _save_block_label_overrides(block, table_code: str, label_overrides: dict) -> None:
-        """Lưu nhãn tùy chỉnh của bảng vào block_layout và đồng bộ schema."""
         if not label_overrides or not isinstance(label_overrides, dict):
             return
         tpl = block.template
         layout = dict(tpl.block_layout or {})
         all_overrides = dict(layout.get("label_overrides") or {})
         clean = dict(label_overrides)
-        while any(isinstance(k, str) and k.lower() == table_code.lower() for k in clean.keys()):
-            for k in list(clean.keys()):
-                if isinstance(k, str) and k.lower() == table_code.lower() and isinstance(clean[k], dict):
-                    clean = dict(clean[k])
-                    break
         all_overrides[table_code] = clean
         layout["label_overrides"] = all_overrides
         tpl.block_layout = layout
@@ -732,7 +545,6 @@ class TemplateBlockView(viewsets.ModelViewSet):
 
     @staticmethod
     def _sync_custom_table_schema(block, table_code: str, clean_overrides: dict) -> None:
-        """Đồng bộ tiêu đề cột từ label_overrides vào schema bảng biểu mẫu."""
         from syllabuses.models import TemplateTableSubSection
         tpl_sub = TemplateTableSubSection.objects.filter(
             main_section__template_id=block.template_id,
@@ -756,8 +568,7 @@ class TemplateBlockView(viewsets.ModelViewSet):
 
     @classmethod
     def _sync_schedule_activity_types(cls, config: dict, table_code: str) -> dict:
-        """Chuẩn hóa và kiểm tra danh sách hoạt động dạy học trong config."""
-        if table_code not in {"teaching_schedule", "teaching_sessions"}:
+        if table_code != TEACHING_SESSIONS_CODE:
             return config
         if not isinstance(config, dict) or "activity_types" not in config:
             return config
@@ -787,7 +598,6 @@ class TemplateBlockView(viewsets.ModelViewSet):
 
     @staticmethod
     def _clear_stale_draft_overrides(block, cfg: dict) -> None:
-        """Xóa cấu hình nháp cũ của block trong block_layout sau khi lưu."""
         tpl = block.template
         layout = dict(tpl.block_layout or {})
         changed = False
@@ -808,7 +618,6 @@ class TemplateBlockView(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='batch-save', throttle_classes=[WriteGreedyThrottle])
     def batch_save(self, request, pk=None, template_id=None):
-        """Lưu đồng bộ style, config, nhãn tùy chỉnh và cột tùy biến của block."""
         block = self.get_object()
         if template_id and str(block.template_id) != str(template_id):
             return Response({"err_msg": "Mục này không thuộc đề cương mẫu hiện tại."}, status=status.HTTP_404_NOT_FOUND)
@@ -863,13 +672,11 @@ class CustomColumnView(viewsets.ModelViewSet):
     permission_classes = [perms.IsSpecialist | perms.IsAdmin]
 
     def get_permissions(self):
-        """Cho phép người dùng đăng nhập xem và yêu cầu quản trị khi sửa."""
         if self.action in ['list', 'retrieve']:
             return [permissions.IsAuthenticated()]
         return [(perms.IsSpecialist | perms.IsAdmin)()]
 
     def get_queryset(self):
-        """Lọc cột tùy biến đang hoạt động theo template_id và table_code."""
         qs = CustomColumn.objects.filter(is_active=True)
         template_id = self.request.query_params.get('template_id')
         table_code = self.request.query_params.get('table_code')
@@ -880,10 +687,8 @@ class CustomColumnView(viewsets.ModelViewSet):
         return qs.order_by('table_code', 'position')
 
     def perform_destroy(self, instance):
-        """Xóa mềm cột tùy biến bằng cách tắt cờ is_active."""
         instance.is_active = False
         instance.save(update_fields=['is_active'])
 
     def perform_update(self, serializer):
-        """Lưu thông tin cập nhật của cột tùy biến."""
         serializer.save()

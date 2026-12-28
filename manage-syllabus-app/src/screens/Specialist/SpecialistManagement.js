@@ -3,10 +3,6 @@ import {useNavigate} from "react-router-dom";
 import {authApis, endpoints} from "../../config/Apis";
 import TemplatePickerModal from "./TemplatePickerModal";
 
-/**
- * Bảng điều khiển Khu vực Chuyên viên Đào tạo theo thiết kế Figma (09 - Specialist Dashboard),
- * hiển thị số lượng biểu mẫu thực tế và lối tắt tới danh sách biểu mẫu, Template Studio, Header/Footer và Danh mục Lựa chọn.
- */
 const SpecialistManagement = () => {
   const navigate = useNavigate();
   const [templateCount, setTemplateCount] = useState(null);

@@ -185,10 +185,6 @@ const NotificationBellInner = ({ user }) => {
   );
 };
 
-/**
- * Component chuông thông báo trên header dùng chung NotificationContext
- * (tự bọc NotificationProvider khi render độc lập trong test).
- */
 export const NotificationBell = ({ user }) => {
   const notificationCtx = useNotifications();
   if (!user) return null;

@@ -1,8 +1,3 @@
-/**
- * Helper chuẩn hóa trích xuất thông báo thành công (`msg`) và lỗi (`err_msg`)
- * từ phản hồi API (Django JSON và Spring Boot plain-text).
- */
-
 const flattenErrorValue = (value) => {
   if (value === null || value === undefined) return "";
   if (typeof value === "string") return value.trim();
@@ -21,9 +16,6 @@ const flattenErrorValue = (value) => {
   return String(value).trim();
 };
 
-/**
- * Trích xuất thông báo thành công theo chuẩn `res.data.msg` (hoặc string thuần từ Spring Boot).
- */
 export const getApiSuccessMessage = (response, fallback = "Thao tác thành công!") => {
   const data = response?.data !== undefined ? response.data : response;
   if (typeof data === "string" && data.trim()) {
@@ -52,9 +44,6 @@ const translateClientError = (err) => {
   return msg;
 };
 
-/**
- * Trích xuất thông báo lỗi theo chuẩn `err.response.data.err_msg` (hỗ trợ cả Spring Boot & lỗi mạng).
- */
 export const getApiErrorMessage = (err, fallback = "Đã có lỗi xảy ra, vui lòng thử lại.") => {
   const data = err?.response?.data;
   if (typeof data === "string" && data.trim()) {

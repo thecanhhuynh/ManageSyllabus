@@ -26,10 +26,8 @@ describe('useTemplateDocxPreview', () => {
     jest.spyOn(message, 'success').mockImplementation(() => {});
     jest.spyOn(message, 'warning').mockImplementation(() => {});
     jest.spyOn(message, 'error').mockImplementation(() => {});
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      blob: async () => new Blob(['docx']),
-    });
+    window.URL.createObjectURL = jest.fn(() => 'blob:mock-docx');
+    window.URL.revokeObjectURL = jest.fn();
   });
 
   afterEach(() => {
@@ -38,7 +36,7 @@ describe('useTemplateDocxPreview', () => {
   });
 
   test('handlePreviewDocx sends merged block_styles and block_configs', async () => {
-    TemplateStyleService.previewStyle.mockResolvedValue({ preview_url: 'http://example.com/a.docx' });
+    TemplateStyleService.previewStyle.mockResolvedValue(new Blob(['docx-a']));
     const setActionLoading = jest.fn();
     const { result } = renderHook(() =>
       useTemplateDocxPreview(7, [{ code: 'CREDIT', style_config: { bold: true }, config: { display_type: 'TABLE' } }], {}, setActionLoading),
@@ -60,7 +58,7 @@ describe('useTemplateDocxPreview', () => {
   });
 
   test('handlePreviewFromDrawer opens modal and overrides active block', async () => {
-    TemplateStyleService.previewStyle.mockResolvedValue({ preview_url: 'http://example.com/p.docx' });
+    TemplateStyleService.previewStyle.mockResolvedValue(new Blob(['docx-p']));
     const { result } = renderHook(() => useTemplateDocxPreview(7, [], { page_size: 'A4' }, jest.fn()));
     result.current.docxContainerRef.current = document.createElement('div');
 
@@ -78,7 +76,7 @@ describe('useTemplateDocxPreview', () => {
     );
   });
 
-  test('handlePreviewDocx shows error and resets loading on rejection or fetch failure', async () => {
+  test('handlePreviewDocx shows error and resets loading on rejection', async () => {
     const setActionLoading = jest.fn();
     TemplateStyleService.previewStyle.mockRejectedValue(new Error('Network down'));
     const { result } = renderHook(() => useTemplateDocxPreview(7, [], {}, setActionLoading));
@@ -90,9 +88,9 @@ describe('useTemplateDocxPreview', () => {
     expect(setActionLoading).toHaveBeenLastCalledWith(false);
   });
 
-  test('handleDownloadDocx clicks anchor when previewUrl exists and skips when null', async () => {
+  test('handleDownloadDocx clicks anchor with objectURL when blob exists and skips when null', async () => {
     const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    TemplateStyleService.previewStyle.mockResolvedValue({ preview_url: 'http://example.com/dl.docx' });
+    TemplateStyleService.previewStyle.mockResolvedValue(new Blob(['docx-dl']));
     const { result } = renderHook(() => useTemplateDocxPreview(7, [], {}, jest.fn()));
     result.current.docxContainerRef.current = document.createElement('div');
 
@@ -108,10 +106,12 @@ describe('useTemplateDocxPreview', () => {
       result.current.handleDownloadDocx();
     });
     expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1);
+    expect(window.URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-docx');
   });
 
   test('syncRenderedPageNumbers updates footer page numbers to 1/2 and 2/2', async () => {
-    TemplateStyleService.previewStyle.mockResolvedValue({ preview_url: 'http://example.com/p.docx' });
+    TemplateStyleService.previewStyle.mockResolvedValue(new Blob(['docx-pages']));
     const { result } = renderHook(() => useTemplateDocxPreview(7, [], {}, jest.fn()));
     const container = document.createElement('div');
     result.current.docxContainerRef.current = container;
@@ -125,7 +125,7 @@ describe('useTemplateDocxPreview', () => {
   });
 
   test('handlePreviewFromMainDrawer merges main_sections_style override', async () => {
-    TemplateStyleService.previewStyle.mockResolvedValue({ preview_url: 'http://example.com/m.docx' });
+    TemplateStyleService.previewStyle.mockResolvedValue(new Blob(['docx-main']));
     const { result } = renderHook(() => useTemplateDocxPreview(7, [], {}, jest.fn()));
     result.current.docxContainerRef.current = document.createElement('div');
 
@@ -141,8 +141,8 @@ describe('useTemplateDocxPreview', () => {
     );
   });
 
-  test('sends current preview_sections payload and fetches DOCX with no-store cache', async () => {
-    TemplateStyleService.previewStyle.mockResolvedValue({ preview_url: 'http://example.com/fresh.docx' });
+  test('sends current preview_sections payload and receives DOCX blob directly', async () => {
+    TemplateStyleService.previewStyle.mockResolvedValue(new Blob(['docx-fresh']));
     const sections = [
       {
         id: 1,
@@ -170,11 +170,11 @@ describe('useTemplateDocxPreview', () => {
         ],
       }),
     );
-    expect(global.fetch).toHaveBeenCalledWith('http://example.com/fresh.docx', { cache: 'no-store' });
+    expect(result.current.previewUrl).toBe('ready');
   });
 
   test('skips API call when reopening unchanged preview and refetches when force=true', async () => {
-    TemplateStyleService.previewStyle.mockResolvedValue({ preview_url: 'http://example.com/cached.docx' });
+    TemplateStyleService.previewStyle.mockResolvedValue(new Blob(['docx-cached']));
     const { result } = renderHook(() => useTemplateDocxPreview(7, [], { font: 'Arial' }, jest.fn()));
     const container = document.createElement('div');
     result.current.docxContainerRef.current = container;
@@ -197,9 +197,11 @@ describe('useTemplateDocxPreview', () => {
   });
 
   test('reuses cached DOCX blob from LRU cache on A -> B -> A without extra API calls', async () => {
+    const blobA = new Blob(['docx-A']);
+    const blobB = new Blob(['docx-B']);
     TemplateStyleService.previewStyle
-      .mockResolvedValueOnce({ preview_url: 'http://example.com/a.docx' })
-      .mockResolvedValueOnce({ preview_url: 'http://example.com/b.docx' });
+      .mockResolvedValueOnce(blobA)
+      .mockResolvedValueOnce(blobB);
     const { result, rerender } = renderHook(
       ({ layout }) => useTemplateDocxPreview(7, [], layout, jest.fn()),
       { initialProps: { layout: { font: 'Times New Roman' } } },
@@ -210,21 +212,18 @@ describe('useTemplateDocxPreview', () => {
       await result.current.handlePreviewDocx();
     });
     expect(TemplateStyleService.previewStyle).toHaveBeenCalledTimes(1);
-    expect(global.fetch).toHaveBeenCalledTimes(1);
 
     rerender({ layout: { font: 'Arial' } });
     await act(async () => {
       await result.current.handlePreviewDocx();
     });
     expect(TemplateStyleService.previewStyle).toHaveBeenCalledTimes(2);
-    expect(global.fetch).toHaveBeenCalledTimes(2);
 
     rerender({ layout: { font: 'Times New Roman' } });
     await act(async () => {
       await result.current.handlePreviewDocx();
     });
     expect(TemplateStyleService.previewStyle).toHaveBeenCalledTimes(2);
-    expect(global.fetch).toHaveBeenCalledTimes(2);
-    expect(result.current.previewUrl).toBe('http://example.com/a.docx');
+    expect(result.current.previewBlob).toBe(blobA);
   });
 });

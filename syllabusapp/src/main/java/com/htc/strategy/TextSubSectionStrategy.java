@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package com.htc.strategy;
 
 import com.htc.pojo.SyllabusesMainsection;
@@ -15,11 +11,6 @@ import com.htc.repository.TextSubSectionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-/**
- * Chiến lược nhân bản và khởi tạo tiểu mục dạng văn bản (text).
- * Tự động đồng bộ nội dung chỉ đọc (readonly) từ bảng SyllabusesSubject
- * đối với các mã cố định như subject_name_vi và subject_code.
- */
 @Component
 public class TextSubSectionStrategy implements CustomSubSectionStrategy {
 
@@ -39,14 +30,6 @@ public class TextSubSectionStrategy implements CustomSubSectionStrategy {
         cloneData(oldSubId, null, savedNewSub);
     }
 
-    /**
-     * Clone nội dung text từ đề cương cũ, ưu tiên display_mode và place_holder từ template mới.
-     * Riêng subject_name_vi và subject_code luôn lấy từ SyllabusesSubject với display_mode = readonly.
-     *
-     * @param oldSubId ID tiểu mục cũ
-     * @param newTplSubId ID tiểu mục trên template mới
-     * @param savedNewSub tiểu mục đích đã lưu
-     */
     @Override
     public void cloneData(Long oldSubId, Long newTplSubId, SyllabusesSubsection savedNewSub) {
         SyllabusesTextsubsection oldText = this.textSubSectionRepo.findById(oldSubId)
@@ -67,13 +50,6 @@ public class TextSubSectionStrategy implements CustomSubSectionStrategy {
         this.textSubSectionRepo.save(newText);
     }
 
-    /**
-     * Khởi tạo dữ liệu text mặc định cho tiểu mục mới thêm từ template.
-     * Tự động điền dữ liệu chỉ đọc từ SyllabusesSubject cho subject_name_vi và subject_code.
-     *
-     * @param subId ID tiểu mục trên template
-     * @param newSub tiểu mục đích trên đề cương mới
-     */
     @Override
     public void initNewData(Long subId, SyllabusesSubsection newSub) {
         SyllabusesTemplatetextsubsection subText = this.templateTextRepo.findById(subId).orElse(null);

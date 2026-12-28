@@ -5,10 +5,6 @@ import {useSyllabusStore} from "../../store/useSyllabusStore";
 const EMPTY_OBJECT = {};
 const EMPTY_ARRAY = [];
 
-/**
- * Hiển thị bảng ngang thông tin Giảng viên phụ trách (cố định cột đầu bên trái khi cuộn ngang
- * nếu có nhiều cột tùy biến) cùng thanh cuộn mảnh đồng bộ Figma.
- */
 const LecturerInfoEditor = ({item}) => {
   const labelOverrides =
     useSyllabusStore((state) => state.labelOverrides) || EMPTY_OBJECT;

@@ -24,9 +24,6 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-/**
- * Dòng hoạt động giảng dạy có hỗ trợ kéo thả sắp xếp, đổi tên trực tiếp và xóa.
- */
 const SortableActivityRow = ({
   sortableId,
   item,
@@ -192,8 +189,7 @@ export const ScheduleActivitySection = ({
     [activityTypes],
   );
 
-  const isScheduleBlock =
-    tableCode === "teaching_schedule" || tableCode === "teaching_sessions";
+  const isScheduleBlock = tableCode === "teaching_sessions";
 
   if (!isScheduleBlock) return null;
 

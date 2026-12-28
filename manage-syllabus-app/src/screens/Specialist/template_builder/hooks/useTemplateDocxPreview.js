@@ -65,9 +65,6 @@ const syncRenderedPageNumbers = (container) => {
   });
 };
 
-/**
- * Chuẩn hóa danh sách sections hiện tại trên UI thành payload preview_sections để xem trước DOCX ngay cả khi chưa lưu.
- */
 const buildPreviewSectionsPayload = (sections) => {
   if (!Array.isArray(sections)) return undefined;
   return sections.map((sec, idx) => ({
@@ -108,57 +105,73 @@ const buildPayloadLayout = (blocks, blockLayout, sections, layoutOverrides = {})
   };
 };
 
+const resolvePreviewError = async (err) => {
+  const data = err?.response?.data;
+  if (data instanceof Blob && typeof data.text === "function") {
+    try {
+      const text = await data.text();
+      const parsed = JSON.parse(text);
+      return getApiErrorMessage(
+        { response: { data: parsed } },
+        "Lỗi khi tạo bản xem trước tài liệu.",
+      );
+    } catch {
+      return "Lỗi khi tạo bản xem trước tài liệu.";
+    }
+  }
+  return getApiErrorMessage(err, "Lỗi khi tạo bản xem trước tài liệu.");
+};
+
 export const useTemplateDocxPreview = (
   id,
   blocks,
   blockLayout,
   setActionLoading,
   sections = null,
+  customColumns = null,
 ) => {
-  const [previewUrl, setPreviewUrl] = useState(null);
+  const [previewBlob, setPreviewBlob] = useState(null);
   const [hasDocxRendered, setHasDocxRendered] = useState(false);
   const [docxPreviewModalOpen, setDocxPreviewModalOpen] = useState(false);
   const docxContainerRef = useRef(null);
   const lastRenderedSigRef = useRef(null);
 
-  const fetchDocxEntry = async (payloadLayout) => {
-    const res = await TemplateStyleService.previewStyle(id, payloadLayout);
-    if (!res?.preview_url) {
-      message.warning("Không nhận được đường dẫn tệp xem trước!");
+  const fetchDocxBlob = async (payloadLayout) => {
+    const raw = await TemplateStyleService.previewStyle(id, payloadLayout);
+    const blob = raw instanceof Blob ? raw : null;
+    if (!blob || blob.size === 0) {
+      message.warning("Không nhận được dữ liệu tệp xem trước!");
       return null;
     }
-    const response = await fetch(res.preview_url, { cache: "no-store" });
-    if (!response.ok) throw new Error("Không thể tải tệp xem trước.");
-    const blob = await response.blob();
-    return { previewUrl: res.preview_url, blob };
+    return blob;
   };
 
   const handlePreviewDocx = async (overrides = {}) => {
     const { force = false, ...layoutOverrides } = overrides || {};
     const payloadLayout = buildPayloadLayout(blocks, blockLayout, sections, layoutOverrides);
-    const signature = JSON.stringify({ id, payloadLayout });
+    const signature = JSON.stringify({ id, payloadLayout, customColumns });
     const hasRenderedDom = Boolean(docxContainerRef.current?.childElementCount);
 
     if (!force && hasDocxRendered && hasRenderedDom && lastRenderedSigRef.current === signature) {
       return;
     }
 
-    const cachedEntry = !force ? DOCX_BLOB_CACHE.get(signature) : null;
+    const cachedBlob = !force ? DOCX_BLOB_CACHE.get(signature) : null;
     try {
       setActionLoading(true);
-      const entry = cachedEntry || (await fetchDocxEntry(payloadLayout));
-      if (!entry) return;
-      setPreviewUrl(entry.previewUrl);
-      if (!cachedEntry) DOCX_BLOB_CACHE.set(signature, entry);
+      const blob = cachedBlob || (await fetchDocxBlob(payloadLayout));
+      if (!blob) return;
+      setPreviewBlob(blob);
+      if (!cachedBlob) DOCX_BLOB_CACHE.set(signature, blob);
 
-      const rendered = await renderDocxBlob(entry.blob, docxContainerRef);
+      const rendered = await renderDocxBlob(blob, docxContainerRef);
       if (rendered) {
         lastRenderedSigRef.current = signature;
         setHasDocxRendered(true);
       }
-      if (!cachedEntry) message.success("Tạo bản xem trước tài liệu thành công!");
+      if (!cachedBlob) message.success("Tạo bản xem trước tài liệu thành công!");
     } catch (err) {
-      message.error(getApiErrorMessage(err, "Lỗi khi tạo bản xem trước tài liệu."));
+      message.error(await resolvePreviewError(err));
     } finally {
       setActionLoading(false);
     }
@@ -192,17 +205,20 @@ export const useTemplateDocxPreview = (
   };
 
   const handleDownloadDocx = () => {
-    if (!previewUrl) return;
+    if (!previewBlob) return;
+    const objectUrl = window.URL.createObjectURL(previewBlob);
     const link = document.createElement("a");
-    link.href = previewUrl;
+    link.href = objectUrl;
     link.download = `preview_template_${id || "docx"}.docx`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    window.URL.revokeObjectURL(objectUrl);
   };
 
   return {
-    previewUrl,
+    previewUrl: previewBlob ? "ready" : null,
+    previewBlob,
     hasDocxRendered,
     docxPreviewModalOpen,
     setDocxPreviewModalOpen,

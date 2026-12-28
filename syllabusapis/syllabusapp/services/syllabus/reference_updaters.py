@@ -1,4 +1,3 @@
-"""Strategy Pattern đồng bộ dữ liệu các tiểu mục reference của Syllabus vào CSDL."""
 from abc import ABC, abstractmethod
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
@@ -22,15 +21,13 @@ from syllabuses.models import (
 
 
 class ReferenceUpdater(ABC):
-    """Abstract Strategy cập nhật một loại tiểu mục reference cho đề cương."""
 
     @abstractmethod
     def update(self, instance, ref_data) -> None:
-        """Đồng bộ dữ liệu ref_data cho đối tượng Syllabus."""
+        pass
 
 
 class CreditReferenceUpdater(ReferenceUpdater):
-    """Cập nhật số tín chỉ lý thuyết, thực hành và giờ tự học."""
 
     def update(self, instance, ref_data) -> None:
         id_credit = ref_data.get("id")
@@ -44,7 +41,6 @@ class CreditReferenceUpdater(ReferenceUpdater):
 
 
 class RequirementSubjectReferenceUpdater(ReferenceUpdater):
-    """Kiểm tra trùng lặp và đồng bộ danh sách môn học điều kiện."""
 
     def update(self, instance, ref_data) -> None:
         main_subject = instance.subject
@@ -71,7 +67,6 @@ class RequirementSubjectReferenceUpdater(ReferenceUpdater):
 
     @staticmethod
     def _validate_no_duplicates(ref_data) -> list:
-        """Kiểm tra trùng lặp subject_id trong danh sách môn điều kiện."""
         ids_subject, seen_ids, duplicate_ids = [], set(), set()
         for item in ref_data:
             subj_id = item.get("subject_id")
@@ -89,7 +84,6 @@ class RequirementSubjectReferenceUpdater(ReferenceUpdater):
 
     @staticmethod
     def _resolve_requirement_type(subject: dict, subject_id):
-        """Truy vấn và kiểm tra loại môn điều kiện hợp lệ."""
         req_type_data = subject.get("requirement_type")
         req_type_id = req_type_data.get("id") if isinstance(req_type_data, dict) else None
         type_req_obj = TypeRequirement.objects.filter(id=req_type_id).first() if req_type_id else None
@@ -99,7 +93,6 @@ class RequirementSubjectReferenceUpdater(ReferenceUpdater):
 
 
 class ObjectiveOutcomesReferenceUpdater(ReferenceUpdater):
-    """Đồng bộ danh sách mục tiêu môn học (CO) và liên kết PLO."""
 
     def update(self, instance, ref_data) -> None:
         if not instance:
@@ -125,7 +118,6 @@ class ObjectiveOutcomesReferenceUpdater(ReferenceUpdater):
 
     @staticmethod
     def _upsert_objective(syllabus, item_id, content: str, index: int):
-        """Tạo mới hoặc cập nhật một mục tiêu môn học."""
         if not item_id:
             return syllabus.course_objectives.create(content=content, position=index)
         co_obj = syllabus.course_objectives.filter(id=item_id).first()
@@ -138,7 +130,6 @@ class ObjectiveOutcomesReferenceUpdater(ReferenceUpdater):
 
 
 class CourseLearningOutcomesReferenceUpdater(ReferenceUpdater):
-    """Đồng bộ các CLO theo mục tiêu (CO) và mức độ liên kết PLO (rating 1–5)."""
 
     def update(self, instance, ref_data) -> None:
         for co_item in ref_data:
@@ -164,7 +155,6 @@ class CourseLearningOutcomesReferenceUpdater(ReferenceUpdater):
 
     @staticmethod
     def _upsert_clo(co, clo_item: dict, index: int):
-        """Tạo mới hoặc cập nhật một Chuẩn đầu ra (CLO) thuộc CO."""
         content = clo_item.get("content")
         if not content:
             raise ValidationError({"err_msg": f"Vui lòng nhập nội dung cho CLO (thuộc CO{co.id})."})
@@ -181,7 +171,6 @@ class CourseLearningOutcomesReferenceUpdater(ReferenceUpdater):
 
     @staticmethod
     def _sync_clo_plo_links(clo_obj, plos_data: list) -> None:
-        """Đồng bộ mức độ liên kết CLO-PLO và xác thực rating trong khoảng 1..5."""
         incoming_plo_ids = [p.get("plo_id") for p in plos_data if isinstance(p, dict) and p.get("plo_id")]
         CloPloAssociation.objects.filter(clo=clo_obj).exclude(plo_id__in=incoming_plo_ids).delete()
 
@@ -203,7 +192,6 @@ class CourseLearningOutcomesReferenceUpdater(ReferenceUpdater):
 
 
 class LearningMaterialReferenceUpdater(ReferenceUpdater):
-    """Kiểm tra trùng lặp và đồng bộ danh sách tài liệu học tập."""
 
     def update(self, instance, ref_data) -> None:
         self._validate_no_duplicates(ref_data)
@@ -226,7 +214,6 @@ class LearningMaterialReferenceUpdater(ReferenceUpdater):
 
     @staticmethod
     def _validate_no_duplicates(ref_data) -> None:
-        """Kiểm tra trùng lặp tài liệu theo ID hoặc tên không phân biệt hoa thường."""
         seen, duplicates = set(), set()
         for item in ref_data:
             if not isinstance(item, dict):
@@ -244,7 +231,6 @@ class LearningMaterialReferenceUpdater(ReferenceUpdater):
 
     @staticmethod
     def _resolve_material_and_type(item: dict):
-        """Xác thực tên tài liệu, phân loại tài liệu và trả về bộ đối tượng ORM."""
         mat_name = (item.get("name") or "").strip()
         if not mat_name:
             raise ValidationError({"err_msg": "Tên tài liệu không được để trống."})
@@ -267,7 +253,6 @@ class LearningMaterialReferenceUpdater(ReferenceUpdater):
 
 
 class AssessmentReferenceUpdater(ReferenceUpdater):
-    """Kiểm tra tổng trọng số 100% và đồng bộ phương pháp đánh giá."""
 
     def update(self, instance, ref_data) -> None:
         self._validate_total_weight(ref_data)
@@ -286,7 +271,6 @@ class AssessmentReferenceUpdater(ReferenceUpdater):
 
     @staticmethod
     def _validate_total_weight(ref_data) -> None:
-        """Kiểm tra trọng số từng bài 0..100% và tổng trọng số bằng đúng 100%."""
         total_weight = 0
         has_method = False
         for item in ref_data:
@@ -310,7 +294,6 @@ class AssessmentReferenceUpdater(ReferenceUpdater):
 
     @staticmethod
     def _upsert_method(assessment, method_data: dict) -> None:
-        """Tạo mới hoặc cập nhật một bài đánh giá và liên kết CLO."""
         method_id = method_data.get("id")
         clo_ids = [c["id"] if isinstance(c, dict) else c for c in method_data.get("course_learning_outcomes", [])]
         if method_id:
@@ -330,7 +313,6 @@ class AssessmentReferenceUpdater(ReferenceUpdater):
 
 
 class TeachingScheduleReferenceUpdater(ReferenceUpdater):
-    """Xác thực và đồng bộ toàn bộ kế hoạch giảng dạy của đề cương."""
 
     def update(self, instance, ref_data) -> None:
         self.validate_schedule_groups(ref_data)
@@ -346,7 +328,6 @@ class TeachingScheduleReferenceUpdater(ReferenceUpdater):
 
     @staticmethod
     def find_duplicate_sessions_in_group(sessions) -> list[str]:
-        """Tìm danh sách số buổi học bị trùng lặp trong một nhóm."""
         seen, duplicates = set(), set()
         for session_item in (sessions or []):
             raw_no = session_item.get("session_no")
@@ -364,7 +345,6 @@ class TeachingScheduleReferenceUpdater(ReferenceUpdater):
 
     @classmethod
     def validate_schedule_groups(cls, ref_data) -> None:
-        """Kiểm tra không có số buổi trùng lặp trong từng nhóm lịch dạy."""
         for idx, group_data in enumerate(ref_data or []):
             duplicates = cls.find_duplicate_sessions_in_group(group_data.get("teaching_sessions", []))
             if not duplicates:
@@ -376,7 +356,6 @@ class TeachingScheduleReferenceUpdater(ReferenceUpdater):
 
     @staticmethod
     def validate_session_content_not_blank(session_id, content, session_no) -> None:
-        """Kiểm tra nội dung giảng dạy của buổi học không bị để trống."""
         is_new_blank = not session_id and (not content or not str(content).strip())
         is_existing_blank = bool(session_id and content is not None and not str(content).strip())
         if is_new_blank or is_existing_blank:
@@ -386,7 +365,6 @@ class TeachingScheduleReferenceUpdater(ReferenceUpdater):
 
     @classmethod
     def upsert_single_session(cls, instance, schedule_group_id, session_item: dict):
-        """Tạo mới hoặc cập nhật một buổi học cùng các liên kết đi kèm."""
         session_id = session_item.get("id")
         content = session_item.get("content")
         session_no = session_item.get("session_no", 1)
@@ -418,7 +396,6 @@ class TeachingScheduleReferenceUpdater(ReferenceUpdater):
 
     @staticmethod
     def save_session_activities(session, session_item: dict) -> None:
-        """Thay thế danh sách hoạt động dạy học cho một buổi học."""
         incoming_activities = session_item.get("session_activities")
         if not isinstance(incoming_activities, list):
             return
@@ -461,5 +438,4 @@ REFERENCE_UPDATERS: dict[str, ReferenceUpdater] = {
     "learning_material": LearningMaterialReferenceUpdater(),
     "assessment_method": AssessmentReferenceUpdater(),
     "teaching_sessions": TeachingScheduleReferenceUpdater(),
-    "teaching_schedule": TeachingScheduleReferenceUpdater(),
 }

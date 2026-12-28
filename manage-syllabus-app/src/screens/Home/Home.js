@@ -25,9 +25,6 @@ import SignatureService from "../../services/signatureService";
 import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
 import CleanInput from "../../components/common/CleanInput";
 
-/**
- * Trang chủ hiển thị danh sách đề cương theo từng chương trình đào tạo, hỗ trợ tìm kiếm, lọc, phê duyệt nhanh và xuất file Word.
- */
 const Home = () => {
   const [user] = useContext(MyUserContext);
   const [exportingId, setExportingId] = useState(null);
@@ -49,11 +46,6 @@ const Home = () => {
 
   const nav = useNavigate();
 
-  /**
-   * Gọi API tải một trang đề cương của một chương trình đào tạo theo bộ lọc hiện tại.
-   * @param {string|number} tabId - ID chương trình đào tạo.
-   * @param {number} [pageToLoad=1] - Số trang cần tải.
-   */
   const fetchSyllabusesPage = async (tabId, pageToLoad = 1) => {
     let url = `${endpoints["syllabuses-programs"](tabId)}?page=${pageToLoad}`;
     if (q && q.trim()) url += `&q=${encodeURIComponent(q.trim())}`;
@@ -76,11 +68,6 @@ const Home = () => {
     };
   };
 
-  /**
-   * Tải danh sách đề cương cho một tab và cập nhật vào tabCache.
-   * @param {string|number} tabId - ID chương trình đào tạo đang chọn.
-   * @param {number} [pageToLoad=1] - Số trang cần tải.
-   */
   const loadSyllabuses = async (tabId, pageToLoad = 1) => {
     const key = tabId.toString();
     setTabCache((prev) => ({
@@ -107,10 +94,6 @@ const Home = () => {
     }
   };
 
-  /**
-   * Tải trước trang đầu và tổng số lượng đề cương cho toàn bộ danh sách tab CTĐT đang hiển thị.
-   * @param {Array<object>} programList - Danh sách chương trình đào tạo cần tải số lượng.
-   */
   const prefetchPrograms = async (programList) => {
     if (!programList || programList.length === 0) return;
 
@@ -148,10 +131,6 @@ const Home = () => {
     });
   };
 
-  /**
-   * Tải danh sách chương trình đào tạo có phân trang và tải trước số lượng đề cương cho tất cả các tab.
-   * @param {number} page - Số trang chương trình đào tạo cần tải.
-   */
   const loadPrograms = async (page) => {
     try {
       const res = await authApis().get(
@@ -189,10 +168,6 @@ const Home = () => {
     }
   };
 
-  /**
-   * Xuất và tải xuống tệp Word (.docx) chính thức cho đề cương đã được phê duyệt.
-   * @param {object|number|string} itemOrId - Đối tượng đề cương hoặc ID của đề cương.
-   */
   const handleExportDocx = async (itemOrId) => {
     const syllabusId = typeof itemOrId === "object" ? itemOrId.id : itemOrId;
     const isApproved = typeof itemOrId === "object"
@@ -251,7 +226,6 @@ const Home = () => {
           });
           return;
         } catch {
-          // fallback
         }
       }
       message.error({
@@ -273,9 +247,6 @@ const Home = () => {
     setQuickApproveModal({open: true, item, loading: false});
   };
 
-  /**
-   * Xác nhận phê duyệt nhanh đề cương đang chọn và tải lại danh sách ở tab hiện tại.
-   */
   const handleConfirmQuickApprove = async () => {
     const item = quickApproveModal.item;
     if (!item) return;
@@ -312,11 +283,6 @@ const Home = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, facultyId, subjectId]);
 
-  /**
-   * Kiểm tra người dùng hiện tại có đủ quyền phê duyệt nhanh đề cương đã cho hay không.
-   * @param {object} item - Bản ghi đề cương cần kiểm tra.
-   * @returns {boolean} True nếu được phép phê duyệt.
-   */
   const canApproveItem = (item) => {
     if (!isFacultyLeader) return false;
     if (item.status !== "Submitted" || item.is_approved) return false;

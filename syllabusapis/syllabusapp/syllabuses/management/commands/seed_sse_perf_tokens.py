@@ -61,7 +61,8 @@ class Command(BaseCommand):
         )
         parser.add_argument("--source-template-id", type=int, default=1)
         parser.add_argument("--source-syllabus-id", type=int, default=1)
-        parser.add_argument("--syllabuses-per-user", type=int, default=2)
+        parser.add_argument("--total-syllabuses", type=int, default=100)
+        parser.add_argument("--syllabuses-per-user", type=int, default=20)
         parser.add_argument("--notifications-per-user", type=int, default=20)
         parser.add_argument("--cleanup", action="store_true")
 
@@ -102,7 +103,7 @@ class Command(BaseCommand):
 
         app = self._get_or_create_oauth_app()
         _, specialist_token = self._ensure_user_token(
-            PERF_SPECIALIST_USERNAME, "specialist", app, expires
+            PERF_SPECIALIST_USERNAME, "specialist", app, expires, "Chuyên viên", "Perf"
         )
         src_template = TemplateSyllabus.objects.get(pk=options["source_template_id"])
         template = self._clone_template(src_template)
@@ -110,7 +111,12 @@ class Command(BaseCommand):
         vu_users, vu_tokens = [], []
         for idx in range(1, count + 1):
             user, tok = self._ensure_user_token(
-                f"{PERF_USER_PREFIX}{idx:04d}", "lecturer", app, expires
+                f"{PERF_USER_PREFIX}{idx:04d}",
+                "lecturer",
+                app,
+                expires,
+                "Giảng viên Perf",
+                f"{idx:04d}",
             )
             vu_users.append(user)
             vu_tokens.append(tok)
@@ -124,6 +130,7 @@ class Command(BaseCommand):
                 vu_users,
                 template,
                 src_syllabus,
+                options["total_syllabuses"],
                 options["syllabuses_per_user"],
                 options["notifications_per_user"],
             )
@@ -200,26 +207,36 @@ class Command(BaseCommand):
         users: list[User],
         template: TemplateSyllabus,
         src: Syllabus,
+        total_syllabuses: int,
         per_user: int,
         notif_per_user: int,
     ) -> list[list[int]]:
-        """Deep-clone Syllabus mẫu (sections, CLO, assessment, schedule, materials) cho từng VU."""
+        """Deep-clone Syllabus mẫu, phân công đúng per_user đề cương/giảng viên (đủ 100%)."""
         src_bundle = self._load_source_syllabus_bundle(src)
         Notification.objects.filter(recipient__in=users).delete()
 
-        user_syllabuses: list[list[int]] = []
-        with transaction.atomic():
-            for user in users:
+        user_syllabuses: list[list[int]] = [[] for _ in users]
+        remaining = max(0, total_syllabuses)
+        created_total = 0
+        for u_idx, user in enumerate(users):
+            with transaction.atomic():
                 lec, _ = Lecturer.objects.get_or_create(
                     user=user, defaults={"faculty": src.faculty, "room": "P.501"}
                 )
-                owned_ids = []
-                for idx in range(1, per_user + 1):
+                if remaining <= 0:
+                    continue
+                assign_count = min(per_user, remaining)
+                for idx in range(1, assign_count + 1):
                     new_syl = self._clone_single_syllabus(
                         src, src_bundle, template, lec, idx
                     )
-                    owned_ids.append(new_syl.id)
-                user_syllabuses.append(owned_ids)
+                    user_syllabuses[u_idx].append(new_syl.id)
+                remaining -= assign_count
+                created_total += assign_count
+            if (u_idx + 1) % 10 == 0 or remaining == 0:
+                self.stdout.write(
+                    f"  -> Da clone {created_total}/{total_syllabuses} syllabuses ({u_idx + 1}/{len(users)} users)..."
+                )
 
         self._bulk_create_notifications(users, user_syllabuses, notif_per_user)
         return user_syllabuses
@@ -389,18 +406,31 @@ class Command(BaseCommand):
         Notification.objects.bulk_create(rows)
 
     @staticmethod
-    def _ensure_user_token(username: str, role: str, app, expires) -> tuple[User, str]:
+    def _ensure_user_token(
+        username: str,
+        role: str,
+        app,
+        expires,
+        last_name: str = "Giảng viên",
+        first_name: str = "Perf",
+    ) -> tuple[User, str]:
         user, created = User.objects.get_or_create(
             username=username,
             defaults={
                 "email": f"{username}@perf.local",
                 "user_role": role,
                 "is_active": True,
+                "last_name": last_name,
+                "first_name": first_name,
             },
         )
         if created:
             user.set_password("PerfTest123!")
             user.save(update_fields=["password"])
+        elif not user.first_name or not user.last_name:
+            user.last_name = last_name
+            user.first_name = first_name
+            user.save(update_fields=["last_name", "first_name"])
 
         AccessToken.objects.filter(user=user, application=app).delete()
         token_str = f"perf_{secrets.token_urlsafe(24)}"

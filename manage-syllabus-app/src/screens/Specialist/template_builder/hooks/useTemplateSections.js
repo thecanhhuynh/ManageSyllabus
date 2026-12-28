@@ -1,9 +1,6 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import { message } from "antd";
 
-/**
- * Hook quản lý danh sách mục lớn/tiểu mục trong Template Builder (kéo thả, đổi tên, thêm/xóa có bảo vệ block hệ thống).
- */
 export const useTemplateSections = (
   sections,
   setSections,

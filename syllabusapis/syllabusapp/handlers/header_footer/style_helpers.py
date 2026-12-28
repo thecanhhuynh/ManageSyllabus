@@ -1,4 +1,3 @@
-"""Helper áp dụng style văn bản dùng chung cho Header và Footer DOCX."""
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -13,7 +12,6 @@ ALIGNMENT_MAP = {
 
 
 def apply_run_color(run, color: str | None) -> None:
-    """Thiết lập hoặc xóa màu chữ hex cho một run văn bản."""
     rPr = run._element.get_or_add_rPr()
     color_el = rPr.find(qn("w:color"))
     if not color or str(color).upper() in ("AUTO", "NONE"):
@@ -30,7 +28,6 @@ def apply_run_color(run, color: str | None) -> None:
 def apply_line_style(
     paragraph, style: dict | None, default_style: dict | None = None
 ) -> None:
-    """Apply style cho paragraph và run dựa trên schema mới kết hợp fallback cũ."""
     merged = {**(default_style or {}), **(style or {})}
     font_size = (
         merged.get("font_size_pt")

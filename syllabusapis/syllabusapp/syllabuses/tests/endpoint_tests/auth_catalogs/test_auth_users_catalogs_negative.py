@@ -6,7 +6,6 @@ from syllabuses.models import Faculty, Major, User
 
 
 class AuthUsersCatalogsEndpointNegativeTestCase(TestCase):
-    """Endpoint tests negative cho OAuth2, Register, Signature, RBAC và Catalogs."""
 
     def setUp(self):
         self.faculty = Faculty.objects.create(name="Khoa EP Neg")

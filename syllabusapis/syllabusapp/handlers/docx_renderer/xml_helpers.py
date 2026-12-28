@@ -1,4 +1,3 @@
-"""XML helper functions cho DOCX rendering."""
 import copy
 import re
 from lxml import etree
@@ -7,8 +6,6 @@ from handlers.docx_utils import W_NS, wtag
 
 
 def _apply_paragraph_style(p: etree._Element, effective: dict) -> None:
-    """Áp dụng căn lề và giãn dòng vào phần tử w:pPr của đoạn văn."""
-    # Chuẩn OOXML bắt buộc <w:pPr> phải là thẻ con đầu tiên của <w:p> (index 0).
     pPr = p.find(wtag("pPr"))
     if pPr is None:
         pPr = etree.Element(wtag("pPr"))
@@ -29,12 +26,10 @@ def _apply_paragraph_style(p: etree._Element, effective: dict) -> None:
     if spacing is None:
         spacing = etree.SubElement(pPr, wtag("spacing"))
 
-    # Đơn vị giãn dòng Word: 240 = 1.0 dòng (vd: 1.15 -> 276, 1.5 -> 360).
     if effective.get("line_spacing") is not None:
         spacing.set(wtag("line"), str(int(float(effective["line_spacing"]) * 240)))
         spacing.set(wtag("lineRule"), "auto")
 
-    # Đơn vị khoảng cách đoạn là twips: 1 pt = 20 twips.
     if effective.get("space_before_pt") is not None:
         spacing.set(wtag("before"), str(int(float(effective["space_before_pt"]) * 20)))
 
@@ -43,8 +38,6 @@ def _apply_paragraph_style(p: etree._Element, effective: dict) -> None:
 
 
 def _apply_run_style(r: etree._Element, effective: dict) -> None:
-    """Áp dụng font, cỡ chữ, kiểu chữ và màu sắc vào phần tử w:rPr."""
-    # Chuẩn OOXML bắt buộc <w:rPr> phải đứng đầu trong <w:r> (trước <w:t>).
     rPr = r.find(wtag("rPr"))
     if rPr is None:
         rPr = etree.Element(wtag("rPr"))
@@ -57,13 +50,11 @@ def _apply_run_style(r: etree._Element, effective: dict) -> None:
             rFonts = etree.SubElement(rPr, wtag("rFonts"))
         for theme_attr in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):
             rFonts.attrib.pop(wtag(theme_attr), None)
-        # Phải gán đủ ascii, hAnsi, eastAsia, cs để cả tiếng Việt Unicode đều đúng font.
         rFonts.set(wtag("ascii"), font)
         rFonts.set(wtag("hAnsi"), font)
         rFonts.set(wtag("eastAsia"), font)
         rFonts.set(wtag("cs"), font)
 
-    # Cỡ chữ trong OOXML tính bằng half-points (12pt -> 24) cho cả sz và szCs.
     if effective.get("font_size_pt") is not None:
         sz_val = str(int(float(effective["font_size_pt"]) * 2))
         for tag in ("sz", "szCs"):
@@ -79,7 +70,6 @@ def _apply_run_style(r: etree._Element, effective: dict) -> None:
 
 
 def _apply_color(rPr: etree._Element, color_val) -> None:
-    """Apply text color. None hoặc AUTO → xóa tag. Hex cụ thể (kể cả 000000) → ghi tag explicit."""
     existing = rPr.find(wtag("color"))
     if not color_val:
         if existing is not None:
@@ -98,7 +88,6 @@ def _apply_color(rPr: etree._Element, color_val) -> None:
 
 
 def _toggle_xml_element(rPr: etree._Element, tag: str, value: bool | None) -> None:
-    """Bật/tắt element trong rPr tường minh (val='1' hoặc val='0') để không bị kế thừa ngược từ style đoạn."""
     if value is None:
         return
     existing = rPr.find(wtag(tag))
@@ -108,7 +97,6 @@ def _toggle_xml_element(rPr: etree._Element, tag: str, value: bool | None) -> No
 
 
 def _toggle_underline(rPr: etree._Element, value: bool | None) -> None:
-    """Bật/tắt gạch chân trong rPr. False → xóa tag u hoàn toàn."""
     if value is None:
         return
     existing = rPr.find(wtag("u"))
@@ -122,7 +110,6 @@ def _toggle_underline(rPr: etree._Element, value: bool | None) -> None:
 
 
 def _append_xml_to_body(doc, xml_snippet: str) -> None:
-    """Phân tích cú pháp XML snippet và chèn trước thẻ sectPr."""
     body = doc._body._element
     sect_pr = body.find(wtag("sectPr"))
     wrapped = f'<root xmlns:w="{W_NS}">{xml_snippet}</root>'
@@ -141,7 +128,6 @@ def _append_xml_to_body(doc, xml_snippet: str) -> None:
 
 
 def _override_xml_title_label(xml_string: str, new_name: str) -> str:
-    """Cập nhật phần nhãn tiêu đề trong XML snippet theo tên tiểu mục mới."""
     clean_name = (new_name or "").strip().rstrip(":").strip()
     if not xml_string or not clean_name:
         return xml_string
@@ -173,7 +159,6 @@ def _override_xml_title_label(xml_string: str, new_name: str) -> str:
 
 
 def _prepend_position_to_xml(xml_string: str, position: int | None) -> str:
-    """Chèn số thứ tự vào đầu run đầu tiên của đoạn văn bản."""
     if not position or not xml_string:
         return xml_string
 
@@ -202,7 +187,6 @@ def _prepend_position_to_xml(xml_string: str, position: int | None) -> str:
 
 
 def _split_placeholder_run(p: etree._Element, run: etree._Element, text: str) -> etree._Element | None:
-    """Tách run chứa cả nhãn và placeholder {{...}} thành hai run."""
     idx = text.find("{{")
     if idx <= 0:
         return None
@@ -227,7 +211,6 @@ def _split_placeholder_run(p: etree._Element, run: etree._Element, text: str) ->
 
 
 def _split_runs_by_role(p: etree._Element) -> tuple[list, list]:
-    """Phân tách các run trong đoạn thành nhóm tiêu đề và nội dung."""
     title_runs = []
     content_runs = []
     for run in list(p.findall(wtag("r"))):
@@ -251,7 +234,6 @@ def _format_xml_paragraph(
     fb_style: dict,
     t_fb_style: dict | None = None,
 ) -> None:
-    """Apply style cho 1 paragraph và các runs bên trong theo vai trò title/content."""
     title_runs, content_runs = _split_runs_by_role(p)
     if not content_runs and not t_style:
         content_runs = title_runs
@@ -281,7 +263,6 @@ def _normalize_apply_styles(
     content_style: dict | None,
     fallback_style: dict | None,
 ) -> tuple[dict, dict, dict]:
-    """Chuẩn hóa styles đầu vào hỗ trợ cả 2, 3 và 4 arguments."""
     if fallback_style is not None:
         return dict(title_style or {}), dict(content_style or {}), dict(fallback_style)
     if content_style is not None:
@@ -296,7 +277,6 @@ def _apply_style_to_xml(
     fallback_style: dict | None = None,
     title_fallback: dict | None = None,
 ) -> str:
-    """Áp dụng style tiêu đề và nội dung cho đoạn XML snippet."""
     if not xml_snippet or not xml_snippet.strip():
         return xml_snippet
 
@@ -322,7 +302,6 @@ def _apply_style_to_xml(
 
 
 def _extract_styles(style_config: dict | None) -> tuple[dict, dict]:
-    """Extract title_style và content_style từ schema cũ hoặc mới."""
     cfg = style_config or {}
     has_new_schema = "title_style" in cfg or "content_style" in cfg
     if has_new_schema:

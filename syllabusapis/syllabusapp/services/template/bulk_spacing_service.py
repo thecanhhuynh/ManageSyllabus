@@ -1,4 +1,3 @@
-"""Service áp dụng và hoàn tác định dạng hàng loạt (Bulk Spacing & Rollback Engine)."""
 from django.db import transaction
 from django.db.models import Q
 
@@ -6,7 +5,6 @@ from syllabuses.models import TemplateBlock, TemplateMainSection
 
 
 class TemplateBulkSpacingService:
-    """Quản lý lọc phạm vi block, sao lưu snapshot, áp dụng và hoàn tác định dạng hàng loạt."""
 
     BULK_SPACING_KEYS = {"line_spacing", "space_before_pt", "space_after_pt"}
     BULK_STYLE_KEYS = {
@@ -24,7 +22,6 @@ class TemplateBulkSpacingService:
 
     @classmethod
     def parse_payload(cls, data: dict) -> tuple[dict, dict, str | None]:
-        """Phân tích và kiểm tra payload định dạng hàng loạt cho block."""
         if data.get("reset_default"):
             reset_title = bool(data.get("reset_title", True))
             reset_content = bool(data.get("reset_content", True))
@@ -64,7 +61,6 @@ class TemplateBulkSpacingService:
 
     @classmethod
     def execute_bulk(cls, template, data: dict) -> tuple[dict | None, str | None]:
-        """Thực thi xem trước (dry_run), áp dụng hoặc khôi phục định dạng hàng loạt."""
         title_updates, content_updates, err = cls.parse_payload(data)
         if err:
             return None, err
@@ -114,53 +110,7 @@ class TemplateBulkSpacingService:
         }, None
 
     @staticmethod
-    def _restore_snapshot_blocks(template, snapshot: dict, clear_layout_backup: bool) -> int:
-        """Khôi phục style_config cho các block từ snapshot trong một giao dịch nguyên tử."""
-        restored = 0
-        layout = dict(template.block_layout or {})
-        draft_styles = dict(layout.get("block_styles") or {})
-
-        with transaction.atomic():
-            for block_id_str, style_config in snapshot.items():
-                if not str(block_id_str).isdigit() or not isinstance(style_config, dict):
-                    continue
-                try:
-                    block = TemplateBlock.objects.get(id=int(block_id_str), template=template)
-                except TemplateBlock.DoesNotExist:
-                    continue
-                block.style_config = style_config
-                block.save(update_fields=["style_config"])
-                draft_styles.pop(block.code, None)
-                restored += 1
-
-            layout["block_styles"] = draft_styles
-            if clear_layout_backup:
-                layout.pop("bulk_spacing_backup", None)
-            template.block_layout = layout
-            template.save(update_fields=["block_layout"])
-
-        return restored
-
-    @classmethod
-    def rollback(cls, template, client_snapshot=None) -> tuple[int | None, str | None]:
-        """Hoàn tác định dạng hàng loạt từ snapshot trình duyệt hoặc backup trong block_layout."""
-        if client_snapshot is not None:
-            if not isinstance(client_snapshot, dict) or not client_snapshot:
-                return None, "Dữ liệu bản sao lưu hoàn tác không hợp lệ."
-            restored = cls._restore_snapshot_blocks(template, client_snapshot, clear_layout_backup=False)
-            return restored, None
-
-        layout = dict(template.block_layout or {})
-        snapshot = layout.get("bulk_spacing_backup")
-        if not snapshot:
-            return None, "Không có bản sao lưu nào để hoàn tác."
-
-        restored = cls._restore_snapshot_blocks(template, snapshot, clear_layout_backup=True)
-        return restored, None
-
-    @staticmethod
     def get_blocks_for_scope(template, scope: str, scope_value):
-        """Lọc danh sách block thuộc phạm vi áp dụng định dạng hàng loạt."""
         qs = TemplateBlock.objects.filter(template=template, is_active=True)
         if scope == "main_section" and scope_value:
             try:
@@ -193,7 +143,6 @@ class TemplateBulkSpacingService:
 
     @staticmethod
     def _merge_style_section(existing: dict, updates: dict, overwrite: bool) -> dict:
-        """Gộp thuộc tính định dạng mới vào cấu hình hiện có của block."""
         merged = dict(existing or {})
         for key, val in updates.items():
             if overwrite or merged.get(key) is None:
@@ -202,7 +151,6 @@ class TemplateBulkSpacingService:
 
     @staticmethod
     def _backup_styles(template, blocks) -> None:
-        """Lưu snapshot style_config của các block vào block_layout để hoàn tác."""
         snapshot = {str(b.id): dict(b.style_config or {}) for b in blocks}
         layout = dict(template.block_layout or {})
         layout["bulk_spacing_backup"] = snapshot
@@ -217,7 +165,6 @@ class TemplateBulkSpacingService:
 
     @classmethod
     def apply_reset(cls, template, blocks, reset_title: bool, reset_content: bool) -> int:
-        """Sao lưu và xóa định dạng tiêu đề hoặc nội dung của các block."""
         if not blocks:
             return 0
         cls._backup_styles(template, blocks)
@@ -247,7 +194,6 @@ class TemplateBulkSpacingService:
         apply_title: bool | None = None,
         apply_content: bool | None = None,
     ) -> int:
-        """Sao lưu và cập nhật style_config hàng loạt cho danh sách block."""
         if not blocks:
             return 0
         cls._backup_styles(template, blocks)

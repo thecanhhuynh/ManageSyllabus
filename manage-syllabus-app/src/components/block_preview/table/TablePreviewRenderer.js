@@ -8,9 +8,6 @@ import {
 import { parseWeights } from "../../column_width/widthHelpers";
 import { useColumnDragResize } from "../../column_width/useColumnDragResize";
 
-/**
- * Xác định mảng trọng số khởi tạo cho bảng từ công thức hiện tại, phần trăm hoặc chia đều 12 cột.
- */
 const resolveInitialWeights = (formula, percentages, numCols) => {
   const parsed = parseWeights(formula);
   if (parsed.length === numCols) return parsed;
@@ -126,9 +123,6 @@ export const TableRowsRenderer = ({
   </>
 );
 
-/**
- * Hiển thị bảng xem trước tương tác, hỗ trợ căn lề ô, đổi nhãn tiêu đề và kéo viền đổi độ rộng cột.
- */
 export const TableRenderer = ({
   table,
   columnWidthFormula,

@@ -1,9 +1,3 @@
-"""
-handlers/renderers/renderer_factory.py
-
-Factory cung cấp Sub-Renderer phù hợp cho từng SubSection.
-"""
-
 from handlers.renderers.simple import (
     TextSubRenderer,
     SelectionSubRenderer,
@@ -23,7 +17,6 @@ from handlers.renderers.complex import (
 
 
 class SubRendererFactory:
-    """Factory đăng ký và cung cấp các Sub-Renderer theo cấu hình SubSection."""
 
     _RENDERERS = [
         TextSubRenderer(),
@@ -42,7 +35,6 @@ class SubRendererFactory:
 
     @classmethod
     def get_renderers(cls, sub_section: dict) -> list:
-        """Trả về danh sách các Sub-Renderer có thể xử lý sub_section này."""
         if not isinstance(sub_section, dict):
             return []
         return [r for r in cls._RENDERERS if r.can_render(sub_section)]

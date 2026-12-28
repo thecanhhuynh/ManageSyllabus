@@ -58,9 +58,6 @@ const TemplatePickerRow = ({ tpl, isSelected, onSelect, onDoubleClick }) => (
   </div>
 );
 
-/**
- * Modal chọn biểu mẫu đề cương trước khi điều hướng vào Template Studio hoặc Cấu hình Header/Footer.
- */
 const TemplatePickerModal = ({ open, mode = "studio", onClose, onSelectTemplate, onGoManage }) => {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(false);

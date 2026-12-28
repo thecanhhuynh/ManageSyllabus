@@ -13,28 +13,6 @@ class BlockService {
     return res.data;
   }
 
-  static async updateBlock(blockId, blockData) {
-    if (!blockId || !blockData) return null;
-    const res = await authApis().patch(endpoints["block-detail"](blockId), blockData);
-    return res.data;
-  }
-
-  static async deleteBlock(blockId) {
-    if (!blockId) return false;
-    await authApis().delete(endpoints["block-detail"](blockId));
-    return true;
-  }
-
-  static async reorderBlocks(templateId, blocks) {
-    if (!templateId || !blocks) return null;
-    const res = await authApis().post(endpoints["template-blocks"](templateId), { blocks });
-    return res.data;
-  }
-
-  static async previewInline(templateId, blockId, styleConfig, customColumns, withContext = false) {
-    return previewInlineBlock(templateId, blockId, styleConfig, customColumns, withContext);
-  }
-
   static async batchSaveBlock(templateId, blockId, payload) {
     if (!templateId || !blockId) return null;
     const res = await authApis().post(
@@ -50,15 +28,6 @@ class BlockService {
       endpoints["template-bulk-spacing"](templateId),
       payload
     );
-    return res.data;
-  }
-
-  static async rollbackBulkSpacing(templateId, snapshot = null) {
-    if (!templateId) return null;
-    const url = endpoints["template-rollback-bulk-spacing"](templateId);
-    const res = snapshot
-      ? await authApis().post(url, { snapshot })
-      : await authApis().post(url);
     return res.data;
   }
 }

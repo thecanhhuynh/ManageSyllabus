@@ -1,18 +1,10 @@
-"""
-handlers/renderers/simple/lecturer_renderer.py
-
-Sub-Renderer xử lý thông tin Giảng viên và Phụ trách môn học (Lecturer Info).
-"""
-
 from docx import Document
 from handlers.renderers.base_sub_renderer import BaseSubRenderer
 
 
 class LecturerSubRenderer(BaseSubRenderer):
-    """Điền thông tin Giảng viên phụ trách, Email, Phòng làm việc, Khoa/Bộ môn."""
 
     def can_render(self, sub_section: dict) -> bool:
-        """Kiểm tra tiểu mục có phải thông tin giảng viên không."""
         if not isinstance(sub_section, dict):
             return False
         if sub_section.get("type") != "reference":
@@ -21,7 +13,6 @@ class LecturerSubRenderer(BaseSubRenderer):
         return code == "lecturer_info"
 
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
-        """Render thông tin giảng viên vào đoạn văn hoặc bảng."""
         if not sub_section:
             return
 
@@ -44,7 +35,6 @@ class LecturerSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _render_paragraphs(doc: Document, lecturer: str, email: str, room: str, faculty: str) -> bool:
-        """Cập nhật thông tin giảng viên vào các đoạn văn đầu tài liệu."""
         updated = False
         for p in doc.paragraphs[:35]:
             t = p.text.strip().lower()
@@ -66,7 +56,6 @@ class LecturerSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _render_table(doc: Document, lecturer: str, email: str, room: str, faculty: str) -> bool:
-        """Điền thông tin giảng viên vào bảng tương ứng nếu có."""
         for table in doc.tables:
             text = " ".join(c.text for row in table.rows for c in row.cells).lower()
             if "khoa/bộ môn" not in text and "faculty" not in text:
@@ -89,7 +78,6 @@ class LecturerSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _create_paragraphs(doc: Document, lecturer: str, email: str, room: str, faculty: str) -> None:
-        """Tạo mới các đoạn văn chứa thông tin giảng viên."""
         items = [
             ("Khoa/Bộ môn/Faculty/Division", faculty),
             ("Giảng viên/Academics", lecturer),

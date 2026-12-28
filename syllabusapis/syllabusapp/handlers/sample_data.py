@@ -1,4 +1,3 @@
-"""Tải và chuẩn hóa dữ liệu đề cương mẫu (sample_syllabus.json) cho preview độc lập với DB."""
 import copy
 import json
 import re
@@ -10,7 +9,6 @@ from handlers.data_mapper import SyllabusDataMapper
 SAMPLE_JSON_PATH = Path(__file__).resolve().with_name("sample_syllabus.json")
 
 _REFERENCE_ALIASES = {
-    "teaching_schedule": "teaching_sessions",
     "objectives_and_outcomes": "objective_outcomes",
     "clo_plo_matrix": "course_learning_outcomes",
 }
@@ -20,18 +18,15 @@ _TEMPLATE_VAR_RE = re.compile(r"\{\{\s*([^}:]+?)\s*\}\}")
 
 @lru_cache(maxsize=1)
 def _read_sample_json_cached() -> dict:
-    """Đọc và cache nội dung tệp JSON đề cương mẫu."""
     with SAMPLE_JSON_PATH.open("r", encoding="utf-8") as f:
         return json.load(f)
 
 
 def load_sample_syllabus_json() -> dict:
-    """Trả về bản sao mới của JSON đề cương mẫu."""
     return copy.deepcopy(_read_sample_json_cached())
 
 
 def extract_sample_sub_sections_map(sample_json: dict) -> dict[str, dict]:
-    """Trích xuất dictionary sub_section không trùng lặp theo code từ JSON mẫu."""
     sub_map: dict[str, dict] = {}
     for main_sec in sample_json.get("main_sections") or []:
         for sub in main_sec.get("sub_sections") or []:
@@ -48,7 +43,6 @@ def extract_sample_sub_sections_map(sample_json: dict) -> dict[str, dict]:
 
 
 def _resolve_selection_sample_text(block, sample_defaults: dict) -> str:
-    """Lấy chuỗi giá trị mẫu cho block kiểu lựa chọn (selection)."""
     cfg = getattr(block, "config", None) or {}
     group_id = cfg.get("attribute_group_id")
     if group_id:
@@ -70,7 +64,6 @@ def _resolve_selection_sample_text(block, sample_defaults: dict) -> str:
 
 
 def _assign_placeholder_keys(block, data_ctx: dict, sample_value: str) -> None:
-    """Gán giá trị mẫu mặc định cho các khóa placeholder của block."""
     cfg = getattr(block, "config", None) or {}
     raw_code = (cfg.get("code") or getattr(block, "code", "") or "").strip()
     if raw_code:
@@ -92,7 +85,6 @@ def _apply_block_sample_fallback(
     sub_sections_map: dict,
     sample_defaults: dict,
 ) -> None:
-    """Bổ sung dữ liệu mẫu dự phòng cho block text hoặc selection."""
     if not block:
         return
     block_type = (getattr(block, "block_type", "") or "").strip().lower()
@@ -107,7 +99,6 @@ def _apply_block_sample_fallback(
 
 
 def fill_sample_table_cells(schema: dict, sample_json: dict | None = None) -> dict:
-    """Điền giá trị mẫu vào các ô trống của custom table khi preview không gắn đề cương."""
     if not isinstance(schema, dict):
         return schema
     filled = copy.deepcopy(schema)
@@ -133,14 +124,12 @@ def fill_sample_table_cells(schema: dict, sample_json: dict | None = None) -> di
 
 
 def get_default_sample_table_schema(sample_json: dict | None = None) -> dict | None:
-    """Trả về table_schema mẫu cho block table mới chưa có schema."""
     sample = sample_json or load_sample_syllabus_json()
     default_tbl = (sample.get("sample_defaults") or {}).get("table")
     return copy.deepcopy(default_tbl) if isinstance(default_tbl, dict) else None
 
 
 def build_sample_context(blocks=None) -> tuple[dict, dict]:
-    """Tạo (data_context, sub_sections_map) hoàn chỉnh từ JSON mẫu, độc lập với DB Syllabus."""
     sample_json = load_sample_syllabus_json()
     data_ctx = SyllabusDataMapper(sample_json).build()
     sub_sections_map = extract_sample_sub_sections_map(sample_json)

@@ -23,9 +23,6 @@ import {
   WarningOutlined,
 } from "@ant-design/icons";
 
-/**
- * Thẻ hiển thị trạng thái đồng bộ lưu trữ của đề cương mẫu (đang lưu, chưa lưu, lỗi, đã lưu).
- */
 const SyncStatusTag = ({ status }) => {
   if (status === "syncing") {
     return (
@@ -55,9 +52,6 @@ const SyncStatusTag = ({ status }) => {
   );
 };
 
-/**
- * Thanh tiêu đề và công cụ chính của Template Studio (đổi tên mẫu, xem trước DOCX, lưu, ban hành và định dạng hàng loạt).
- */
 const TemplateStudioHeader = ({
   templateName,
   version,

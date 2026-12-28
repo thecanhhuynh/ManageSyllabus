@@ -7,9 +7,6 @@ import {
   EyeOutlined,
 } from "@ant-design/icons";
 
-/**
- * Modal xem trước tổng thể file DOCX được render trực tiếp từ backend theo thiết kế Figma.
- */
 const DocxPreviewModal = ({
   open,
   onClose,

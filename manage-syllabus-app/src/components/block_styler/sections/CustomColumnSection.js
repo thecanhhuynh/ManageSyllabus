@@ -7,9 +7,6 @@ import {
   SCHEDULE_PRESETS,
 } from "../config/blockStyleConstants";
 
-/**
- * Hiển thị một mục cột tùy biến kèm thẻ tầng áp dụng (nếu là bảng lồng) và nút sửa/xóa.
- */
 const CustomColumnItem = ({
   col,
   index,
@@ -26,7 +23,7 @@ const CustomColumnItem = ({
       : (TABLE_DEFAULT_COLUMNS[tableCode] || []).length;
   const colNumber = resolvedBaseCount + index + 1;
   const colTitle =
-    tableCode === "teaching_sessions" || tableCode === "teaching_schedule"
+    tableCode === "teaching_sessions"
       ? `Cột (${colNumber}): ${col.column_label}`
       : col.column_label;
 
@@ -103,8 +100,7 @@ export const CustomColumnSection = ({
   onDeleteColumn,
 }) => {
   if (!supportsCustomColumn) return null;
-  const isScheduleTable =
-    tableCode === "teaching_sessions" || tableCode === "teaching_schedule";
+  const isScheduleTable = tableCode === "teaching_sessions";
 
   return (
     <div>

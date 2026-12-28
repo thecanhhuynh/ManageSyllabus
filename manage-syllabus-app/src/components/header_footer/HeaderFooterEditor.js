@@ -18,9 +18,6 @@ import {
 } from "./config/headerFooterDefaults";
 import { validateDateLine } from "./config/headerFooterValidator";
 
-/**
- * Trình chỉnh sửa Header/Footer (logo, tiêu đề đầu trang, dòng ngày tháng và các cột chữ ký) cho template DOCX.
- */
 export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);

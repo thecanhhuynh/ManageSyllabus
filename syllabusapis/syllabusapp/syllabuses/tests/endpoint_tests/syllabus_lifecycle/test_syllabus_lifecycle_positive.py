@@ -33,7 +33,6 @@ from syllabuses.models import (
 
 
 class SyllabusLifecycleEndpointPositiveTestCase(TestCase):
-    """Endpoint tests positive phủ đầy đủ vòng đời Syllabus và cả 8 Reference SubSections."""
 
     def setUp(self):
         self.faculty = Faculty.objects.create(name="Khoa Syl EP Pos")
@@ -304,7 +303,7 @@ class SyllabusLifecycleEndpointPositiveTestCase(TestCase):
         self.assertEqual(get_res.status_code, 200)
         self.assertEqual(get_res.data[0]["value"], "V2")
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_leader_approve_and_unapprove_transitions_status(self, _mock_redis):
         group = ScheduleGroup.objects.create(name="LT Approve")
         TeachingSession.objects.create(

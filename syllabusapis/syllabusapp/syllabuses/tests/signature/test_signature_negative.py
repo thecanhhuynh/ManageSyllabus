@@ -119,7 +119,6 @@ class DigitalSignatureTestCase(TestCase):
         )
         self.syllabus.training_programs.add(tp)
 
-        # Try to create another syllabus with same subject and training program
         serializer = SyllabusSerializer(data={
             "name": "Đề cương trùng môn",
             "subject_obj": self.subject.id,

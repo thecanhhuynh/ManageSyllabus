@@ -36,7 +36,6 @@ from handlers.preview_builder import PreviewBuilder
 
 
 class TestSubRenderersNegative(TestCase):
-    """Kiểm thử chi tiết các Sub-Renderer theo yêu cầu kiến trúc mới."""
     def test_requirement_renderer_empty_and_three_subjects(self):
         from docx import Document
         from handlers.renderers.complex.requirement_renderer import RequirementSubRenderer
@@ -81,12 +80,10 @@ class TestSubRenderersNegative(TestCase):
 
 
 class TextSubRendererTestCase(TestCase):
-    """Bộ kiểm thử cho TextSubRenderer generic."""
     def setUp(self):
         from handlers.renderers.simple.text_renderer import TextSubRenderer
         self.renderer = TextSubRenderer()
     def test_render_exits_early_when_content_or_doc_empty(self):
-        """Kiểm tra guard clause thoát sớm khi dữ liệu rỗng."""
         doc = Document()
         self.renderer.render(doc, {"type": "text", "content": ""}, {"dummy": True})
         self.assertEqual(len(doc.paragraphs), 0)

@@ -25,7 +25,6 @@ from syllabuses.views import CustomOauth2TokenView
 
 
 class AuthAndCatalogViewsNegativeTestCase(TestCase):
-    """Kiểm thử negative & boundary cho Auth token, current_user, danh mục, syllabus và export."""
 
     def setUp(self):
         self.client = APIClient()
@@ -207,38 +206,14 @@ class AuthAndCatalogViewsNegativeTestCase(TestCase):
         )
         self.assertEqual(res_short_deadline.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_syllabus_detail_actions_enforce_queryset_and_auth(self):
-        self.assertEqual(
-            self.client.get(f"/syllabuses/{self.syllabus.id}/clos/").status_code,
-            status.HTTP_401_UNAUTHORIZED,
-        )
-        self.client.force_authenticate(user=self.other_lecturer_user)
-        self.assertEqual(
-            self.client.get(f"/syllabuses/{self.syllabus.id}/clos/").status_code,
-            status.HTTP_404_NOT_FOUND,
-        )
-        self.assertEqual(
-            self.client.get("/syllabuses/999999/assessments/").status_code,
-            status.HTTP_404_NOT_FOUND,
-        )
-        self.assertEqual(
-            self.client.get("/syllabuses/999999/learning-materials/").status_code,
-            status.HTTP_404_NOT_FOUND,
-        )
-
-    def test_control_fields_forbidden_for_lecturer_and_export_handles_errors(self):
+    def test_export_handles_not_found_and_errors(self):
         self.client.force_authenticate(user=self.lecturer_user)
-        self.assertEqual(
-            self.client.get(f"/templates/{self.template.id}/control-fields/").status_code,
-            status.HTTP_403_FORBIDDEN,
-        )
-
         self.assertEqual(self.client.get("/export-syllabus/999999/").status_code, 404)
 
         with patch("syllabuses.views.ExportSyllabusDocxView._render_docx", side_effect=RuntimeError("boom")):
             res_err = self.client.get(f"/export-syllabus/{self.syllabus.id}/")
             self.assertEqual(res_err.status_code, 500)
-            self.assertIn("Đã xảy ra lỗi xuất file", res_err.content.decode("utf-8"))
+            self.assertIn("Đã xảy ra lỗi khi xuất tệp", res_err.content.decode("utf-8"))
 
 
 class CatalogsViewsExtendedNegativeTestCase(TestCase):
@@ -376,38 +351,6 @@ class CatalogsViewsExtendedNegativeTestCase(TestCase):
         self.client.force_authenticate(user=self.admin)
         res = self.client.patch(f"/syllabuses/{self.syllabus.id}/", {"name": "Blocked Admin Edit"})
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-
-    def test_syllabus_clos_not_found_404(self):
-        self.client.force_authenticate(user=self.admin)
-        res = self.client.get("/syllabuses/99999/clos/")
-        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
-
-    def test_syllabus_assessments_empty_returns_200(self):
-        self.client.force_authenticate(user=self.admin)
-        res = self.client.get(f"/syllabuses/{self.syllabus.id}/assessments/")
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(res.data, [])
-
-    def test_syllabus_assessments_anonymous_401(self):
-        res = self.client.get(f"/syllabuses/{self.syllabus.id}/assessments/")
-        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
-
-    def test_syllabus_learning_materials_404(self):
-        self.client.force_authenticate(user=self.admin)
-        res = self.client.get("/syllabuses/99999/learning-materials/")
-        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
-
-    def test_syllabus_learning_materials_anonymous_401(self):
-        res = self.client.get(f"/syllabuses/{self.syllabus.id}/learning-materials/")
-        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
-
-    @patch("syllabuses.views.MasterTemplateRenderer.get_all_available_tags")
-    def test_control_fields_empty_returns_200(self, mock_tags):
-        mock_tags.return_value = []
-        self.client.force_authenticate(user=self.specialist)
-        res = self.client.get(f"/templates/{self.tpl.id}/control-fields/")
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(res.data, [])
 
     @patch("syllabuses.views.SyllabusDocxRenderer.render")
     def test_export_docx_fallback_legacy_renderer(self, mock_render):

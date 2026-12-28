@@ -140,9 +140,6 @@ const extractCommonStyleFromBlocks = (scopedBlocks = []) => {
   };
 };
 
-/**
- * Cập nhật hoặc xóa thuộc tính style theo khóa khi giá trị rỗng.
- */
 const updateStyleKey = (prev, key, val) => {
   const next = { ...prev };
   if (val === undefined || val === null || val === "") {
@@ -162,9 +159,6 @@ const countActiveStyleProps = (style = {}) =>
     ([, val]) => val !== undefined && val !== null && val !== "" && val !== false,
   ).length;
 
-// [Kỹ thuật: Pure Validation + Guard Clauses (Early Return)]
-// Tách hàm kiểm tra hợp lệ thành pure function độc lập và thoát sớm ngay khi
-// gặp điều kiện sai, giúp loại bỏ hoàn toàn if-else lồng nhau (nested if).
 const validateBulkInputs = ({
   templateId,
   scope,
@@ -212,10 +206,6 @@ const validateBulkInputs = ({
   return true;
 };
 
-// [Kỹ thuật: Component Composition & Single Responsibility Principle (SRP)]
-// Tách modal lớn thành các sub-component trình bày độc lập (ScopeSelector,
-// StyleColumnCard, QuickSpacingSection) chỉ nhận props và callback, giúp mỗi
-// phần dễ đọc, dễ tái sử dụng và dễ viết unit test riêng lẻ.
 const ScopeSelector = ({ scope, scopeValue, onScopeChange, onValueChange, mainSectionOptions, blockOptions }) => (
   <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] px-4 py-3 mb-4">
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -690,7 +680,6 @@ export const BulkSpacingModal = ({
           blockOptions={blockOptions}
         />
 
-        {/* Mode Switcher Tabs matching Figma Screen 12 */}
         <div className="flex flex-wrap items-center gap-2 mb-4">
           {ACTION_MODE_TABS.map((tab) => {
             const isSelected = actionMode === tab.value;

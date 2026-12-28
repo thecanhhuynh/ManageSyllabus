@@ -34,7 +34,6 @@ from syllabuses.models import (
 
 
 class IsolatedSubRenderersAndManagersPositiveTestCase(TestCase):
-    """Kiểm thử đơn vị độc lập cho Objective/Lecturer/Credit SubRenderer và Managers."""
 
     def test_objective_sub_renderer_creates_and_populates_existing_table(self):
         renderer = ObjectiveSubRenderer()
@@ -143,7 +142,6 @@ class IsolatedSubRenderersAndManagersPositiveTestCase(TestCase):
 
 
 class DynamicTableAndLegacyRenderersPositiveTestCase(TestCase):
-    """Kiểm thử positive cho table_renderer.py, renderer.py và base.py."""
 
     def test_render_dynamic_tables_clones_rows_and_escapes_xml(self):
         doc = Document()

@@ -32,7 +32,6 @@ def _build_png_upload(name="sig.png"):
 
 
 class AuthUsersCatalogsEndpointPositiveTestCase(TestCase):
-    """Endpoint tests positive cho Auth, Users, Signature, Admin Users và Master Catalogs."""
 
     def setUp(self):
         self.faculty = Faculty.objects.create(name="Khoa Endpoint Pos")

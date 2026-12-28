@@ -2,10 +2,6 @@ import {create} from "zustand";
 import {cloneDeep, isEqual, merge, mergeWith} from "lodash";
 import {authApis, endpoints} from "../config/Apis";
 
-/**
- * Zustand store quản lý trạng thái chỉnh sửa đề cương, snapshot từ server,
- * thay đổi cục bộ (dirty tracking) và phát hiện xung đột đồng bộ.
- */
 export const useSyllabusStore = create((set, get) => ({
   revision: 0,
   serverSnapshot: {},
@@ -31,10 +27,6 @@ export const useSyllabusStore = create((set, get) => ({
       customValues: { ...state.customValues, [columnId]: val },
     })),
 
-  /**
-   * Tải lười (lazy load) danh mục lựa chọn theo nhóm thuộc tính, chống gọi trùng lặp
-   * và hỗ trợ làm mới cưỡng bức khi danh mục thay đổi.
-   */
   fetchSelectionDictionary: async (force = false) => {
     const { isSelectionDictLoaded, isSelectionDictLoading } = get();
     if (!force && (isSelectionDictLoaded || isSelectionDictLoading)) {
@@ -74,12 +66,6 @@ export const useSyllabusStore = create((set, get) => ({
       isSelectionDictLoading: false,
     }),
 
-  /**
-   * Khởi tạo snapshot server và dữ liệu block cục bộ từ danh sách các mục chính của đề cương.
-   *
-   * @param {number} serverRevision - Phiên bản revision hiện tại từ server.
-   * @param {Array<Object>} mainSections - Danh sách mục chính chứa các sub_sections.
-   */
   initData: (serverRevision, mainSections) => {
     const snapshots = {};
     const locals = {};
@@ -105,13 +91,6 @@ export const useSyllabusStore = create((set, get) => ({
     });
   },
 
-  /**
-   * Đồng bộ cấu trúc đề cương mới từ template, giữ lại các chỉnh sửa cục bộ
-   * trên block đang dirty và loại bỏ block không còn tồn tại.
-   *
-   * @param {number} serverRevision - Revision mới từ server.
-   * @param {Array<Object>} mainSections - Danh sách mục chính sau khi đồng bộ template.
-   */
   mergeTemplateSync: (serverRevision, mainSections) => {
     set((state) => {
       const nextSnapshots = { ...state.serverSnapshot };
@@ -171,13 +150,6 @@ export const useSyllabusStore = create((set, get) => ({
     });
   },
 
-  /**
-   * Cập nhật các trường đã sửa của một block cục bộ và tính toán lại danh sách dirtyFields
-   * bằng cách so sánh với snapshot gốc từ server.
-   *
-   * @param {string} code - Mã định danh của sub-section block.
-   * @param {Object} changedFields - Đối tượng chứa các trường vừa thay đổi.
-   */
   updateLocalBlock: (code, changedFields) => {
     set((state) => {
       const existingLocal = state.localBlocks[code];
@@ -224,13 +196,6 @@ export const useSyllabusStore = create((set, get) => ({
     });
   },
 
-  /**
-   * Áp dụng dữ liệu cập nhật từ server: ghi đè nếu block chưa sửa, trộn tự động
-   * nếu khác trường đang sửa, hoặc đánh dấu xung đột nếu trùng trường.
-   *
-   * @param {number} newRevision - Revision mới nhận từ server.
-   * @param {Array<Object>} changedServerBlocks - Danh sách block có thay đổi từ server.
-   */
   applyServerUpdate: (newRevision, changedServerBlocks) => {
     const state = get();
     const nextLocalBlocks = cloneDeep(state.localBlocks);
@@ -281,12 +246,6 @@ export const useSyllabusStore = create((set, get) => ({
     });
   },
 
-  /**
-   * Đánh dấu các block đã lưu thành công, đồng bộ lại serverSnapshot và xóa xung đột tương ứng.
-   *
-   * @param {number} newRevision - Revision sau khi lưu.
-   * @param {Array<string>} [savedCodes=[]] - Danh sách mã block vừa lưu; mặc định làm sạch toàn bộ.
-   */
   markSaved: (newRevision, savedCodes = []) => {
     set((state) => {
       const nextLocalBlocks = {...state.localBlocks};

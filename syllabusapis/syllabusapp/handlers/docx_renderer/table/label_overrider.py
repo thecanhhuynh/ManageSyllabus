@@ -1,9 +1,9 @@
-"""Ghi đè nhãn tiêu đề cột cho bảng lưới, bảng lịch học và bảng key-value."""
+from handlers.activity_utils import TEACHING_SESSIONS_CODE
+
 from .width_calculator import TableWidthCalculator
 
 
 class TableLabelOverrider:
-    """Áp dụng cấu hình label_overrides lên các ô tiêu đề bảng mà vẫn giữ định dạng chữ."""
 
     COLUMN_KEY_PATTERNS = {
         "credit": {
@@ -83,7 +83,6 @@ class TableLabelOverrider:
         is_key_value: bool,
         block_config: dict | None = None,
     ) -> None:
-        """Áp dụng ghi đè nhãn tiêu đề cho bảng dạng lưới hoặc key-value."""
         if not table or not getattr(table, "rows", None) or not table.rows:
             return
         if not label_overrides or not isinstance(label_overrides, dict):
@@ -101,13 +100,12 @@ class TableLabelOverrider:
         label_overrides: dict,
         block_config: dict | None = None,
     ) -> None:
-        """Cập nhật nhãn tiêu đề cột cho bảng dạng lưới và lịch giảng dạy."""
         overrides = (label_overrides or {}).get(table_code, {})
         if not overrides or not table.rows:
             return
 
         key_map = cls.TABLE_COLUMN_KEY_MAP.get(table_code, {})
-        if table_code in {"teaching_schedule", "teaching_sessions"}:
+        if table_code == TEACHING_SESSIONS_CODE:
             _, dyn_key_map, dyn_coords = TableWidthCalculator.build_dynamic_schedule_maps(block_config)
             for key, (r, c) in dyn_coords.items():
                 if key in overrides and r < len(table.rows) and c < len(table.columns):
@@ -133,7 +131,6 @@ class TableLabelOverrider:
 
     @classmethod
     def apply_kv_label_overrides(cls, table, table_code: str, label_overrides: dict) -> None:
-        """Cập nhật nhãn cột đầu tiên cho bảng dạng key-value theo từ khóa."""
         overrides = (label_overrides or {}).get(table_code, {})
         patterns = cls.KV_KEY_PATTERNS.get(table_code, {})
         if not overrides or not patterns:
@@ -149,7 +146,6 @@ class TableLabelOverrider:
 
     @staticmethod
     def match_header_key(text: str, patterns: dict) -> str | None:
-        """Khớp nội dung tiêu đề với danh sách từ khóa để tìm khóa cột."""
         text_lower = (text or "").strip().lower()
         if not text_lower:
             return None
@@ -160,7 +156,6 @@ class TableLabelOverrider:
 
     @staticmethod
     def get_key_by_index(key_map: dict, index: int) -> str | None:
-        """Tìm tên khóa cột tương ứng với chỉ số cột trong key_map."""
         if not key_map:
             return None
         for k, idx in key_map.items():
@@ -170,7 +165,6 @@ class TableLabelOverrider:
 
     @staticmethod
     def update_cell_text(cell, new_text: str) -> None:
-        """Cập nhật nội dung văn bản của ô bảng nhưng vẫn giữ định dạng run."""
         if not cell.paragraphs:
             cell.text = new_text
             return

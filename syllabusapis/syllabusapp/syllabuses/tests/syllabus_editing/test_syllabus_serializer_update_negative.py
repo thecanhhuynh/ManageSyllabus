@@ -21,7 +21,6 @@ from syllabuses.serializer import SyllabusDetailSerializer
 
 
 class SyllabusEditingUnitNegativeTestCase(TestCase):
-    """Unit tests negative cho SyllabusDetailSerializer và phân quyền SyllabusView."""
 
     def setUp(self):
         self.faculty = Faculty.objects.create(name="Khoa CNTT Neg")

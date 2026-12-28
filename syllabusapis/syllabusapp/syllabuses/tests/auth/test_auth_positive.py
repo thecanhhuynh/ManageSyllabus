@@ -36,7 +36,6 @@ from handlers.preview_builder import PreviewBuilder
 
 
 class UserRegistrationTestCase(TestCase):
-    """Bộ kiểm thử cho chức năng Đăng ký người dùng và tạo Lecturer đi kèm."""
     def setUp(self):
         self.client = APIClient()
         self.register_url = "/api/auth/register/"
@@ -48,7 +47,6 @@ class UserRegistrationTestCase(TestCase):
             "last_name": "Nguyen",
         }
     def test_register_success_creates_user_and_lecturer(self):
-        """Kiểm tra đăng ký thành công: Tạo đồng thời User và Lecturer, password bị ẩn."""
         response = self.client.post(
             self.register_url, self.valid_payload, format="json"
         )
@@ -70,7 +68,6 @@ class UserRegistrationTestCase(TestCase):
 
 
 class AdminUserManagementTestCase(TestCase):
-    """Bộ kiểm thử cho chức năng Quản lý người dùng dành cho Admin."""
     def setUp(self):
         self.client = APIClient()
         self.admin_user = User.objects.create_user(
@@ -96,7 +93,6 @@ class AdminUserManagementTestCase(TestCase):
         Lecturer.objects.create(user=self.specialist_user, room="Room B2")
         self.faculty = Faculty.objects.create(name="Khoa Cong nghe Thong tin")
     def test_admin_can_list_users(self):
-        """Admin có thể lấy danh sách người dùng thành công (HTTP 200 OK)."""
         self.client.force_authenticate(user=self.admin_user)
         response = self.client.get("/admin/users/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -104,7 +100,6 @@ class AdminUserManagementTestCase(TestCase):
         self.assertGreaterEqual(len(response.data["results"]), 3)
 
     def test_admin_can_filter_by_role_and_search(self):
-        """Admin có thể lọc người dùng theo role và tìm kiếm theo từ khóa."""
         self.client.force_authenticate(user=self.admin_user)
 
         res_filter = self.client.get("/admin/users/?user_role=specialist")
@@ -118,7 +113,6 @@ class AdminUserManagementTestCase(TestCase):
         self.assertEqual(res_search.data["results"][0]["username"], "regular_user")
 
     def test_admin_can_retrieve_user_detail(self):
-        """Admin có thể xem chi tiết user kèm thông tin Lecturer."""
         self.client.force_authenticate(user=self.admin_user)
         response = self.client.get(f"/admin/users/{self.regular_user.id}/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -127,7 +121,6 @@ class AdminUserManagementTestCase(TestCase):
         self.assertEqual(response.data["lecturer"]["room"], "Room A1")
 
     def test_admin_can_update_user_and_lecturer(self):
-        """Admin có thể cập nhật thông tin User và Lecturer liên quan."""
         self.client.force_authenticate(user=self.admin_user)
         payload = {
             "first_name": "Nguyen",
@@ -144,7 +137,6 @@ class AdminUserManagementTestCase(TestCase):
         self.assertEqual(self.regular_user.lecturer_profile.room, "Room C303")
 
     def test_admin_can_soft_delete_user(self):
-        """Admin có thể vô hiệu hóa (soft delete) user, không xóa vật lý khỏi database."""
         self.client.force_authenticate(user=self.admin_user)
         response = self.client.delete(f"/admin/users/{self.regular_user.id}/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -155,7 +147,6 @@ class AdminUserManagementTestCase(TestCase):
         self.assertTrue(User.objects.filter(id=self.regular_user.id).exists())
 
     def test_admin_can_activate_user(self):
-        """Admin có thể kích hoạt lại tài khoản đã bị vô hiệu hóa."""
         self.regular_user.is_active = False
         self.regular_user.active = False
         self.regular_user.save()
@@ -202,7 +193,7 @@ class AdminUserManagementTestCase(TestCase):
         from asgiref.sync import sync_to_async
         from django.test import AsyncClient
         from oauth2_provider.models import AccessToken, get_application_model
-        from services.sse_broker import sse_broker
+        from services.realtime.sse_broker import sse_broker
 
         def _create_token():
             Application = get_application_model()

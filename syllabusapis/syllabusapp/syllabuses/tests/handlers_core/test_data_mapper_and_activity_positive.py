@@ -41,7 +41,6 @@ from syllabuses.models import (
 
 
 class DataMapperPositiveTestCase(TestCase):
-    """Kiểm thử positive cho handlers/data_mapper.py."""
 
     def test_extract_text_and_selection_subs(self):
         ctx = {}
@@ -198,7 +197,6 @@ class DataMapperPositiveTestCase(TestCase):
 
 
 class ActivityUtilsPositiveTestCase(TestCase):
-    """Kiểm thử positive cho handlers/activity_utils.py."""
 
     def test_classify_activity_category_by_code_and_name(self):
         self.assertEqual(classify_activity_category("", "self_study"), "self_study")

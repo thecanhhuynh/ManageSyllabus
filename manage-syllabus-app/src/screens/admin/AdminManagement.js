@@ -29,9 +29,6 @@ const extractTotalCount = (settledResult) => {
   return "—";
 };
 
-/**
- * Bảng điều khiển tổng quan dành cho Quản trị viên theo thiết kế Figma (4 thẻ KPI + 3 nhóm truy cập nhanh).
- */
 const AdminManagement = () => {
   const navigate = useNavigate();
   const [stats, setStats] = useState({

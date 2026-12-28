@@ -7,10 +7,6 @@ import MySpinner from "../../components/common/LoadingSpinner";
 
 const EMPTY_ARRAY = [];
 
-/**
- * Thẻ hiển thị hoặc ô nhập AutoComplete cho một tài liệu học tập,
- * hỗ trợ chọn tài liệu có sẵn hoặc gõ tên mới và xóa khi để trống.
- */
 const MaterialTagItem = ({
   material,
   materialOptions,
@@ -150,10 +146,6 @@ const MaterialTagItem = ({
   );
 };
 
-/**
- * Trình chỉnh sửa tài liệu học tập phân nhóm theo loại tài liệu,
- * hỗ trợ tìm kiếm có debounce và tải thêm phân trang khi cuộn.
- */
 const LearningMaterialEditor = ({item, basePath}) => {
   const referenceData = useSyllabusStore(
     (state) =>

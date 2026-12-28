@@ -1,8 +1,8 @@
-"""Facade ScheduleSubRenderer điều phối ScheduleHeaderBuilder và ScheduleRowBuilder."""
 import docx.text.paragraph
 from docx import Document
 
 from handlers.activity_utils import (
+    TEACHING_SESSIONS_CODE,
     build_schedule_activity_specs,
     extract_session_activity,
     resolve_template_schedule_activities,
@@ -17,7 +17,6 @@ from handlers.renderers.complex.schedule import (
 
 
 class ScheduleSubRenderer(BaseSubRenderer):
-    """Điền kế hoạch giảng dạy vào bảng tương ứng theo nhóm lịch học."""
 
     _style_schedule_cell = staticmethod(style_schedule_cell)
     _create_schedule_table = staticmethod(ScheduleHeaderBuilder.create_schedule_table)
@@ -44,15 +43,13 @@ class ScheduleSubRenderer(BaseSubRenderer):
     _update_total_row = staticmethod(ScheduleRowBuilder.update_total_row)
 
     def can_render(self, sub_section: dict) -> bool:
-        """Kiểm tra tiểu mục có phải kế hoạch giảng dạy không."""
         if not isinstance(sub_section, dict):
             return False
         code = (sub_section.get("code") or "").strip().lower()
-        return code in {"teaching_schedule", "teaching_sessions"}
+        return code == TEACHING_SESSIONS_CODE
 
     @staticmethod
     def _resolve_activity_specs(sub_section: dict, context: dict | None = None) -> list[dict]:
-        """Xác định cấu hình cột hoạt động từ mẫu và ngữ cảnh."""
         block_cfg = sub_section.get("_block_config")
         if not block_cfg and isinstance(context, dict):
             block_cfg = context.get("_schedule_block_config")
@@ -64,7 +61,6 @@ class ScheduleSubRenderer(BaseSubRenderer):
         return build_schedule_activity_specs(raw_activities)
 
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
-        """Render kế hoạch giảng dạy theo từng nhóm ca học."""
         ref_data = sub_section.get("reference_data")
         if not ref_data or not isinstance(ref_data, list):
             return
@@ -89,7 +85,6 @@ class ScheduleSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _resolve_material_index_map(context: dict | None) -> dict[str, int]:
-        """Lấy bảng ánh xạ số thứ tự học liệu từ ngữ cảnh render."""
         if not isinstance(context, dict):
             return {}
         cached = context.get("_material_index_map")
@@ -109,7 +104,6 @@ class ScheduleSubRenderer(BaseSubRenderer):
         activity_specs: list[dict],
         expected_cols: int,
     ):
-        """Đảm bảo bảng lịch học có cấu trúc cột khớp cấu hình."""
         if not target_table:
             return ScheduleHeaderBuilder.create_schedule_table(doc, group_key, activity_specs)
         if len(target_table.columns) >= 7 and len(target_table.columns) != expected_cols:
@@ -120,7 +114,6 @@ class ScheduleSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _flatten_items(items: list) -> list:
-        """Trải phẳng dữ liệu buổi học lồng nhau kèm nhóm lịch."""
         flat = []
         for item in items:
             if not isinstance(item, dict):
@@ -141,7 +134,6 @@ class ScheduleSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _group_by_schedule(items: list) -> dict:
-        """Phân nhóm các buổi học theo ca sáng, tối và thực hành."""
         grouped = {"morning": [], "evening": [], "practice": []}
         for item in items:
             g_obj = item.get("schedule_group") or {}
@@ -156,7 +148,6 @@ class ScheduleSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _map_schedule_tables(doc: Document) -> dict:
-        """Ánh xạ các bảng lịch học có sẵn theo tiêu đề phía trên."""
         mapping = {}
         for table in doc.tables:
             prev = table._element.getprevious()

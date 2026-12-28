@@ -1,4 +1,3 @@
-"""Service quản lý cấu hình Header/Footer và tải lên/xóa ảnh logo cho TemplateSyllabus."""
 import logging
 import os
 import time
@@ -13,16 +12,13 @@ MAX_LOGO_SIZE_BYTES = 5 * 1024 * 1024
 
 
 class TemplateHeaderFooterService:
-    """Xử lý cập nhật cấu hình Header/Footer và vòng đời tệp ảnh logo của biểu mẫu."""
 
     @staticmethod
     def get_config(template) -> dict:
-        """Trả về cấu hình header_footer hiện tại của biểu mẫu."""
         return (template.block_layout or {}).get("header_footer", {})
 
     @staticmethod
     def update_config(template, hf_data: dict) -> tuple[dict | None, str | None]:
-        """Kiểm tra dòng ngày tháng và lưu cấu hình Header/Footer mới vào block_layout."""
         date_line_cfg = (hf_data.get("footer") or {}).get("date_line") or {}
         date_text = date_line_cfg.get("text") if isinstance(date_line_cfg, dict) else date_line_cfg
 
@@ -38,7 +34,6 @@ class TemplateHeaderFooterService:
 
     @classmethod
     def upload_logo(cls, template, logo_file) -> tuple[str | None, str | None]:
-        """Kiểm tra, lưu file logo mới và dọn file logo cũ trong storage."""
         if not logo_file:
             return None, "Vui lòng chọn tệp ảnh logo."
 
@@ -64,7 +59,6 @@ class TemplateHeaderFooterService:
 
     @classmethod
     def delete_logo(cls, template) -> tuple[bool, str | None]:
-        """Xóa logo hiện tại khỏi storage và đặt logo_url về None."""
         hf = cls.get_config(template)
         logo_url = hf.get("header", {}).get("logo_url") or hf.get("logo_url")
         if not logo_url:
@@ -76,7 +70,6 @@ class TemplateHeaderFooterService:
 
     @staticmethod
     def delete_logo_by_url(logo_url: str) -> None:
-        """Xóa file logo trong bộ nhớ lưu trữ theo đường dẫn URL."""
         try:
             rel = logo_url.lstrip("/")
             if rel.startswith("media/"):
@@ -88,7 +81,6 @@ class TemplateHeaderFooterService:
 
     @staticmethod
     def update_template_logo(template, logo_url: str | None) -> None:
-        """Cập nhật đường dẫn logo header vào block_layout của biểu mẫu."""
         layout = dict(template.block_layout or {})
         hf = dict(layout.get("header_footer") or {})
         header = dict(hf.get("header") or {})

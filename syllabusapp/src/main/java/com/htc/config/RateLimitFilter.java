@@ -15,20 +15,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/**
- * Filter chặn spam API bằng Bucket4j cho tất cả request khớp rule trong RateLimitProperties.
- * Chạy sau bước xác thực OAuth2 để ưu tiên định danh theo username, fallback theo Client IP.
- */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private final RateLimitService rateLimitService;
 
-    /**
-     * Khởi tạo RateLimitFilter với RateLimitService.
-     *
-     * @param rateLimitService service kiểm tra và tiêu thụ token Bucket4j
-     */
     public RateLimitFilter(RateLimitService rateLimitService) {
         this.rateLimitService = rateLimitService;
     }

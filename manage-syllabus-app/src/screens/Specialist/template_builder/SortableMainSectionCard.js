@@ -19,9 +19,6 @@ const toRoman = (num) => {
   return 0 <= idx && idx < romanNumerals.length ? romanNumerals[idx] : String(num);
 };
 
-/**
- * Thẻ hiển thị 1 mục lớn (MainSection) có thể kéo thả sắp xếp; ẩn nút xóa nếu chứa tiểu mục không thể xóa.
- */
 const SortableMainSectionCard = ({
   section,
   index,

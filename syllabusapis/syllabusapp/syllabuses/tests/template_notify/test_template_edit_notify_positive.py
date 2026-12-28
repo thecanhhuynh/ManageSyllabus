@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from services.notify_service import NotifyService
+from services.realtime.notify_service import NotifyService
 from syllabuses.models import (
     Credit,
     CustomColumn,
@@ -20,7 +20,6 @@ from syllabuses.models import (
 
 
 class TemplateEditNotifyUnitPositiveTestCase(TestCase):
-    """Unit tests positive cho style-config, CustomColumn, bulk-spacing và NotifyService."""
 
     def setUp(self):
         self.faculty = Faculty.objects.create(name="Khoa Notify")
@@ -111,7 +110,7 @@ class TemplateEditNotifyUnitPositiveTestCase(TestCase):
             action_label="vừa được cập nhật",
         )
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_notify_template_lecturers_creates_distinct_notifications_per_syllabus(
         self, mock_redis
     ):
@@ -137,7 +136,7 @@ class TemplateEditNotifyUnitPositiveTestCase(TestCase):
         )
         self.assertEqual(mock_redis.publish.call_count, 2)
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_notify_users_redis_failure_still_persists_db_notification(self, mock_redis):
         mock_redis.publish.side_effect = ConnectionError("Redis unavailable")
         created = NotifyService.notify_users(
@@ -154,7 +153,7 @@ class TemplateEditNotifyUnitPositiveTestCase(TestCase):
             Notification.objects.filter(recipient=self.lecturer_user).exists()
         )
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_delete_template_notifies_lecturers_with_deleted_syllabus_name(self, mock_redis):
         syl = Syllabus.objects.create(
             name="De cuong bi xoa",
@@ -173,7 +172,7 @@ class TemplateEditNotifyUnitPositiveTestCase(TestCase):
         self.assertEqual(notif.redirect_url, "/")
         mock_redis.publish.assert_called_once()
 
-    @patch("services.notify_service._redis_client")
+    @patch("services.realtime.notify_service._redis_client")
     def test_notify_published_endpoint_notifies_lecturers_with_new_syllabus_name(self, mock_redis):
         syl = Syllabus.objects.create(
             name="De cuong moi ban hanh",
@@ -264,12 +263,4 @@ class TemplateEditNotifyUnitPositiveTestCase(TestCase):
         self.assertEqual(apply_res.status_code, 200)
         block.refresh_from_db()
         self.assertEqual(block.style_config["title_style"]["space_before_pt"], 12)
-
-        rollback_res = self.client.post(
-            f"/templates/{self.active_template.id}/rollback-bulk-spacing/",
-            format="json",
-        )
-        self.assertEqual(rollback_res.status_code, 200)
-        block.refresh_from_db()
-        self.assertEqual(block.style_config["title_style"]["space_before_pt"], 6)
-        self.assertEqual(block.style_config["content_style"]["space_after_pt"], 4)
+        self.assertEqual(block.style_config["content_style"]["space_after_pt"], 10)

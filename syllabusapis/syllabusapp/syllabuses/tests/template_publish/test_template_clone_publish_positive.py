@@ -12,7 +12,6 @@ from syllabuses.models import (
 
 
 class TemplateClonePublishUnitPositiveTestCase(TestCase):
-    """Unit tests positive cho clone_template và publish_style."""
 
     def setUp(self):
         self.specialist = User.objects.create_user(

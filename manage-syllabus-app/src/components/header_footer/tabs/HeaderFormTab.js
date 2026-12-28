@@ -15,9 +15,6 @@ const LOGO_ALIGN_OPTIONS = [
   { label: "Phải", value: "RIGHT" },
 ];
 
-/**
- * Tab cấu hình phần đầu trang (Header): dòng tiêu ngữ, tiêu đề chính, khung phụ lục và logo đơn vị theo thiết kế Figma.
- */
 const HeaderFormTab = ({
   header,
   setHeader,

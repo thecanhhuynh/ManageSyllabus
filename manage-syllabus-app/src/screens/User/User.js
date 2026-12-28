@@ -99,9 +99,6 @@ const getSyllabusPermissionBadge = (user, canApprove) => {
   );
 };
 
-/**
- * Thẻ thông báo bên phải màn hình Hồ sơ cá nhân dùng chung NotificationContext (đồng bộ realtime với chuông Header).
- */
 const ProfileNotificationsPanel = () => {
   const navigate = useNavigate();
   const scrollTimerRef = useRef(null);
@@ -221,10 +218,6 @@ const ProfileNotificationsPanel = () => {
   );
 };
 
-/**
- * Trang hồ sơ cá nhân cho phép xem/sửa thông tin tài khoản, đổi ảnh đại diện,
- * đổi mật khẩu, quản lý chữ ký điện tử và xem thông báo theo thiết kế Figma (Screen 06).
- */
 const User = () => {
   const { user, dispatch, isFacultyLeader: canApprove } = useAuth();
   const [submitLoading, setSubmitLoading] = useState(false);
@@ -379,7 +372,6 @@ const User = () => {
   return (
     <div className="w-full max-w-[1280px] mx-auto">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT CARD: Hồ sơ cá nhân & Chữ ký điện tử */}
         <div className="lg:col-span-8 bg-white border border-[#e2e8f0] rounded-[12px] p-6">
           <div className="flex flex-wrap items-center justify-between gap-4 pb-5 mb-5 border-b border-[#e2e8f0]">
             <div className="flex items-center gap-4 min-w-0">
@@ -550,7 +542,6 @@ const User = () => {
             </div>
           </Form>
 
-          {/* Digital Signature Box matching Figma Screen 06 */}
           <div className="mt-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
               <div className="text-[13px] font-bold text-[#1f2937]">
@@ -626,7 +617,6 @@ const User = () => {
             )}
           </div>
 
-          {/* Account metadata strip */}
           <div className="mt-4 pt-3 border-t border-[#e2e8f0] flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-[#6b7280]">
             <span>
               Ngày tham gia:{" "}
@@ -644,7 +634,6 @@ const User = () => {
           </div>
         </div>
 
-        {/* RIGHT CARD: Thông báo */}
         <div className="lg:col-span-4">
           <ProfileNotificationsPanel />
         </div>

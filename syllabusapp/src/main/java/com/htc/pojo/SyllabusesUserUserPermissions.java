@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package com.htc.pojo;
 
 import jakarta.persistence.Basic;
@@ -17,10 +13,6 @@ import jakarta.persistence.NamedQuery;
 import jakarta.persistence.Table;
 import java.io.Serializable;
 
-/**
- *
- * @author Admin
- */
 @Entity
 @Table(name = "syllabuses_user_user_permissions")
 @NamedQueries({
@@ -81,7 +73,6 @@ public class SyllabusesUserUserPermissions implements Serializable {
 
     @Override
     public boolean equals(Object object) {
-        // TODO: Warning - this method won't work in the case the id fields are not set
         if (!(object instanceof SyllabusesUserUserPermissions)) {
             return false;
         }

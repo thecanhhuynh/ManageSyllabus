@@ -1,4 +1,3 @@
-"""Builder điền dữ liệu từng buổi học, căn lề ô và tính dòng tổng số giờ."""
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 from handlers.activity_utils import build_schedule_activity_specs, extract_session_activity
@@ -6,11 +5,9 @@ from .header_builder import style_schedule_cell
 
 
 class ScheduleRowBuilder:
-    """Xử lý định dạng dữ liệu buổi học, điền hàng và cập nhật dòng tổng cộng."""
 
     @staticmethod
     def detect_header_count(table) -> int:
-        """Xác định số dòng tiêu đề dựa trên dòng đánh số (1)."""
         for idx, row in enumerate(table.rows):
             cell_0_text = row.cells[0].text.strip() if row.cells else ""
             if cell_0_text == "(1)" or "(1)" in cell_0_text:
@@ -19,7 +16,6 @@ class ScheduleRowBuilder:
 
     @staticmethod
     def format_number(val) -> str:
-        """Định dạng số giờ dương thành chuỗi gọn, bỏ giá trị 0."""
         if val is None or val == 0:
             return ""
         try:
@@ -32,7 +28,6 @@ class ScheduleRowBuilder:
 
     @staticmethod
     def format_clos_text(clos) -> str:
-        """Định dạng danh sách CLO của buổi học thành chuỗi."""
         if not clos:
             return ""
         if isinstance(clos, str):
@@ -48,7 +43,6 @@ class ScheduleRowBuilder:
 
     @staticmethod
     def format_assessments_text(assessments) -> str:
-        """Định dạng danh sách bài đánh giá của buổi học."""
         if not assessments:
             return ""
         if isinstance(assessments, str):
@@ -65,7 +59,6 @@ class ScheduleRowBuilder:
 
     @staticmethod
     def _resolve_material_index(item, idx: int, index_map: dict[str, int] | None) -> str:
-        """Tra cứu số thứ tự [n] của học liệu theo bảng ánh xạ mục Học liệu."""
         lookup = index_map or {}
         if isinstance(item, dict):
             mat_id = item.get("id")
@@ -87,7 +80,6 @@ class ScheduleRowBuilder:
     def format_materials_text(
         cls, materials, material_index_map: dict[str, int] | None = None
     ) -> str:
-        """Định dạng danh sách học liệu theo ký hiệu [n] khớp thứ tự mục Học liệu."""
         if not materials:
             return ""
         if isinstance(materials, str):
@@ -103,7 +95,6 @@ class ScheduleRowBuilder:
 
     @staticmethod
     def resolve_session_col_alignment(col_idx: int, act_count: int):
-        """Xác định kiểu căn lề ngang cho từng cột dữ liệu."""
         if col_idx in {0, 2}:
             return WD_ALIGN_PARAGRAPH.CENTER
         if col_idx == 1:
@@ -116,7 +107,6 @@ class ScheduleRowBuilder:
 
     @classmethod
     def align_session_cells(cls, row, act_count: int = 3) -> None:
-        """Căn lề và đặt cỡ chữ cho các ô trong dòng buổi học."""
         for ci, cell in enumerate(row.cells):
             align = cls.resolve_session_col_alignment(ci, act_count)
             style_schedule_cell(cell, align=align)
@@ -129,7 +119,6 @@ class ScheduleRowBuilder:
         activity_specs: list[dict] | None = None,
         material_index_map: dict[str, int] | None = None,
     ) -> list[float]:
-        """Điền dữ liệu một buổi học vào dòng và trả về số giờ."""
         specs = activity_specs or build_schedule_activity_specs()
         expected_cols = 5 + 2 * len(specs)
         if len(row.cells) > 0:
@@ -158,7 +147,6 @@ class ScheduleRowBuilder:
 
     @staticmethod
     def detach_total_row(table, header_count: int):
-        """Tách tạm dòng tổng cộng ở cuối bảng để chèn lại sau."""
         if len(table.rows) <= header_count:
             return None
         last_cell = table.rows[-1].cells[0].text.strip().lower()
@@ -170,7 +158,6 @@ class ScheduleRowBuilder:
 
     @classmethod
     def update_total_row(cls, row, totals: list[float]) -> None:
-        """Cập nhật tổng số giờ và định dạng in đậm dòng tổng."""
         for idx, total_val in enumerate(totals):
             col_idx = 4 + 2 * idx
             if col_idx < len(row.cells) and total_val > 0:
@@ -186,7 +173,6 @@ class ScheduleRowBuilder:
         activity_specs: list[dict] | None = None,
         material_index_map: dict[str, int] | None = None,
     ) -> None:
-        """Điền toàn bộ buổi học vào bảng và cập nhật tổng giờ."""
         if not items:
             return
         specs = activity_specs or build_schedule_activity_specs()
