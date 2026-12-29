@@ -176,48 +176,44 @@ def _format_schedule_materials(materials) -> str:
             parts.append(s if s.startswith("[") else f"[{s}]")
     return "".join(parts)
 
-def _extract_schedule_sub(ref_data, context: dict) -> None:
-    if not isinstance(ref_data, list):
-        return
+def _expand_schedule_group(item: dict) -> list[dict]:
+    sessions = item.get("teaching_sessions")
+    if not isinstance(sessions, list):
+        return [item]
+    group_obj = item.get("schedule_group")
+    expanded = []
+    for session in sessions:
+        if not isinstance(session, dict):
+            continue
+        session_copy = dict(session)
+        if group_obj and "schedule_group" not in session_copy:
+            session_copy["schedule_group"] = group_obj
+        expanded.append(session_copy)
+    return expanded
 
+
+def _flatten_schedule_items(ref_data: list) -> list[dict]:
     flat_items = []
     for item in ref_data:
         if not isinstance(item, dict):
             continue
-        sessions = item.get("teaching_sessions")
-        if isinstance(sessions, list):
-            group_obj = item.get("schedule_group")
-            for session in sessions:
-                if isinstance(session, dict):
-                    session_copy = dict(session)
-                    if group_obj and "schedule_group" not in session_copy:
-                        session_copy["schedule_group"] = group_obj
-                    flat_items.append(session_copy)
-            continue
-        flat_items.append(item)
+        flat_items.extend(_expand_schedule_group(item))
+    return flat_items
+
+
+def _extract_schedule_sub(ref_data, context: dict) -> None:
+    if not isinstance(ref_data, list):
+        return
 
     sched_list = []
-    from handlers.activity_utils import extract_session_activity
-
-    for item in flat_items:
+    for item in _flatten_schedule_items(ref_data):
         session_no = item.get("session_no", 1)
-        self_act, self_hrs = extract_session_activity(item, "self_study")
-        off_act, off_hrs = extract_session_activity(item, "offline")
-        on_act, on_hrs = extract_session_activity(item, "online")
         sched_list.append({
             "session": f"Buổi {session_no}",
             "session_no": session_no,
             "week": f"Tuần {session_no}",
             "content": (item.get("content") or "").strip(),
             "clos": _format_schedule_clos(item.get("course_learning_outcomes")),
-            "self_study_activity": self_act,
-            "self_study_hours": self_hrs,
-            "offline_activity": off_act,
-            "offline_hours": off_hrs,
-            "online_activity": on_act,
-            "online_hours": on_hrs,
-            "direct_hours": off_hrs,
-            "self_hours": self_hrs,
             "assessments": _format_schedule_assessments(item.get("assessments")),
             "materials": _format_schedule_materials(item.get("learning_materials")),
             "schedule_group": item.get("schedule_group"),
@@ -300,7 +296,7 @@ class SyllabusDataMapper:
     def __init__(self, syllabus):
         self.syllabus = syllabus
 
-    def _is_direct_relation(self, field) -> bool:
+    def _is_fk_or_one_to_one(self, field) -> bool:
         return field.is_relation and (field.many_to_one or field.one_to_one)
 
     def _get_related_instance(self, instance, field):
@@ -310,7 +306,7 @@ class SyllabusDataMapper:
         return (
             field
             for field in instance._meta.fields
-            if self._is_direct_relation(field)
+            if self._is_fk_or_one_to_one(field)
         )
 
     def _extract_basic_fields(self, instance, prefix: str) -> dict:
@@ -381,7 +377,7 @@ class SyllabusDataMapper:
             props.update(self._extract_nested_relations(rel_instance, rel_prefix))
         return props
 
-    def _extract_dict_scalars(self, syllabus_json: dict) -> dict:
+    def _extract_top_level_fields(self, syllabus_json: dict) -> dict:
         scalars = {}
         subject = syllabus_json.get("subject") or {}
         if isinstance(subject, dict):
@@ -407,9 +403,9 @@ class SyllabusDataMapper:
 
     def build(self) -> dict:
         if isinstance(self.syllabus, dict):
-            context = self._extract_dict_scalars(self.syllabus)
-            context.update(_build_data_context(self.syllabus))
-            return context
+            top_level_context = self._extract_top_level_fields(self.syllabus)
+            section_context = _build_data_context(self.syllabus)
+            return {**top_level_context, **section_context}
 
         context = {}
         context.update(self._extract_model_attributes(self.syllabus))

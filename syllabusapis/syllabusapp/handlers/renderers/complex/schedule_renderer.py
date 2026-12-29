@@ -72,12 +72,14 @@ class ScheduleSubRenderer(BaseSubRenderer):
         grouped = self._group_by_schedule(flat_items)
         tables_map = self._map_schedule_tables(doc)
 
-        for group_key, items in grouped.items():
+        for group_id, group_name, items in grouped:
             if not items:
                 continue
+            existing_tbl = self._find_matching_table(tables_map, group_name)
             target_table = self._ensure_compatible_table(
-                doc, tables_map.get(group_key), group_key, activity_specs, expected_cols
+                doc, existing_tbl, group_name, activity_specs, expected_cols
             )
+            self.set_table_group_id(target_table, group_id)
             ScheduleRowBuilder.populate_schedule_table(
                 target_table, items, activity_specs, material_index_map=material_index_map
             )
@@ -100,12 +102,12 @@ class ScheduleSubRenderer(BaseSubRenderer):
         cls,
         doc: Document,
         target_table,
-        group_key: str,
+        group_title: str,
         activity_specs: list[dict],
         expected_cols: int,
     ):
         if not target_table:
-            return ScheduleHeaderBuilder.create_schedule_table(doc, group_key, activity_specs)
+            return ScheduleHeaderBuilder.create_schedule_table(doc, group_title, activity_specs)
         if len(target_table.columns) >= 7 and len(target_table.columns) != expected_cols:
             return ScheduleHeaderBuilder.replace_table_in_place(doc, target_table, activity_specs)
         if len(target_table.columns) == expected_cols:
@@ -133,18 +135,57 @@ class ScheduleSubRenderer(BaseSubRenderer):
         return flat
 
     @staticmethod
-    def _group_by_schedule(items: list) -> dict:
-        grouped = {"morning": [], "evening": [], "practice": []}
+    def set_table_group_id(table, group_id: int) -> None:
+        parent = getattr(table, "_parent", None)
+        tbl_el = getattr(table, "_tbl", None)
+        if parent is None or tbl_el is None:
+            return
+        group_map = getattr(parent, "_schedule_table_group_ids", None)
+        if group_map is None:
+            group_map = {}
+            parent._schedule_table_group_ids = group_map
+        group_map[id(tbl_el)] = group_id
+
+    @staticmethod
+    def get_table_group_id(table) -> int:
+        parent = getattr(table, "_parent", None)
+        tbl_el = getattr(table, "_tbl", None)
+        if parent is None or tbl_el is None:
+            return 0
+        group_map = getattr(parent, "_schedule_table_group_ids", None)
+        if not isinstance(group_map, dict):
+            return 0
+        return int(group_map.get(id(tbl_el), 0))
+
+    @staticmethod
+    def _group_by_schedule(items: list) -> list[tuple[int, str, list]]:
+        groups_by_key: dict = {}
+        meta_by_key: dict = {}
         for item in items:
             g_obj = item.get("schedule_group") or {}
-            g_name = g_obj.get("name", "").lower() if isinstance(g_obj, dict) else ""
-            if "thực hành" in g_name or "practice" in g_name:
-                grouped["practice"].append(item)
-            elif "chiều" in g_name or "tối" in g_name or "evening" in g_name:
-                grouped["evening"].append(item)
-            else:
-                grouped["morning"].append(item)
-        return grouped
+            g_id = int(g_obj.get("id") or 0) if isinstance(g_obj, dict) else 0
+            g_name = (g_obj.get("name") or "").strip() if isinstance(g_obj, dict) else ""
+            dedup_key = g_id if g_id > 0 else (g_name.lower() or "default")
+            if dedup_key not in groups_by_key:
+                groups_by_key[dedup_key] = []
+                meta_by_key[dedup_key] = (g_id, g_name or "Kế hoạch giảng dạy")
+            groups_by_key[dedup_key].append(item)
+        return [
+            (meta_by_key[k][0], meta_by_key[k][1], g_items)
+            for k, g_items in groups_by_key.items()
+        ]
+
+    @staticmethod
+    def _find_matching_table(tables_map: dict, group_name: str):
+        norm = (group_name or "").strip().lower()
+        if not norm:
+            return None
+        if norm in tables_map:
+            return tables_map[norm]
+        for heading_text, tbl in tables_map.items():
+            if norm in heading_text or heading_text in norm:
+                return tbl
+        return None
 
     @staticmethod
     def _map_schedule_tables(doc: Document) -> dict:
@@ -154,10 +195,6 @@ class ScheduleSubRenderer(BaseSubRenderer):
             if prev is None or not prev.tag.endswith("p"):
                 continue
             p_text = docx.text.paragraph.Paragraph(prev, doc).text.strip().lower()
-            if "thực hành" in p_text:
-                mapping["practice"] = table
-            elif "buổi tối" in p_text or "buổi chiều" in p_text:
-                mapping["evening"] = table
-            elif "buổi sáng" in p_text:
-                mapping["morning"] = table
+            if p_text:
+                mapping[p_text] = table
         return mapping

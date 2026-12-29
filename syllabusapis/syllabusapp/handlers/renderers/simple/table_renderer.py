@@ -59,13 +59,6 @@ class TableSubRenderer(BaseSubRenderer):
         run = p.add_run(label)
         run.bold = True
 
-    @staticmethod
-    def _set_bold_cell_text(cell, text: str) -> None:
-        cell.text = text
-        for p in cell.paragraphs:
-            for r in p.runs:
-                r.font.bold = True
-
     @classmethod
     def _create_table_element(cls, doc: Document, schema: dict):
         raw_columns = list(schema.get("columns", []))
@@ -88,7 +81,6 @@ class TableSubRenderer(BaseSubRenderer):
 
         for c_idx, col in enumerate(columns):
             h_text = str(col.get("headerName") or col.get("name") or col.get("field") or f"Cột {c_idx + 1}")
-            cls._set_bold_cell_text(table.rows[0].cells[c_idx], h_text)
             set_cell_bold_text(table.rows[0].cells[c_idx], h_text)
 
         for r_idx, row_data in enumerate(rows):

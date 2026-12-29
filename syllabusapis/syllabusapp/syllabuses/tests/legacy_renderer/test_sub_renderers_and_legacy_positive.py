@@ -1,5 +1,3 @@
-from handlers.docx_renderer.credit_manager import CreditInlineTextStrategy, CreditManager
-from handlers.docx_renderer.lecturer_manager import LecturerManager, LecturerTextStrategy
 import io
 import zipfile
 from types import SimpleNamespace
@@ -7,14 +5,13 @@ from types import SimpleNamespace
 from docx import Document
 from django.test import TestCase
 
-from handlers.base import ReferenceRenderer, SelectionRenderer, TableRenderer, TextRenderer
+from handlers.base import SelectionRenderer, TableRenderer, TextRenderer
 from handlers.docx_renderer.credit_manager import CreditManager
 from handlers.docx_renderer.lecturer_manager import LecturerManager
-from handlers.renderer import MasterTemplateRenderer, SyllabusDocxRenderer, int_to_roman
+from handlers.renderer import SyllabusDocxRenderer, int_to_roman
 from handlers.renderers.complex.objective_renderer import ObjectiveSubRenderer
 from handlers.renderers.simple.credit_renderer import CreditSubRenderer
 from handlers.renderers.simple.lecturer_renderer import LecturerSubRenderer
-from handlers.table_renderer import render_dynamic_tables
 from syllabuses.models import (
     AttributeGroup,
     AttributeValue,
@@ -143,33 +140,12 @@ class IsolatedSubRenderersAndManagersPositiveTestCase(TestCase):
 
 class DynamicTableAndLegacyRenderersPositiveTestCase(TestCase):
 
-    def test_render_dynamic_tables_clones_rows_and_escapes_xml(self):
-        doc = Document()
-        tbl = doc.add_table(rows=2, cols=2)
-        tbl.rows[0].cells[0].text = "Tên"
-        tbl.rows[0].cells[1].text = "Mã"
-        tbl.rows[1].cells[0].text = "[[ROW.name]]"
-        tbl.rows[1].cells[1].text = "[[ROW.code]]"
-
-        render_dynamic_tables(
-            doc,
-            {"items": [{"name": "R&D <Lab>", "code": "01"}, {"name": "AI", "code": "02"}]},
-        )
-
-        self.assertEqual(len(tbl.rows), 3)
-        self.assertEqual(tbl.rows[1].cells[0].text, "R&D <Lab>")
-        self.assertEqual(tbl.rows[2].cells[1].text, "02")
-
-    def test_int_to_roman_and_master_template_tags(self):
+    def test_int_to_roman(self):
         self.assertEqual(int_to_roman(1), "I")
         self.assertEqual(int_to_roman(4), "IV")
         self.assertEqual(int_to_roman(9), "IX")
         self.assertEqual(int_to_roman(14), "XIV")
         self.assertEqual(int_to_roman(1999), "MCMXCIX")
-
-        tpl = TemplateSyllabus.objects.create(name="T_Tag", version="v1.0", is_active=False)
-        tags = MasterTemplateRenderer.get_all_available_tags(template_id=tpl.id)
-        self.assertEqual(tags, {"SCALAR": [], "TABLE_FIXED": [], "TABLE_DYNAMIC": []})
 
     def test_v1_syllabus_docx_renderer_and_base_renderers_smoke(self):
         faculty = Faculty.objects.create(name="Khoa CNTT")
@@ -294,26 +270,6 @@ class SubRenderersAndLegacyExtendedPositiveTestCase(TestCase):
         block = SimpleNamespace(config={"display_type": "TABLE"})
         _, out_tbls = LecturerManager.render(doc, block, {"reference_data": {}}, [], [tbl])
         self.assertEqual(len(out_tbls), 1)
-
-    def test_render_dynamic_tables_expands_rows(self):
-        doc = Document()
-        tbl = doc.add_table(rows=2, cols=2)
-        tbl.rows[0].cells[0].text = "Name"
-        tbl.rows[0].cells[1].text = "Code"
-        tbl.rows[1].cells[0].text = "[[ROW.name]]"
-        tbl.rows[1].cells[1].text = "[[ROW.code]]"
-        render_dynamic_tables(doc, {"items": [{"name": "A", "code": "1"}, {"name": "B", "code": "2"}]})
-        self.assertEqual(len(tbl.rows), 3)
-        self.assertEqual(tbl.rows[1].cells[0].text, "A")
-        self.assertEqual(tbl.rows[2].cells[1].text, "2")
-
-    def test_render_dynamic_tables_escapes_xml(self):
-        doc = Document()
-        tbl = doc.add_table(rows=2, cols=1)
-        tbl.rows[0].cells[0].text = "Name"
-        tbl.rows[1].cells[0].text = "[[ROW.name]]"
-        render_dynamic_tables(doc, {"items": [{"name": "R&D <100>"}]})
-        self.assertEqual(tbl.rows[1].cells[0].text, "R&D <100>")
 
     def test_int_to_roman_standard_values(self):
         self.assertEqual(int_to_roman(1), "I")

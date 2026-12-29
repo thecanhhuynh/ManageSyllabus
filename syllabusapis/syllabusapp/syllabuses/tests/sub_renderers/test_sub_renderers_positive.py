@@ -1259,5 +1259,53 @@ class MaterialSubRendererIsolationTestCase(TestCase):
         data_row = tbl.rows[4]
         self.assertEqual(data_row.cells[-1].text, "[3][2]")
 
+    def test_schedule_supports_many_groups_with_unique_group_id_keys(self):
+        from docx import Document
+        from handlers.docx_renderer.table_manager import TableManager
+        from handlers.renderers.complex.schedule_renderer import ScheduleSubRenderer
+
+        tpl = TemplateSyllabus.objects.create(name="Multi Group Tpl", version="1.0")
+        col = CustomColumn.objects.create(
+            template=tpl,
+            table_code="teaching_sessions",
+            column_key="custom_teaching_sessions_001",
+            column_label="Phòng học",
+            column_type="text",
+            default_value="-",
+        )
+        for gid in range(101, 106):
+            CustomColumnValue.objects.create(
+                column=col,
+                object_id=f"g{gid}_1",
+                value=f"P.{gid}",
+            )
+
+        ref_data = [
+            {
+                "schedule_group": {"id": gid, "name": f"Nhóm lớp {gid}"},
+                "teaching_sessions": [{"session_no": 1, "content": f"Bài {gid}"}],
+            }
+            for gid in range(101, 106)
+        ]
+        doc = Document()
+        ScheduleSubRenderer().render(
+            doc, {"type": "reference", "code": "teaching_sessions", "reference_data": ref_data}, {}
+        )
+        self.assertEqual(len(doc.tables), 5)
+
+        fake_block = type("Blk", (), {"template_id": tpl.id, "config": {}})()
+        TableManager._apply_custom_columns(
+            list(doc.tables),
+            [{"column_key": col.column_key, "column_label": col.column_label, "default_value": "-"}],
+            fake_block,
+            syllabus=object(),
+            object_ids=None,
+            target_table_index=0,
+            table_code="teaching_sessions",
+        )
+        rendered_rooms = [tbl.rows[4].cells[-1].text for tbl in doc.tables]
+        self.assertEqual(rendered_rooms, ["P.101", "P.102", "P.103", "P.104", "P.105"])
+
+
 
 

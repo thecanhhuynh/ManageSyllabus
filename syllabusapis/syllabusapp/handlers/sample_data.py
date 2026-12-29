@@ -81,7 +81,6 @@ def _assign_placeholder_keys(block, data_ctx: dict, sample_value: str) -> None:
 def _apply_block_sample_fallback(
     block,
     data_ctx: dict,
-    sub_sections_map: dict,
     sample_defaults: dict,
 ) -> None:
     if not block:
@@ -135,6 +134,6 @@ def build_sample_context(blocks=None) -> tuple[dict, dict]:
     sample_defaults = sample_json.get("sample_defaults") or {}
 
     for block in (blocks or []):
-        _apply_block_sample_fallback(block, data_ctx, sub_sections_map, sample_defaults)
+        _apply_block_sample_fallback(block, data_ctx, sample_defaults)
 
     return data_ctx, sub_sections_map

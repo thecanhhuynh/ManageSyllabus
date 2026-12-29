@@ -1,14 +1,4 @@
-class ReferenceCode:
-    CREDIT = "credit"
-    LECTURER_INFO = "lecturer_info"
-    REQUIREMENT_SUBJECT = "requirement_subject"
-    OBJECTIVE_OUTCOMES = "objective_outcomes"
-    COURSE_LEARNING_OUTCOMES = "course_learning_outcomes"
-    CLO_PLO_MATRIX = "clo_plo_matrix"
-    LEARNING_MATERIAL = "learning_material"
-    ASSESSMENT_METHOD = "assessment_method"
-    TEACHING_SESSIONS = "teaching_sessions"
-
+from handlers.docx_utils import ReferenceCode
 
 TEACHING_SESSIONS_CODE = ReferenceCode.TEACHING_SESSIONS
 
@@ -25,15 +15,7 @@ STANDARD_COLUMN_KEYS = {
 }
 
 
-def classify_activity_category(type_name: str = "", type_code: str = "") -> str:
-    code = (type_code or "").strip().lower()
-    if code in {"self_study", "self"}:
-        return "self_study"
-    if code == "online":
-        return "online"
-    if code in {"offline", "ftf", "direct"}:
-        return "offline"
-
+def classify_activity_category(type_name: str = "") -> str:
     name = (type_name or "").strip().lower()
     if "tự học" in name or "self" in name:
         return "self_study"
@@ -136,8 +118,7 @@ def _matches_target_activity(act: dict, target) -> bool:
     if act_name.lower() == target_str:
         return True
     if target_str in {"self_study", "offline", "online"}:
-        type_code = act.get("type_code") or type_obj.get("code") or ""
-        return classify_activity_category(act_name, type_code) == target_str
+        return classify_activity_category(act_name) == target_str
     return False
 
 

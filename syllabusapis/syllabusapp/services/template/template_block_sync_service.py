@@ -1,6 +1,6 @@
 from xml.sax.saxutils import escape
 from django.db import transaction
-from handlers.activity_utils import ReferenceCode
+from handlers.docx_utils import ReferenceCode
 from syllabuses.models import TemplateBlock, TemplateSubSection, TemplateSyllabus
 
 REFERENCE_CLASS_MAP = {

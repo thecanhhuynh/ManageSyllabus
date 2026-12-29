@@ -67,7 +67,7 @@ class DataMapperAndActivityNegativeTestCase(TestCase):
         self.assertEqual(mapper.build()["SYLLABUS_NAME"], "")
 
     def test_activity_utils_negative_and_edge_cases(self):
-        self.assertEqual(classify_activity_category("Hoạt động ngoại khóa", ""), "")
+        self.assertEqual(classify_activity_category("Hoạt động ngoại khóa"), "")
         self.assertEqual(normalize_activity_types_config(None), [])
         self.assertEqual(normalize_activity_types_config("bad"), [])
         self.assertEqual(normalize_activity_types_config([123, None, {"id": 1, "name": "   "}]), [])
@@ -210,7 +210,7 @@ class DataMapperExtendedNegativeTestCase(TestCase):
 class ActivityUtilsExtendedNegativeTestCase(TestCase):
 
     def test_classify_unknown_fallback(self):
-        res = classify_activity_category("Hoạt động ngoại khóa", "")
+        res = classify_activity_category("Hoạt động ngoại khóa")
         self.assertIsInstance(res, str)
 
     def test_normalize_dedupes_and_skips_blank(self):

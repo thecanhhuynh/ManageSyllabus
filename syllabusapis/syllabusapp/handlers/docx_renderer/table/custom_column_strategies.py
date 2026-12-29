@@ -103,10 +103,11 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
     def append(self, table, custom_columns, syllabus, object_ids, table_code=None, block_config=None) -> None:
         if not getattr(table, "rows", None) or len(table.rows) < 4:
             return
+        from handlers.renderers.complex.schedule_renderer import ScheduleSubRenderer
         header_count = self.detect_header_count(table)
         has_total = self.has_total_row(table)
         data_end_idx = len(table.rows) - 1 if has_total else len(table.rows)
-        group_key = self.detect_group_key(table)
+        group_id = ScheduleSubRenderer.get_table_group_id(table)
 
         for col in custom_columns:
             table.add_column(Inches(1.0))
@@ -122,9 +123,9 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
             for row_idx in range(header_count, data_end_idx):
                 data_offset = row_idx - header_count
                 session_no = table.rows[row_idx].cells[0].text.strip() or str(data_offset + 1)
-                obj_id = object_ids[data_offset] if object_ids and data_offset < len(object_ids) else session_no
+                object_id = f"g{group_id}_{session_no}"
                 table.rows[row_idx].cells[col_idx].text = self.resolve_row_value(
-                    col, syllabus, group_key, session_no, obj_id
+                    col, syllabus, object_id
                 )
 
             if has_total:
@@ -134,32 +135,8 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
         TableWidthCalculator.apply_column_width(table, table_code=table_code, block_config=block_config)
 
     @staticmethod
-    def detect_group_key(table) -> str:
-        prev = table._element.getprevious()
-        if prev is None:
-            return "morning"
-        prev_text = "".join(prev.itertext()).strip().lower()
-        if "thực hành" in prev_text or "practice" in prev_text:
-            return "practice"
-        if "chiều" in prev_text or "tối" in prev_text or "evening" in prev_text:
-            return "evening"
-        return "morning"
-
-    @staticmethod
-    def resolve_row_value(col: dict, syllabus: Syllabus | None, group_key: str, session_no: str, fallback_obj_id: str) -> str:
-        fallback = col.get("default_value", "") or "-"
-        col_key = col.get("column_key")
-        if not syllabus or not col_key:
-            return str(fallback)
-        candidates = [f"{group_key}_{session_no}", str(fallback_obj_id), str(session_no)]
-        matched = {
-            v.object_id: v.value
-            for v in CustomColumnValue.objects.filter(column__column_key=col_key, object_id__in=candidates)
-        }
-        for key in candidates:
-            if key in matched and matched[key] is not None:
-                return str(matched[key] or fallback)
-        return str(fallback)
+    def resolve_row_value(col: dict, syllabus: Syllabus | None, object_id: str) -> str:
+        return resolve_custom_value(col, syllabus, object_id)
 
     @staticmethod
     def detect_header_count(table) -> int:

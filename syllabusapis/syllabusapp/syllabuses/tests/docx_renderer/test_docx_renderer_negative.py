@@ -35,20 +35,6 @@ from handlers.shell_renderer import ShellDocxRenderer, _to_roman, W_NS
 from handlers.preview_builder import PreviewBuilder
 
 
-class TestBlockStyleDocxRenderer(TestCase):
-    def test_init_raises_on_empty_bytes(self):
-        from handlers.block_style_renderer import BlockStyleDocxRenderer
-        with self.assertRaises(ValueError):
-            BlockStyleDocxRenderer(b'')
-
-    def test_render_raises_on_empty_syllabus(self):
-        from handlers.block_style_renderer import BlockStyleDocxRenderer
-        renderer = BlockStyleDocxRenderer(b'some bytes')
-        with self.assertRaises(ValueError):
-            renderer.render(None)
-
-
-
 class TestBlockStyleValidator(TestCase):
     def test_invalid_display_type(self):
         from handlers.block_style_validator import get_default_block_layout, validate_block_layout

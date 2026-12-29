@@ -182,9 +182,10 @@ class TestTeachingActivityPositive(TestCase):
         ctx = {}
         _extract_schedule_sub([item_data], ctx)
         mapped = ctx["TEACHING_SESSIONS"][0]
-        self.assertEqual(mapped["offline_activity"], "Hoạt động trực tiếp")
-        self.assertEqual(mapped["online_hours"], 1.0)
-        self.assertEqual(mapped["self_study_hours"], 5.0)
+        self.assertEqual(len(mapped["session_activities"]), 3)
+        self.assertEqual(mapped["session_activities"][0]["name"], "Hoạt động trên lớp (Offline)")
+        self.assertEqual(mapped["session_activities"][1]["hours"], 1.0)
+        self.assertEqual(mapped["session_activities"][2]["hours"], 5.0)
 
     def test_per_schedule_group_validation_allows_session_1_in_each_class(self):
         evening_group = ScheduleGroup.objects.create(name="Lớp buổi chiều")

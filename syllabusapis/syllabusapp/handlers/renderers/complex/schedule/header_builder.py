@@ -26,22 +26,16 @@ def style_schedule_cell(
 
 class ScheduleHeaderBuilder:
 
-    GROUP_TITLES = {
-        "morning": "Lớp buổi sáng",
-        "evening": "Lớp buổi tối",
-        "practice": "Thực hành",
-    }
-
     @classmethod
     def create_schedule_table(
         cls,
         doc: Document,
-        group_key: str,
+        group_title: str = "Kế hoạch giảng dạy",
         activity_specs: list[dict] | None = None,
     ):
         specs = activity_specs or build_schedule_activity_specs()
         p = doc.add_paragraph()
-        p.add_run(cls.GROUP_TITLES.get(group_key, "Lớp buổi sáng")).bold = True
+        p.add_run(group_title or "Kế hoạch giảng dạy").bold = True
 
         total_cols = 5 + 2 * len(specs)
         table = doc.add_table(rows=5, cols=total_cols)

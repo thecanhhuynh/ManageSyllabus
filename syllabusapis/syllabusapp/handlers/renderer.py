@@ -8,9 +8,6 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt, Cm
 
 from handlers.base import TextRenderer, TableRenderer, SelectionRenderer, ReferenceRenderer, set_table_borders
-from handlers.data_mapper import SyllabusDataMapper
-from handlers.docx_utils import render_docx_template
-from handlers.table_renderer import render_dynamic_tables
 from syllabuses.models import Syllabus
 
 def int_to_roman(num):
@@ -210,25 +207,3 @@ class SyllabusDocxRenderer:
         self.doc.save(buffer)
         buffer.seek(0)
         return buffer
-
-class MasterTemplateRenderer:
-    def __init__(self, template_path: str):
-        if not os.path.exists(template_path):
-            raise FileNotFoundError(
-                f"Không tìm thấy file template tại: {template_path}"
-            )
-
-        self.template_path = template_path
-    @classmethod
-    def get_all_available_tags(cls, template_id=None) -> dict:
-        return {"SCALAR": [], "TABLE_FIXED": [], "TABLE_DYNAMIC": []}
-
-    def render(self, syllabus) -> io.BytesIO:
-        mapper = SyllabusDataMapper(syllabus)
-        data_context = mapper.build()
-
-        doc = Document(self.template_path)
-
-        render_dynamic_tables(doc, data_context)
-
-        return render_docx_template(doc, data_context)

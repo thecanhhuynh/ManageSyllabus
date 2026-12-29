@@ -1,4 +1,3 @@
-import io
 from django.test import SimpleTestCase
 from docx import Document
 from lxml import etree
@@ -6,7 +5,6 @@ from lxml import etree
 from handlers.docx_utils import (
     W_NS,
     get_or_add_xml,
-    render_docx_template,
     set_cell_bold_text,
     wtag,
 )
@@ -30,16 +28,6 @@ class DocxUtilsTestCase(SimpleTestCase):
 
         jc = get_or_add_xml(p_pr, "jc")
         self.assertEqual(jc.tag, wtag("jc"))
-
-    def test_render_docx_template_replaces_scalar_placeholders(self):
-        doc = Document()
-        doc.add_paragraph("Môn học: [[SUBJECT_NAME]]")
-
-        out_buf = render_docx_template(doc, {"SUBJECT_NAME": "Lập trình Python"})
-        self.assertIsInstance(out_buf, io.BytesIO)
-
-        rendered = Document(out_buf)
-        self.assertEqual(rendered.paragraphs[0].text, "Môn học: Lập trình Python")
 
     def test_set_cell_bold_text_sets_text_and_bold(self):
         doc = Document()

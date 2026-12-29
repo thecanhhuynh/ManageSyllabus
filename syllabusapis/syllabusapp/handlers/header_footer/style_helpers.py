@@ -32,9 +32,7 @@ def apply_line_style(
     font_size = (
         merged.get("font_size_pt")
         or merged.get("font_size")
-        or default_style.get("font_size_pt", 12)
-        if default_style
-        else 12
+        or (default_style.get("font_size_pt", 12) if default_style else 12)
     )
     font_name = merged.get("font_name") or "Times New Roman"
     alignment = str(merged.get("alignment") or "CENTER").upper()

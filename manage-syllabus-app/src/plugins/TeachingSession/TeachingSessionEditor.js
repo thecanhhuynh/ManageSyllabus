@@ -132,15 +132,6 @@ const mergeSessionActivityColumns = (templateActivities, sessionActivities) => {
   return merged;
 };
 
-const resolveScheduleGroupKey = (groupName = "") => {
-  const norm = String(groupName || "").trim().toLowerCase();
-  if (norm.includes("thực hành") || norm.includes("practice")) return "practice";
-  if (norm.includes("chiều") || norm.includes("tối") || norm.includes("evening")) {
-    return "evening";
-  }
-  return "morning";
-};
-
 const computeScheduleHours = (referenceData) => {
   const hoursMap = {};
   let teachingHours = 0;
@@ -229,7 +220,7 @@ const ActivityInputsRow = ({
 
 const SessionContent = ({
   session,
-  groupKey = "morning",
+  groupKey = "g0",
   cloOptions,
   assessmentOptions,
   materialOptions,
@@ -383,13 +374,7 @@ const SessionContent = ({
             {scheduleCustomCols.map((col) => {
               const sessionKey = session.session_no || session.id || 0;
               const scopedKey = `${col.id}_${groupKey}_${sessionKey}`;
-              const legacyKey = `${col.id}_${sessionKey}`;
-              const val =
-                customValues[scopedKey] ??
-                customValues[legacyKey] ??
-                customValues[col.id] ??
-                col.default_value ??
-                "";
+              const val = customValues[scopedKey] ?? col.default_value ?? "";
               return (
                 <Col
                   span={Math.max(
@@ -456,7 +441,7 @@ const ScheduleGroupCard = ({
   const [searchQuery, setSearchQuery] = useState("");
   const groupName =
     group?.schedule_group?.name || `Nhóm lịch trình ${groupIdx + 1}`;
-  const groupKey = resolveScheduleGroupKey(groupName);
+  const groupKey = `g${group?.schedule_group?.id ?? 0}`;
   const sessions = group?.teaching_sessions || EMPTY_ARRAY;
 
   const activitySummary = useMemo(
