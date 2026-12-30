@@ -19,7 +19,41 @@ def _apply_paragraph_style(p: etree._Element, effective: dict) -> None:
             jc = etree.SubElement(pPr, wtag("jc"))
         jc.set(wtag("val"), val)
 
-    if not any(k in effective and effective[k] is not None for k in ("line_spacing", "space_before_pt", "space_after_pt")):
+    _apply_paragraph_keep_next(pPr, effective.get("keep_with_next"))
+    _apply_paragraph_indent(pPr, effective.get("indent_left"))
+    _apply_paragraph_spacing(pPr, effective)
+
+
+def _apply_paragraph_keep_next(pPr: etree._Element, keep_with_next) -> None:
+    if keep_with_next is None:
+        return
+    existing = pPr.find(wtag("keepNext"))
+    if keep_with_next:
+        if existing is None:
+            etree.SubElement(pPr, wtag("keepNext"))
+        return
+    if existing is not None:
+        pPr.remove(existing)
+
+
+def _apply_paragraph_indent(pPr: etree._Element, indent_left) -> None:
+    if indent_left is None:
+        return
+    try:
+        indent_pt = float(indent_left)
+    except (TypeError, ValueError):
+        return
+    if indent_pt <= 0:
+        return
+    ind = pPr.find(wtag("ind"))
+    if ind is None:
+        ind = etree.SubElement(pPr, wtag("ind"))
+    ind.set(wtag("left"), str(int(indent_pt * 20)))
+
+
+def _apply_paragraph_spacing(pPr: etree._Element, effective: dict) -> None:
+    spacing_keys = ("line_spacing", "space_before_pt", "space_after_pt")
+    if not any(k in effective and effective[k] is not None for k in spacing_keys):
         return
 
     spacing = pPr.find(wtag("spacing"))
@@ -35,6 +69,73 @@ def _apply_paragraph_style(p: etree._Element, effective: dict) -> None:
 
     if effective.get("space_after_pt") is not None:
         spacing.set(wtag("after"), str(int(float(effective["space_after_pt"]) * 20)))
+
+
+def _toggle_tr_pr_flag(row, tag: str, enabled: bool | None) -> None:
+    if enabled is None:
+        return
+    tr = getattr(row, "_tr", None)
+    if tr is None:
+        return
+    tr_pr = tr.find(wtag("trPr"))
+    if tr_pr is None:
+        if not enabled:
+            return
+        tr_pr = etree.Element(wtag("trPr"))
+        tr.insert(0, tr_pr)
+    existing = tr_pr.find(wtag(tag))
+    if enabled:
+        if existing is None:
+            etree.SubElement(tr_pr, wtag(tag))
+        return
+    if existing is not None:
+        tr_pr.remove(existing)
+
+
+def _apply_table_pagination(
+    table,
+    header_row_count: int = 1,
+    prevent_row_split: bool = True,
+    repeat_table_header: bool = True,
+) -> None:
+    rows = getattr(table, "rows", None)
+    if not rows:
+        return
+    for idx, row in enumerate(rows):
+        _toggle_tr_pr_flag(row, "cantSplit", prevent_row_split)
+        if idx < header_row_count:
+            _toggle_tr_pr_flag(row, "tblHeader", repeat_table_header)
+
+
+def _apply_table_inner_h_border(
+    table,
+    border_style: str | None,
+    color: str = "000000",
+    size: str = "4",
+) -> None:
+    if not border_style:
+        return
+    style_map = {"solid": "single", "single": "single", "dashed": "dashed", "dotted": "dotted"}
+    ooxml_val = style_map.get(str(border_style).strip().lower())
+    if not ooxml_val:
+        return
+    tbl = getattr(table, "_tbl", None)
+    if tbl is None:
+        return
+    tbl_pr = tbl.tblPr
+    if tbl_pr is None:
+        tbl_pr = etree.Element(wtag("tblPr"))
+        tbl.insert(0, tbl_pr)
+    borders = tbl_pr.find(wtag("tblBorders"))
+    if borders is None:
+        borders = etree.SubElement(tbl_pr, wtag("tblBorders"))
+    inner_h = borders.find(wtag("insideH"))
+    if inner_h is None:
+        inner_h = etree.SubElement(borders, wtag("insideH"))
+    inner_h.set(wtag("val"), ooxml_val)
+    inner_h.set(wtag("sz"), size)
+    inner_h.set(wtag("space"), "0")
+    inner_h.set(wtag("color"), color)
 
 
 def _apply_run_style(r: etree._Element, effective: dict) -> None:

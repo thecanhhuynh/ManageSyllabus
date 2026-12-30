@@ -57,11 +57,20 @@ const DEFAULT_SIG_COLUMNS = [
   },
 ];
 
+export const DEFAULT_PAGE_NUMBER = {
+  enabled: true,
+  position: "footer",
+  alignment: "center",
+  format: "page_of_total",
+  hide_on_first_page: false,
+};
+
 export const DEFAULT_CONFIG = {
   header: {
     logo_url: null,
     logo_width_pt: 80,
     logo_alignment: "LEFT",
+    show_appendix_box: true,
     appendix_text: "Phụ lục 7-Appendix 7",
     appendix_style: { italic: true, font_size_pt: 11, alignment: "RIGHT" },
     main_lines: DEFAULT_HEADER_MAIN_LINES,
@@ -72,9 +81,12 @@ export const DEFAULT_CONFIG = {
       text: "Thành phố Hồ Chí Minh, ngày 15 tháng 09 năm 2023",
       style: { italic: true, font_size_pt: 12, alignment: "RIGHT" },
     },
+    signature_border_style: "dashed",
     signature_table: {
+      border_style: "dashed",
       columns: DEFAULT_SIG_COLUMNS,
     },
+    page_number: { ...DEFAULT_PAGE_NUMBER },
   },
 };
 
@@ -116,11 +128,19 @@ export const normalizeHeaderConfig = (raw = {}) => {
     };
   });
 
+  const appendixText =
+    h.appendix_text !== undefined ? h.appendix_text : DEFAULT_CONFIG.header.appendix_text;
+  const showAppendixBox =
+    typeof h.show_appendix_box === "boolean"
+      ? h.show_appendix_box
+      : Boolean(String(appendixText || "").trim());
+
   return {
     logo_url: h.logo_url || null,
     logo_width_pt: Number(h.logo_width_pt) || 80,
     logo_alignment: (h.logo_alignment || "LEFT").toUpperCase(),
-    appendix_text: h.appendix_text !== undefined ? h.appendix_text : DEFAULT_CONFIG.header.appendix_text,
+    show_appendix_box: showAppendixBox,
+    appendix_text: appendixText,
     appendix_style: h.appendix_style || DEFAULT_CONFIG.header.appendix_style,
     main_lines: mainLines,
     title_lines: titleLines,
@@ -172,9 +192,19 @@ export const normalizeFooterConfig = (raw = {}) => {
     };
   });
 
+  const borderStyle =
+    f.signature_table?.border_style || f.signature_border_style || "dashed";
+  const rawPageNumber = raw?.page_number || f.page_number || {};
+  const pageNumber = {
+    ...DEFAULT_PAGE_NUMBER,
+    ...rawPageNumber,
+  };
+
   return {
     date_line: dateLine,
-    signature_table: { columns },
+    signature_border_style: borderStyle,
+    signature_table: { border_style: borderStyle, columns },
+    page_number: pageNumber,
   };
 };
 

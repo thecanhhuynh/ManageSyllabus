@@ -40,6 +40,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
         p.paragraph_format.space_before = Pt(12)
         p.paragraph_format.space_after = Pt(6)
         p.paragraph_format.line_spacing = 1.15
+        p.paragraph_format.keep_with_next = True
         run = p.add_run(title_text)
         run.font.name = "Times New Roman"
         return p
@@ -104,19 +105,56 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
                 clo_counter += 1
         self._apply_column_widths(table)
 
+    @staticmethod
+    def _parse_matrix_widths_cm(matrix_column_widths, col_count: int) -> list[float]:
+        if col_count <= 0:
+            return []
+        raw_vals: list[float] = []
+        if isinstance(matrix_column_widths, str):
+            raw_vals = [float(t) for t in re.findall(r"\d+(?:\.\d+)?", matrix_column_widths) if float(t) > 0]
+        elif isinstance(matrix_column_widths, (list, tuple)):
+            for item in matrix_column_widths:
+                try:
+                    val = float(item)
+                    if val > 0:
+                        raw_vals.append(val)
+                except (TypeError, ValueError):
+                    continue
+        if not raw_vals:
+            return [1.6] + [1.7] * max(col_count - 1, 0)
+        if len(raw_vals) == 1:
+            return [raw_vals[0]] * col_count
+        if len(raw_vals) == 2:
+            return [raw_vals[0]] + [raw_vals[1]] * max(col_count - 1, 0)
+        if len(raw_vals) < col_count:
+            return raw_vals + [raw_vals[-1]] * (col_count - len(raw_vals))
+        return raw_vals[:col_count]
+
     @classmethod
-    def _apply_column_widths(cls, table) -> None:
+    def _apply_column_widths(cls, table, matrix_column_widths=None) -> None:
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
-        clo_col_width = Cm(1.6)
-        plo_col_width = Cm(1.7)
+        col_count = len(getattr(table, "columns", []) or [])
+        if col_count <= 0:
+            return
+        widths_cm = cls._parse_matrix_widths_cm(matrix_column_widths, col_count)
+        widths_emu = [Cm(w) for w in widths_cm]
+        w_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        dxa_vals = [int(round(w * 567)) for w in widths_cm]
+
         for row in table.rows:
-            if not row.cells:
-                continue
-            row.cells[0].width = clo_col_width
-            for cell in row.cells[1:]:
-                cell.width = plo_col_width
+            for idx, cell in enumerate(row.cells):
+                if idx >= len(widths_emu):
+                    continue
+                cell.width = widths_emu[idx]
+                tcPr = cell._element.get_or_add_tcPr()
+                tcW = tcPr.find(f"{{{w_ns}}}tcW")
+                if tcW is None:
+                    tcW = etree.SubElement(tcPr, f"{{{w_ns}}}tcW")
+                tcW.set(f"{{{w_ns}}}w", str(dxa_vals[idx]))
+                tcW.set(f"{{{w_ns}}}type", "dxa")
         for idx, col in enumerate(table.columns):
-            col.width = clo_col_width if idx == 0 else plo_col_width
+            if idx < len(widths_emu):
+                col.width = widths_emu[idx]
 
     @staticmethod
     def _format_clo_cell(cell, text: str) -> None:

@@ -629,6 +629,11 @@ class TemplateBlockView(viewsets.ModelViewSet):
         updated_cols = request.data.get("updated_custom_columns") or []
 
         cfg = config if config is not None else (block.config or {})
+        if config is not None:
+            from handlers.block_style_validator import validate_block_config
+            cfg_err = validate_block_config(config)
+            if cfg_err:
+                return Response({"err_msg": cfg_err}, status=status.HTTP_400_BAD_REQUEST)
         table_code = cfg.get("table_code") or cfg.get("code") or block.code.lower()
         existing_count = CustomColumn.objects.filter(
             template_id=block.template_id, table_code=table_code, is_active=True

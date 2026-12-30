@@ -19,6 +19,12 @@ def resolve_bullet_prefix(bullet_style: str | None, index: int = 1) -> str:
     key = str(bullet_style or "bullet").lower()
     if key == "number":
         return f"{index}. "
+    if key == "alpha_lower":
+        letter = chr(ord("a") + (max(index, 1) - 1) % 26)
+        return f"{letter}. "
+    if key == "alpha_upper":
+        letter = chr(ord("A") + (max(index, 1) - 1) % 26)
+        return f"{letter}. "
     return LIST_BULLET_PREFIXES.get(key, "• ")
 
 
@@ -107,6 +113,7 @@ class LecturerTextStrategy(LecturerRenderStrategy):
         syllabus: Syllabus | None = None,
         label_overrides: dict | None = None,
         list_bullet: str = "bullet",
+        label_bold: bool = True,
     ) -> tuple[list, list]:
         self._clear_previous_elements(new_paras, new_tables)
 
@@ -127,7 +134,7 @@ class LecturerTextStrategy(LecturerRenderStrategy):
             if prefix:
                 p.add_run(prefix)
             r_label = p.add_run(f"{label}: ")
-            r_label.bold = True
+            r_label.bold = label_bold
             p.add_run(str(val))
             created_paras.append(p)
         return created_paras, []
@@ -164,4 +171,6 @@ class LecturerManager:
         }
         if isinstance(strategy, LecturerTextStrategy):
             kwargs["list_bullet"] = cfg.get("list_bullet", "bullet")
+            if isinstance(cfg.get("label_bold"), bool):
+                kwargs["label_bold"] = cfg["label_bold"]
         return strategy.render(doc, sub_section, new_paras, new_tables, **kwargs)

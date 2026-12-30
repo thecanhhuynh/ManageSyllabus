@@ -43,6 +43,30 @@ export const areObjectsEqual = (a, b) => {
   return keysA.every((k) => cleanA[k] === cleanB[k]);
 };
 
+const ADVANCED_CONFIG_KEYS = [
+  "checked_symbol",
+  "unchecked_symbol",
+  "numbering_mode",
+  "indent_left",
+  "prevent_row_split",
+  "repeat_table_header",
+  "table_header_bold",
+  "intro_text",
+  "inner_h_border_style",
+  "matrix_column_widths",
+  "group_italic",
+];
+
+const extractAdvancedConfig = (cfg = {}) => {
+  const result = {};
+  ADVANCED_CONFIG_KEYS.forEach((key) => {
+    if (cfg[key] !== undefined) {
+      result[key] = cfg[key];
+    }
+  });
+  return result;
+};
+
 export const useBlockDrawerHistory = ({
   block,
   blockLayout,
@@ -63,6 +87,7 @@ export const useBlockDrawerHistory = ({
   const [draftCustomColumns, setDraftCustomColumns] = useState([]);
   const [draftActivityTypes, setDraftActivityTypes] = useState([]);
   const [pageOrientation, setPageOrientation] = useState("auto");
+  const [advancedConfig, setAdvancedConfig] = useState({});
 
   const { pushSnapshot, undo, redo, reset, canUndo, canRedo } = useHistoryStack(40);
   const isRestoringRef = useRef(false);
@@ -82,6 +107,7 @@ export const useBlockDrawerHistory = ({
     draftCustomColumns: [...draftCustomColumns],
     draftActivityTypes: draftActivityTypes.map((a) => ({ ...a })),
     pageOrientation,
+    advancedConfig: { ...advancedConfig },
   }), [
     titleStyle,
     contentStyle,
@@ -95,6 +121,7 @@ export const useBlockDrawerHistory = ({
     draftCustomColumns,
     draftActivityTypes,
     pageOrientation,
+    advancedConfig,
   ]);
 
   const applySnapshot = useCallback((snap) => {
@@ -112,6 +139,7 @@ export const useBlockDrawerHistory = ({
     setDraftCustomColumns(snap.draftCustomColumns || []);
     setDraftActivityTypes(snap.draftActivityTypes || []);
     setPageOrientation(snap.pageOrientation || "auto");
+    setAdvancedConfig(snap.advancedConfig || {});
     setTimeout(() => {
       isRestoringRef.current = false;
     }, 50);
@@ -148,12 +176,15 @@ export const useBlockDrawerHistory = ({
     const initContent = rawCfg.content_style || (rawCfg.title_style ? {} : rawCfg);
     setTitleStyle(initTitle);
     setContentStyle(initContent);
-    const initDisplay = (block.config || {}).display_type || "TABLE";
+    const defaultDisplay = block.block_type === "selection" ? "INLINE_TEXT" : "TABLE";
+    const initDisplay = (block.config || {}).display_type || defaultDisplay;
     setDisplayType(initDisplay);
     const initTextFormat = (block.config || {}).text_format || "INLINE";
     setTextFormat(initTextFormat);
     const initListBullet = (block.config || {}).list_bullet || "bullet";
     setListBullet(initListBullet);
+    const initAdvanced = extractAdvancedConfig(block.config || {});
+    setAdvancedConfig(initAdvanced);
     const initColOverrides = (block.config || {}).column_overrides || {};
     setColumnOverrides(initColOverrides);
     const resolvedCode = (block.config || {}).table_code || (block.config || {}).code || block.code?.toLowerCase();
@@ -201,6 +232,7 @@ export const useBlockDrawerHistory = ({
       draftCustomColumns: [...filtered],
       draftActivityTypes: initActivities.map((a) => ({ ...a })),
       pageOrientation: initOrientation,
+      advancedConfig: { ...initAdvanced },
     });
     isInitializedRef.current = true;
   }, [isOpen, block, blockLayout, customColumns, reset]);
@@ -224,6 +256,7 @@ export const useBlockDrawerHistory = ({
     draftCustomColumns,
     draftActivityTypes,
     pageOrientation,
+    advancedConfig,
     getCurrentSnapshot,
     pushSnapshot,
   ]);
@@ -256,9 +289,11 @@ export const useBlockDrawerHistory = ({
     if (!areObjectsEqual(contentStyle, initContent)) return true;
 
     const cfg = block.config || {};
-    if (isDisplayTypeSupported && (cfg.display_type || "TABLE") !== displayType) return true;
+    const defaultDisp = block.block_type === "selection" ? "INLINE_TEXT" : "TABLE";
+    if (isDisplayTypeSupported && (cfg.display_type || defaultDisp) !== displayType) return true;
     if (isDisplayTypeSupported && tableCode === "credit" && (cfg.text_format || "INLINE") !== textFormat) return true;
-    if (isDisplayTypeSupported && (cfg.list_bullet || "bullet") !== listBullet) return true;
+    if ((isDisplayTypeSupported || tableCode === "learning_material") && (cfg.list_bullet || "bullet") !== listBullet) return true;
+    if (!areObjectsEqual(advancedConfig, extractAdvancedConfig(cfg))) return true;
     const resolvedCode = cfg.table_code || cfg.code || block.code?.toLowerCase();
     const initialActs = resolveInitialActivities(cfg, resolvedCode);
     if (!areActivityListsEqual(draftActivityTypes, initialActs)) return true;
@@ -301,6 +336,7 @@ export const useBlockDrawerHistory = ({
     draftCustomColumns,
     draftActivityTypes,
     pageOrientation,
+    advancedConfig,
     customColumns,
     isDisplayTypeSupported,
     tableCode,
@@ -331,6 +367,8 @@ export const useBlockDrawerHistory = ({
     setDraftActivityTypes,
     pageOrientation,
     setPageOrientation,
+    advancedConfig,
+    setAdvancedConfig,
     handleUndo,
     handleRedo,
     canUndo,

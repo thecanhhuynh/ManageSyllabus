@@ -27,6 +27,7 @@ import ScheduleActivitySection from "../sections/ScheduleActivitySection";
 import PageOrientationSection from "../sections/PageOrientationSection";
 import CustomColumnModal from "../sections/CustomColumnModal";
 import DisplayTypeSection from "../sections/DisplayTypeSection";
+import BlockAdvancedOptionsSection from "../sections/BlockAdvancedOptionsSection";
 import BlockLivePreviewPane from "./BlockLivePreviewPane";
 import useBlockDrawerHistory from "../hooks/useBlockDrawerHistory";
 
@@ -64,9 +65,9 @@ export const BlockFormatDrawer = ({
     block?.config?.table_code ||
     block?.config?.code ||
     block?.code?.toLowerCase();
-  const isDisplayTypeSupported = ["credit", "lecturer_info"].includes(
-    tableCode,
-  );
+  const isDisplayTypeSupported =
+    ["credit", "lecturer_info"].includes(tableCode) ||
+    block?.block_type === "selection";
 
   const {
     titleStyle,
@@ -92,6 +93,8 @@ export const BlockFormatDrawer = ({
     setDraftActivityTypes,
     pageOrientation,
     setPageOrientation,
+    advancedConfig,
+    setAdvancedConfig,
     handleUndo,
     handleRedo,
     canUndo,
@@ -373,15 +376,22 @@ export const BlockFormatDrawer = ({
   const updateContentStyle = (key, val) =>
     setContentStyle((prev) => ({...prev, [key]: val}));
   const updateParagraphLayout = (key, val) => {
+    if (key === "keep_with_next") {
+      setTitleStyle((prev) => ({...prev, keep_with_next: val}));
+      return;
+    }
     setTitleStyle((prev) => ({...prev, [key]: val}));
     setContentStyle((prev) => ({...prev, [key]: val}));
   };
+  const updateAdvancedConfig = (key, val) =>
+    setAdvancedConfig((prev) => ({...prev, [key]: val}));
 
   const sharedParagraphStyle = {
     alignment: contentStyle.alignment ?? titleStyle.alignment,
     line_spacing: contentStyle.line_spacing ?? titleStyle.line_spacing,
     space_before_pt: contentStyle.space_before_pt ?? titleStyle.space_before_pt,
     space_after_pt: contentStyle.space_after_pt ?? titleStyle.space_after_pt,
+    keep_with_next: titleStyle.keep_with_next,
   };
   const sharedDefaultParagraphStyle = {
     alignment:
@@ -407,6 +417,7 @@ export const BlockFormatDrawer = ({
         {
           [block.code]: {
             ...(block.config || {}),
+            ...advancedConfig,
             display_type: displayType,
             text_format: textFormat,
             list_bullet: listBullet,
@@ -434,6 +445,7 @@ export const BlockFormatDrawer = ({
       style_config: {title_style: titleStyle, content_style: contentStyle},
       config: {
         ...(block.config || {}),
+        ...advancedConfig,
         display_type: displayType,
         text_format: textFormat,
         list_bullet: listBullet,
@@ -583,6 +595,7 @@ export const BlockFormatDrawer = ({
           style={sharedParagraphStyle}
           defaultStyle={sharedDefaultParagraphStyle}
           onUpdate={updateParagraphLayout}
+          showKeepWithNext
         />
       ),
     },
@@ -598,7 +611,17 @@ export const BlockFormatDrawer = ({
         listBullet={listBullet}
         setListBullet={setListBullet}
         tableCode={tableCode}
+        blockType={block?.block_type}
         isDisplayTypeSupported={isDisplayTypeSupported}
+        advancedConfig={advancedConfig}
+        onUpdateAdvanced={updateAdvancedConfig}
+      />
+
+      <BlockAdvancedOptionsSection
+        advancedConfig={advancedConfig}
+        onUpdate={updateAdvancedConfig}
+        isTableBlock={isTableBlock}
+        tableCode={tableCode}
       />
 
       {isTableBlock && supportsCustomColumn && (
@@ -667,6 +690,7 @@ export const BlockFormatDrawer = ({
       tableLabelOverrides={tableLabelOverrides}
       draftActivityTypes={draftActivityTypes}
       isScheduleBlock={isScheduleBlock}
+      advancedConfig={advancedConfig}
       mobileViewTab="preview"
       inline={true}
     />

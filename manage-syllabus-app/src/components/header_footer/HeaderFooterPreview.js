@@ -113,7 +113,7 @@ const HeaderFooterPreview = ({
 
     return (
       <div className="w-full">
-        {header.appendix_text && (
+        {header.show_appendix_box !== false && header.appendix_text && (
           <div className="flex justify-end mb-2">
             <div
               className="border border-black px-2.5 py-0.5 inline-block text-right"
@@ -197,6 +197,14 @@ const HeaderFooterPreview = ({
   const renderFooterContent = () => {
     const dateLine = footer.date_line || {};
     const columns = footer.signature_table?.columns || [];
+    const borderStyle =
+      footer.signature_table?.border_style || footer.signature_border_style || "dashed";
+    const cellBorder =
+      borderStyle === "none"
+        ? "1px solid transparent"
+        : borderStyle === "solid"
+          ? "1px solid #000000"
+          : "1px dashed #cbd5e1";
     const formattedDate = formatPreviewDate(dateLine.text);
 
     return (
@@ -224,9 +232,7 @@ const HeaderFooterPreview = ({
                     onClick={() => onSelectColIdx && onSelectColIdx(idx)}
                     style={{
                       textAlign: "center",
-                      border: isFocused
-                        ? "2px solid #3b82f6"
-                        : "1px dashed #cbd5e1",
+                      border: isFocused ? "2px solid #3b82f6" : cellBorder,
                       backgroundColor: isFocused ? "#f8fafc" : "transparent",
                       padding: "8px 6px",
                       verticalAlign: "top",
@@ -343,6 +349,19 @@ const HeaderFooterPreview = ({
               : "h-auto"
           }`}
         >
+          {showHeader && footer?.page_number?.enabled !== false && footer?.page_number?.position === "header" && (
+            <div
+              className="text-[11px] text-gray-500 mb-2"
+              style={{
+                textAlign: footer.page_number.alignment || "center",
+                fontFamily: "Times New Roman, serif",
+              }}
+            >
+              {footer.page_number.format === "plain" ? "2" : "Trang 2 / 5"}
+              {footer.page_number.hide_on_first_page ? " (ẩn trang 1)" : ""}
+            </div>
+          )}
+
           {showHeader && renderHeaderContent()}
 
           {showBody && (
@@ -358,6 +377,19 @@ const HeaderFooterPreview = ({
           )}
 
           {showFooter && renderFooterContent()}
+
+          {showFooter && footer?.page_number?.enabled !== false && (footer?.page_number?.position || "footer") === "footer" && (
+            <div
+              className="text-[11px] text-gray-500 mt-4 pt-2 border-t border-dashed border-gray-200"
+              style={{
+                textAlign: footer.page_number?.alignment || "center",
+                fontFamily: "Times New Roman, serif",
+              }}
+            >
+              {footer.page_number?.format === "plain" ? "2" : "Trang 2 / 5"}
+              {footer.page_number?.hide_on_first_page ? " (ẩn trang 1)" : ""}
+            </div>
+          )}
         </div>
       </div>
     </div>

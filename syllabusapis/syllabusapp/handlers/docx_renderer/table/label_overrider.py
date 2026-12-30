@@ -1,3 +1,4 @@
+import re
 from handlers.activity_utils import TEACHING_SESSIONS_CODE
 
 from .width_calculator import TableWidthCalculator
@@ -23,9 +24,9 @@ class TableLabelOverrider:
             "col_plo": ["plo", "cđr ctđt"],
         },
         "course_learning_outcomes": {
-            "col_co": ["co", "mục tiêu"],
-            "col_clo": ["clo", "cđr môn học"],
-            "col_content": ["nội dung", "content"],
+            "col_co": ["mục tiêu", "co"],
+            "col_clo": ["cđr môn học", "clo"],
+            "col_content": ["nội dung", "content", "mô tả", "description"],
         },
         "learning_material": {
             "col_index": ["stt", "no."],
@@ -86,6 +87,17 @@ class TableLabelOverrider:
             return
         cls.apply_grid_label_overrides(table, table_code, label_overrides, block_config=block_config)
 
+    @staticmethod
+    def _is_matrix_or_legend_table(table) -> bool:
+        if not getattr(table, "rows", None) or not table.rows:
+            return False
+        cells = [c.text.strip().lower() for c in table.rows[0].cells]
+        if not cells:
+            return False
+        if "không đáp ứng" in cells[0]:
+            return True
+        return len(cells) > 1 and "clos" in cells[0] and any("plo" in c for c in cells[1:])
+
     @classmethod
     def apply_grid_label_overrides(
         cls,
@@ -96,6 +108,8 @@ class TableLabelOverrider:
     ) -> None:
         overrides = (label_overrides or {}).get(table_code, {})
         if not overrides or not table.rows:
+            return
+        if cls._is_matrix_or_legend_table(table):
             return
 
         key_map = cls.TABLE_COLUMN_KEY_MAP.get(table_code, {})
@@ -139,12 +153,22 @@ class TableLabelOverrider:
             cls.update_cell_text(cell_label, str(overrides[matched_key]))
 
     @staticmethod
-    def match_header_key(text: str, patterns: dict) -> str | None:
+    def _matches_keyword(text_lower: str, keyword: str) -> bool:
+        kw = keyword.strip().lower()
+        if not kw:
+            return False
+        if not any(ch.isalnum() for ch in kw):
+            return kw in text_lower
+        pattern = rf"(?<!\w){re.escape(kw)}(?!\w)"
+        return bool(re.search(pattern, text_lower))
+
+    @classmethod
+    def match_header_key(cls, text: str, patterns: dict) -> str | None:
         text_lower = (text or "").strip().lower()
         if not text_lower:
             return None
         for key, keywords in patterns.items():
-            if any(kw in text_lower for kw in keywords):
+            if any(cls._matches_keyword(text_lower, kw) for kw in keywords):
                 return key
         return None
 

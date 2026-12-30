@@ -24,6 +24,7 @@ export const BlockLivePreviewPane = ({
   tableLabelOverrides,
   draftActivityTypes,
   isScheduleBlock,
+  advancedConfig = {},
   mobileViewTab,
   inline = false,
 }) => (
@@ -86,6 +87,7 @@ export const BlockLivePreviewPane = ({
         onResetColumnLabel={handleResetColumnLabel}
         blockConfig={{
           ...(block.config || {}),
+          ...advancedConfig,
           display_type: displayType,
           text_format: textFormat,
           list_bullet: listBullet,

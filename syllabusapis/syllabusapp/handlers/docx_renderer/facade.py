@@ -98,7 +98,7 @@ class ShellDocxRenderer:
         )
 
         self.header_footer_renderer.render_footer(doc, footer_cfg, syllabus=syllabus)
-        self.header_footer_renderer.render_page_number_footer(doc)
+        self.header_footer_renderer.render_page_number_footer(doc, hf_config)
         self._enable_update_fields_on_open(doc)
 
         output_buffer = io.BytesIO()
@@ -158,16 +158,19 @@ class ShellDocxRenderer:
             return
 
         if not main_sections.exists():
+            counter = 0
             for block in sorted(blocks, key=lambda item: item.position):
+                sub_pos, counter = self._next_sub_position(block, draft_configs, counter)
                 self._render_styled_block(
                     doc, block, data_ctx, block_layout, sub_sections_map,
-                    custom_cols, syllabus, draft_styles, block.position,
+                    custom_cols, syllabus, draft_styles, sub_pos,
                     draft_configs=draft_configs,
                 )
             return
 
         for ms in main_sections:
             self._render_main_section_header(doc, ms, block_layout)
+            counter = 0
             for sub in ms.sub_sections.all().order_by("position"):
                 block = (
                     block_by_sub_id.get(sub.id)
@@ -176,11 +179,21 @@ class ShellDocxRenderer:
                 )
                 if not block or not block.is_active:
                     continue
+                sub_pos, counter = self._next_sub_position(block, draft_configs, counter)
                 self._render_styled_block(
                     doc, block, data_ctx, block_layout, sub_sections_map,
-                    custom_cols, syllabus, draft_styles, sub.position,
+                    custom_cols, syllabus, draft_styles, sub_pos,
                     draft_configs=draft_configs,
                 )
+
+    @staticmethod
+    def _next_sub_position(block: TemplateBlock, draft_configs: dict | None, counter: int) -> tuple[int | None, int]:
+        cfg = block.config or {}
+        draft_cfg = (draft_configs or {}).get(block.code) or (draft_configs or {}).get(cfg.get("code")) or {}
+        numbering_mode = str(draft_cfg.get("numbering_mode") or cfg.get("numbering_mode") or "auto").strip().lower()
+        if numbering_mode == "none":
+            return None, counter
+        return counter + 1, counter + 1
 
     def _render_preview_sections(
         self,
@@ -205,7 +218,8 @@ class ShellDocxRenderer:
                 position=ms_data.get("position") or idx,
             )
             self._render_main_section_header(doc, ms_obj, block_layout)
-            for sub_idx, sub_data in enumerate(ms_data.get("sub_sections") or [], start=1):
+            counter = 0
+            for sub_data in (ms_data.get("sub_sections") or []):
                 sub_id = sub_data.get("id")
                 block = (
                     block_by_sub_id.get(sub_id)
@@ -214,10 +228,10 @@ class ShellDocxRenderer:
                 )
                 if not block or not block.is_active:
                     continue
+                sub_pos, counter = self._next_sub_position(block, draft_configs, counter)
                 self._render_styled_block(
                     doc, block, data_ctx, block_layout, sub_sections_map,
-                    custom_cols, syllabus, draft_styles,
-                    sub_data.get("position") or sub_idx,
+                    custom_cols, syllabus, draft_styles, sub_pos,
                     draft_configs=draft_configs,
                     sub_name_override=(sub_data.get("name") or "").strip() or None,
                 )
@@ -274,6 +288,8 @@ class ShellDocxRenderer:
         effective = {**fallback, **custom_style}
         if "bold" not in effective:
             effective["bold"] = True
+        if "keep_with_next" not in effective:
+            effective["keep_with_next"] = True
         color_val = effective.get("color")
         if not color_val or str(color_val).upper() == "AUTO":
             effective["color"] = "000000"

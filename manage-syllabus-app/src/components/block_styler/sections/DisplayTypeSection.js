@@ -1,5 +1,5 @@
 import React from "react";
-import { Divider, Radio } from "antd";
+import { Divider, Radio, Switch } from "antd";
 
 export const LIST_BULLET_OPTIONS = [
   { value: "bullet", label: "•", title: "Chấm tròn đặc (•)" },
@@ -9,7 +9,21 @@ export const LIST_BULLET_OPTIONS = [
   { value: "circle", label: "◦", title: "Chấm tròn rỗng (◦)" },
   { value: "arrow", label: "▸", title: "Mũi tên nhỏ (▸)" },
   { value: "number", label: "1.", title: "Đánh số thứ tự (1. 2. 3.)" },
+  { value: "alpha_lower", label: "a.", title: "Chữ cái thường (a. b. c.)" },
+  { value: "alpha_upper", label: "A.", title: "Chữ cái hoa (A. B. C.)" },
   { value: "none", label: "Không", title: "Không dùng ký tự đầu dòng" },
+];
+
+const CHECKED_SYMBOL_OPTIONS = [
+  { value: "X", label: "X" },
+  { value: "x", label: "x" },
+  { value: "☑", label: "☑" },
+  { value: "✓", label: "✓" },
+];
+
+const UNCHECKED_SYMBOL_OPTIONS = [
+  { value: "☐", label: "☐" },
+  { value: "□", label: "□" },
 ];
 
 export const DisplayTypeSection = ({
@@ -20,18 +34,85 @@ export const DisplayTypeSection = ({
   listBullet = "bullet",
   setListBullet,
   tableCode,
+  blockType,
   isDisplayTypeSupported,
+  advancedConfig = {},
+  onUpdateAdvanced,
 }) => {
-  if (!isDisplayTypeSupported) return null;
+  const isSelectionBlock = blockType === "selection";
+  const isMaterialBlock = tableCode === "learning_material";
+  if (!isDisplayTypeSupported && !isSelectionBlock && !isMaterialBlock) return null;
+
+  const showCheckboxSymbols =
+    isSelectionBlock &&
+    (displayType === "CHECKBOX_HORIZONTAL" || displayType === "CHECKBOX_GRID_2COL");
+
+  const showBulletPicker =
+    setListBullet &&
+    ((displayType === "TEXT" && isDisplayTypeSupported) || isMaterialBlock);
 
   return (
     <div>
       <Divider className="my-3" />
       <h4 className="text-xs font-bold uppercase text-gray-500 mb-2">Kiểu hiển thị</h4>
-      <Radio.Group value={displayType} onChange={(e) => setDisplayType(e.target.value)}>
-        <Radio value="TABLE">Bảng</Radio>
-        <Radio value="TEXT">Văn bản</Radio>
-      </Radio.Group>
+
+      {isSelectionBlock && (
+        <div className="flex flex-col gap-2">
+          <Radio.Group
+            value={displayType || "INLINE_TEXT"}
+            onChange={(e) => setDisplayType(e.target.value)}
+            className="flex flex-col gap-1.5"
+          >
+            <Radio value="INLINE_TEXT">Văn bản ngăn cách dấu phẩy (mặc định)</Radio>
+            <Radio value="CHECKBOX_HORIZONTAL">Ô đánh dấu hàng ngang (X / ☐)</Radio>
+            <Radio value="CHECKBOX_GRID_2COL">Ô đánh dấu lưới 2 cột (X / ☐)</Radio>
+          </Radio.Group>
+
+          {showCheckboxSymbols && onUpdateAdvanced && (
+            <div className="mt-1 bg-[#f8fafc] p-2.5 rounded-[8px] border border-[#e2e8f0] grid grid-cols-2 gap-3">
+              <div>
+                <span className="text-[11px] font-semibold text-gray-700 block mb-1">
+                  Ký hiệu đã chọn:
+                </span>
+                <Radio.Group
+                  size="small"
+                  value={advancedConfig.checked_symbol || "X"}
+                  onChange={(e) => onUpdateAdvanced("checked_symbol", e.target.value)}
+                >
+                  {CHECKED_SYMBOL_OPTIONS.map((opt) => (
+                    <Radio.Button key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </Radio.Button>
+                  ))}
+                </Radio.Group>
+              </div>
+              <div>
+                <span className="text-[11px] font-semibold text-gray-700 block mb-1">
+                  Ký hiệu chưa chọn:
+                </span>
+                <Radio.Group
+                  size="small"
+                  value={advancedConfig.unchecked_symbol || "☐"}
+                  onChange={(e) => onUpdateAdvanced("unchecked_symbol", e.target.value)}
+                >
+                  {UNCHECKED_SYMBOL_OPTIONS.map((opt) => (
+                    <Radio.Button key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </Radio.Button>
+                  ))}
+                </Radio.Group>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!isSelectionBlock && !isMaterialBlock && (
+        <Radio.Group value={displayType} onChange={(e) => setDisplayType(e.target.value)}>
+          <Radio value="TABLE">Bảng</Radio>
+          <Radio value="TEXT">Văn bản</Radio>
+        </Radio.Group>
+      )}
 
       {tableCode === "credit" && displayType === "TEXT" && (
         <div className="mt-3 bg-slate-50 p-2.5 rounded-[8px] border border-[#e2e8f0]">
@@ -59,7 +140,7 @@ export const DisplayTypeSection = ({
         </div>
       )}
 
-      {displayType === "TEXT" && setListBullet && (
+      {showBulletPicker && (
         <div className="mt-3 bg-[#f8fafc] p-3 rounded-[8px] border border-[#e2e8f0]">
           <span className="text-[12px] font-semibold text-[#1f2937] block mb-2">
             Ký tự đầu dòng:
@@ -84,6 +165,18 @@ export const DisplayTypeSection = ({
               );
             })}
           </div>
+          {isMaterialBlock && onUpdateAdvanced && (
+            <div className="mt-2.5 pt-2 border-t border-[#e2e8f0] flex items-center justify-between">
+              <span className="text-[12px] text-[#374151]">
+                In nghiêng tiêu đề nhóm học liệu (a., b., c.)
+              </span>
+              <Switch
+                size="small"
+                checked={Boolean(advancedConfig.group_italic)}
+                onChange={(checked) => onUpdateAdvanced("group_italic", checked)}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,5 +1,5 @@
 import React from "react";
-import { Select, InputNumber, Button, ColorPicker } from "antd";
+import { Select, InputNumber, Button, ColorPicker, Switch } from "antd";
 import {
   BoldOutlined,
   ItalicOutlined,
@@ -135,6 +135,7 @@ export const ParagraphLayoutControls = ({
   defaultStyle = {},
   onUpdate,
   neutralEmpty = false,
+  showKeepWithNext = false,
 }) => (
   <div className="space-y-3">
     <div>
@@ -164,6 +165,18 @@ export const ParagraphLayoutControls = ({
       onUpdate={onUpdate}
       neutralEmpty={neutralEmpty}
     />
+    {showKeepWithNext && (
+      <div className="pt-2 border-t border-gray-200 flex items-center justify-between gap-2">
+        <span className="text-xs text-gray-700">
+          Giữ tiêu đề đi liền nội dung bên dưới (keepNext)
+        </span>
+        <Switch
+          size="small"
+          checked={style.keep_with_next !== false}
+          onChange={(checked) => onUpdate("keep_with_next", checked)}
+        />
+      </div>
+    )}
   </div>
 );
 

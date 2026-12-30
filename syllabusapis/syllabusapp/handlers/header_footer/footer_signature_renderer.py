@@ -81,6 +81,11 @@ class FooterSignatureRenderer:
     def render_signature_table(self, doc: Document, config: dict, syllabus=None) -> None:
         sig_cfg = config.get("signature_table", {})
         columns = sig_cfg.get("columns", []) if isinstance(sig_cfg, dict) else []
+        border_style = (
+            (sig_cfg.get("border_style") if isinstance(sig_cfg, dict) else None)
+            or config.get("signature_border_style")
+            or "dashed"
+        )
         col_count = max(2, len(columns))
 
         tbl = doc.add_table(rows=1, cols=col_count)
@@ -93,7 +98,7 @@ class FooterSignatureRenderer:
             cells[i].width = col_width
             col_data = columns[i] if i < len(columns) else {}
             cell_info = self.get_signature_cell_info(i, col_data, syllabus)
-            self.populate_sig_cell(cells[i], col_data, **cell_info)
+            self.populate_sig_cell(cells[i], col_data, border_style=border_style, **cell_info)
 
     @staticmethod
     def get_user_display_name(user) -> str:
@@ -228,6 +233,27 @@ class FooterSignatureRenderer:
         except Exception:
             return None
 
+    @staticmethod
+    def _build_sig_borders_xml(border_style: str) -> str:
+        style = str(border_style or "dashed").strip().lower()
+        if style == "none":
+            return (
+                f'<w:tcBorders {nsdecls("w")}>'
+                '<w:top w:val="nil"/><w:left w:val="nil"/>'
+                '<w:bottom w:val="nil"/><w:right w:val="nil"/>'
+                "</w:tcBorders>"
+            )
+        if style == "solid":
+            attrs = 'w:val="single" w:sz="4" w:space="0" w:color="000000"'
+        else:
+            attrs = 'w:val="dashed" w:sz="4" w:space="0" w:color="AAAAAA"'
+        return (
+            f'<w:tcBorders {nsdecls("w")}>'
+            f"<w:top {attrs}/><w:left {attrs}/>"
+            f"<w:bottom {attrs}/><w:right {attrs}/>"
+            "</w:tcBorders>"
+        )
+
     def populate_sig_cell(
         self,
         cell,
@@ -238,16 +264,9 @@ class FooterSignatureRenderer:
         def_name: str,
         sig_img_path: str | None = None,
         has_syllabus: bool = False,
+        border_style: str = "dashed",
     ) -> None:
-        dashed_border = (
-            f'<w:tcBorders {nsdecls("w")}>'
-            f'<w:top w:val="dashed" w:sz="4" w:space="0" w:color="AAAAAA"/>'
-            f'<w:left w:val="dashed" w:sz="4" w:space="0" w:color="AAAAAA"/>'
-            f'<w:bottom w:val="dashed" w:sz="4" w:space="0" w:color="AAAAAA"/>'
-            f'<w:right w:val="dashed" w:sz="4" w:space="0" w:color="AAAAAA"/>'
-            f"</w:tcBorders>"
-        )
-        cell._tc.get_or_add_tcPr().append(parse_xml(dashed_border))
+        cell._tc.get_or_add_tcPr().append(parse_xml(self._build_sig_borders_xml(border_style)))
 
         (t1, s1), (t2, s2) = self.extract_titles_with_styles(col_data, def_t1, def_t2)
         subtitle = col_data.get("subtitle") or def_sub

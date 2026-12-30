@@ -28,7 +28,17 @@ textarea,
 .ant-btn,
 .ant-input,
 .ant-select,
-.ant-modal {
+.ant-select-dropdown,
+.ant-modal,
+.ant-modal-root,
+.ant-notification,
+.ant-notification-notice,
+.ant-message,
+.ant-drawer,
+.ant-popover,
+.ant-tooltip,
+.ant-dropdown,
+.ant-picker-dropdown {
   font-family: var(--ms-font-sans);
 }
 

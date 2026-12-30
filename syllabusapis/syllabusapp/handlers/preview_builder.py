@@ -119,8 +119,23 @@ class PreviewBuilder:
     def _resolve_sub_position(cls, block: TemplateBlock) -> int | None:
         if not block:
             return None
+        if str((block.config or {}).get("numbering_mode") or "auto").strip().lower() == "none":
+            return None
         sub = cls._find_linked_subsection(block)
-        return sub.position if sub else block.position
+        if not sub:
+            return block.position
+        from syllabuses.models import TemplateSubSection
+        siblings = TemplateSubSection.objects.filter(
+            main_section=sub.main_section, position__lte=sub.position
+        ).select_related("block").order_by("position")
+        counter = 0
+        for s in siblings:
+            s_blk = getattr(s, "block", None)
+            mode = str(((s_blk.config or {}) if s_blk else {}).get("numbering_mode") or "auto").strip().lower()
+            if mode == "none":
+                continue
+            counter += 1
+        return counter or sub.position
 
     @staticmethod
     def _clone_block_with_style(

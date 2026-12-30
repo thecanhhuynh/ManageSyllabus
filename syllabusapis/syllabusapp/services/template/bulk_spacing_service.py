@@ -18,7 +18,9 @@ class TemplateBulkSpacingService:
         "line_spacing",
         "space_before_pt",
         "space_after_pt",
+        "keep_with_next",
     }
+    BULK_TABLE_OPTION_KEYS = {"prevent_row_split", "repeat_table_header"}
 
     @classmethod
     def parse_payload(cls, data: dict) -> tuple[dict, dict, str | None]:
@@ -39,15 +41,29 @@ class TemplateBulkSpacingService:
         is_replace_block_style = bool(data.get("replace_section", False))
         is_apply_title = bool(data.get("apply_title", bool(title_updates)))
         is_apply_content = bool(data.get("apply_content", bool(content_updates)))
+        table_options = cls._extract_table_options(data)
 
         if is_replace_block_style:
-            if not is_apply_title and not is_apply_content:
+            if not is_apply_title and not is_apply_content and not table_options:
                 return {}, {}, "Vui lòng chọn ít nhất Tiêu đề hoặc Nội dung."
             return title_updates, content_updates, None
 
-        if not title_updates and not content_updates:
+        if not title_updates and not content_updates and not table_options:
             return {}, {}, "Vui lòng chọn ít nhất một thuộc tính định dạng."
         return title_updates, content_updates, None
+
+    @classmethod
+    def _extract_table_options(cls, data: dict) -> dict:
+        opts = {}
+        raw_tbl = data.get("table_options")
+        if isinstance(raw_tbl, dict):
+            for key in cls.BULK_TABLE_OPTION_KEYS:
+                if key in raw_tbl and isinstance(raw_tbl[key], bool):
+                    opts[key] = raw_tbl[key]
+        for key in cls.BULK_TABLE_OPTION_KEYS:
+            if key in data and isinstance(data[key], bool):
+                opts[key] = data[key]
+        return opts
 
     @classmethod
     def _validate_style_inputs(cls, data: dict) -> str | None:
@@ -64,6 +80,10 @@ class TemplateBulkSpacingService:
         content_raw = data.get("content_style")
         if content_raw is not None and (not isinstance(content_raw, dict) or not set(content_raw.keys()).issubset(cls.BULK_STYLE_KEYS)):
             return "Cấu hình định dạng nội dung không hợp lệ."
+
+        raw_tbl = data.get("table_options")
+        if raw_tbl is not None and (not isinstance(raw_tbl, dict) or not set(raw_tbl.keys()).issubset(cls.BULK_TABLE_OPTION_KEYS)):
+            return "Cấu hình chống tách bảng không hợp lệ."
         return None
 
     @classmethod
@@ -95,6 +115,7 @@ class TemplateBulkSpacingService:
                 bool(data.get("reset_content", True)),
             )
         else:
+            table_options = cls._extract_table_options(data)
             updated_count = cls.apply_style(
                 template,
                 blocks,
@@ -104,6 +125,8 @@ class TemplateBulkSpacingService:
                 is_replace_block_style=bool(data.get("replace_section", False)),
                 is_apply_title=bool(data.get("apply_title", bool(title_updates))),
                 is_apply_content=bool(data.get("apply_content", bool(content_updates))),
+                table_options=table_options,
+                is_all_scope=(scope == "all"),
             )
 
         return {
@@ -188,6 +211,8 @@ class TemplateBulkSpacingService:
         is_replace_block_style: bool = False,
         is_apply_title: bool | None = None,
         is_apply_content: bool | None = None,
+        table_options: dict | None = None,
+        is_all_scope: bool = False,
     ) -> int:
         if not blocks:
             return 0
@@ -195,10 +220,18 @@ class TemplateBulkSpacingService:
 
         should_update_title = bool(title_updates) if is_apply_title is None else is_apply_title
         should_update_content = bool(content_updates) if is_apply_content is None else is_apply_content
+        tbl_opts = table_options or {}
+
+        if tbl_opts and is_all_scope:
+            layout = dict(template.block_layout or {})
+            layout.update(tbl_opts)
+            template.block_layout = layout
+            template.save(update_fields=["block_layout"])
 
         updated = 0
         with transaction.atomic():
             for block in blocks:
+                update_fields = ["style_config"]
                 cfg = dict(block.style_config or {})
                 if should_update_title:
                     cfg["title_style"] = (
@@ -213,6 +246,11 @@ class TemplateBulkSpacingService:
                         else cls._merge_block_style(cfg.get("content_style"), content_updates, is_overwrite)
                     )
                 block.style_config = cfg
-                block.save(update_fields=["style_config"])
+                if tbl_opts and block.block_type in ("table", "reference"):
+                    b_cfg = dict(block.config or {})
+                    b_cfg.update(tbl_opts)
+                    block.config = b_cfg
+                    update_fields.append("config")
+                block.save(update_fields=update_fields)
                 updated += 1
         return updated

@@ -1,5 +1,5 @@
 import React from "react";
-import { Input, Button, Upload, InputNumber, Popconfirm, Tooltip } from "antd";
+import { Input, Button, Upload, InputNumber, Popconfirm, Tooltip, Switch } from "antd";
 import {
   UploadOutlined,
   DeleteOutlined,
@@ -114,25 +114,43 @@ const HeaderFormTab = ({
       />
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-semibold text-[#1f2937]">
-          Khung Phụ lục
-        </span>
-        <div className="flex gap-2 items-center">
-          <Input
-            value={header.appendix_text || ""}
-            onChange={(e) =>
-              setHeader((prev) => ({ ...prev, appendix_text: e.target.value }))
-            }
-            placeholder="VD: Phụ lục 1 - Mẫu chuẩn 2026 (Để trống nếu ẩn)"
-            className="flex-1 h-9 rounded-[8px] text-[13px] border-[#e2e8f0]"
-          />
-          <TypographyPopover
-            title="Định dạng phụ lục"
-            style={header.appendix_style || {}}
-            defaultStyle={{ italic: true, font_size_pt: 11, alignment: "RIGHT" }}
-            onUpdate={updateAppendixStyle}
-          />
+        <div className="flex items-center justify-between">
+          <span className="text-[13px] font-semibold text-[#1f2937]">
+            Khung Phụ lục
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] text-[#6b7280]">Hiển thị hộp</span>
+            <Switch
+              size="small"
+              checked={header.show_appendix_box !== false}
+              onChange={(checked) =>
+                setHeader((prev) => ({
+                  ...prev,
+                  show_appendix_box: checked,
+                  appendix_text: checked ? prev.appendix_text || "" : "",
+                }))
+              }
+            />
+          </div>
         </div>
+        {header.show_appendix_box !== false && (
+          <div className="flex gap-2 items-center">
+            <Input
+              value={header.appendix_text || ""}
+              onChange={(e) =>
+                setHeader((prev) => ({ ...prev, appendix_text: e.target.value }))
+              }
+              placeholder="VD: Phụ lục 1 - Mẫu chuẩn 2026 (Để trống nếu ẩn)"
+              className="flex-1 h-9 rounded-[8px] text-[13px] border-[#e2e8f0]"
+            />
+            <TypographyPopover
+              title="Định dạng phụ lục"
+              style={header.appendix_style || {}}
+              defaultStyle={{ italic: true, font_size_pt: 11, alignment: "RIGHT" }}
+              onUpdate={updateAppendixStyle}
+            />
+          </div>
+        )}
       </div>
 
       <div className="pt-4 border-t border-[#e2e8f0] flex flex-col gap-3">

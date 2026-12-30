@@ -25,6 +25,27 @@ STYLE_KEY_LABELS = {
 }
 
 VALID_ALIGNMENTS = {"LEFT", "CENTER", "RIGHT", "JUSTIFY"}
+VALID_DISPLAY_TYPES = {
+    "TABLE",
+    "TEXT",
+    "INLINE_TEXT",
+    "CHECKBOX_HORIZONTAL",
+    "CHECKBOX_GRID_2COL",
+}
+VALID_NUMBERING_MODES = {"auto", "none"}
+VALID_LIST_BULLETS = {
+    "bullet",
+    "dash",
+    "plus",
+    "square",
+    "circle",
+    "arrow",
+    "number",
+    "alpha_lower",
+    "alpha_upper",
+    "none",
+}
+VALID_INNER_H_BORDERS = {"solid", "dashed", "dotted"}
 
 
 def get_default_block_layout() -> dict:
@@ -64,6 +85,7 @@ def get_default_block_layout() -> dict:
                 "alignment": "LEFT",
                 "space_before_pt": 6,
                 "space_after_pt": 6,
+                "keep_with_next": True,
             },
             "SYLLABUS_HEADING_2": {
                 "word_style_id": "Heading2",
@@ -72,6 +94,7 @@ def get_default_block_layout() -> dict:
                 "bold": True,
                 "italic": False,
                 "alignment": "LEFT",
+                "keep_with_next": True,
             },
             "SYLLABUS_BODY": {
                 "word_style_id": "Normal",
@@ -166,4 +189,53 @@ def validate_block_layout(block_layout) -> Optional[str]:
     if missing_err:
         return missing_err
 
+    return _validate_layout_table_flags(block_layout)
+
+
+def _validate_layout_table_flags(block_layout: dict) -> Optional[str]:
+    for key in ("prevent_row_split", "repeat_table_header"):
+        val = block_layout.get(key)
+        if val is not None and not isinstance(val, bool):
+            return f"Cấu hình '{key}' phải là kiểu đúng/sai (boolean)."
+    return None
+
+
+def validate_block_config(config) -> Optional[str]:
+    if config is None:
+        return None
+    if not isinstance(config, dict):
+        return "Cấu hình block không hợp lệ."
+
+    disp = config.get("display_type")
+    if disp is not None and str(disp).strip().upper() not in VALID_DISPLAY_TYPES:
+        return f"Kiểu hiển thị '{disp}' không được hỗ trợ."
+
+    numbering = config.get("numbering_mode")
+    if numbering is not None and str(numbering).strip().lower() not in VALID_NUMBERING_MODES:
+        return "Chế độ đánh số chỉ chấp nhận 'auto' hoặc 'none'."
+
+    bullet = config.get("list_bullet")
+    if bullet is not None and str(bullet).strip().lower() not in VALID_LIST_BULLETS:
+        return f"Kiểu ký tự đầu dòng '{bullet}' không được hỗ trợ."
+
+    border = config.get("inner_h_border_style")
+    if border is not None and str(border).strip().lower() not in VALID_INNER_H_BORDERS:
+        return "Kiểu đường kẻ ngang bên trong bảng chỉ chấp nhận: solid, dashed, dotted."
+
+    return _validate_block_config_scalars(config)
+
+
+def _validate_block_config_scalars(config: dict) -> Optional[str]:
+    for key in ("prevent_row_split", "repeat_table_header", "table_header_bold", "group_italic"):
+        val = config.get(key)
+        if val is not None and not isinstance(val, bool):
+            return f"Thuộc tính '{key}' phải là kiểu boolean."
+
+    indent = config.get("indent_left")
+    if indent is not None:
+        try:
+            if float(indent) < 0:
+                return "Khoảng thụt lề trái không được nhỏ hơn 0."
+        except (TypeError, ValueError):
+            return "Khoảng thụt lề trái phải là số hợp lệ."
     return None

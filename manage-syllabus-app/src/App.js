@@ -2,7 +2,6 @@ import {BrowserRouter, Outlet, Route, Routes} from "react-router-dom";
 import MyHeader from "./components/layout/AppHeader";
 import MyFooter from "./components/layout/AppFooter";
 import Home from "./screens/Home/Home";
-import "bootstrap/dist/css/bootstrap.min.css";
 import {ConfigProvider} from "antd";
 import Login from "./screens/User/Login";
 import Register from "./screens/User/Register";
@@ -31,6 +30,29 @@ import TemplateManagement from "./screens/Specialist/TemplateManagement";
 import SpecialistManagement from "./screens/Specialist/SpecialistManagement";
 import TemplateBuilder from "./screens/Specialist/TemplateBuilder";
 import AttributeGroupManagement from "./screens/admin/AttributeGroupManagement";
+
+const APP_THEME = {
+  token: {
+    colorPrimary: "#1890ff",
+    colorSuccess: "#16a34a",
+    colorWarning: "#d97706",
+    colorError: "#ef4444",
+    borderRadius: 8,
+    fontFamily:
+      "'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+  },
+  components: {
+    Tooltip: {
+      colorBgSpotlight: "#ffffff",
+      colorTextLightSolid: "#1f2937",
+      borderRadius: 6,
+      fontSize: 12,
+    },
+  },
+};
+
+ConfigProvider.config({theme: APP_THEME});
+
 const App = () => {
   const [user, dispatch] = useReducer(MyUserReducer, null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -65,27 +87,7 @@ const App = () => {
     return <MySpinner />;
   }
   return (
-    <ConfigProvider
-      theme={{
-        token: {
-          colorPrimary: "#1890ff",
-          colorSuccess: "#16a34a",
-          colorWarning: "#d97706",
-          colorError: "#ef4444",
-          borderRadius: 8,
-          fontFamily:
-            "'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-        },
-        components: {
-          Tooltip: {
-            colorBgSpotlight: "#ffffff",
-            colorTextLightSolid: "#1f2937",
-            borderRadius: 6,
-            fontSize: 12,
-          },
-        },
-      }}
-    >
+    <ConfigProvider theme={APP_THEME}>
       <MyUserContext.Provider value={[user, dispatch]}>
         <NotificationProvider>
           <BrowserRouter>

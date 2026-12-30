@@ -74,6 +74,12 @@ class HeaderSectionRenderer:
         p.add_run().add_picture(abs_path, width=Pt(float(logo_width_pt)))
 
     def render_appendix_box(self, doc: Document, config: dict) -> None:
+        if config.get("show_appendix_box") is False:
+            return
+        appendix_text = self.get_appendix_text(config)
+        if not appendix_text:
+            return
+
         tbl = doc.add_table(rows=1, cols=2)
         tbl.alignment = WD_TABLE_ALIGNMENT.RIGHT
         tbl.autofit = False
@@ -104,7 +110,7 @@ class HeaderSectionRenderer:
         p = r0.cells[1].paragraphs[0]
         p.paragraph_format.space_before = Pt(2)
         p.paragraph_format.space_after = Pt(2)
-        p.add_run(self.get_appendix_text(config))
+        p.add_run(appendix_text)
         default_style = {
             "font_name": "Times New Roman",
             "font_size_pt": 12,
@@ -116,13 +122,15 @@ class HeaderSectionRenderer:
 
     @staticmethod
     def get_appendix_text(config: dict) -> str:
-        if config.get("appendix_text"):
-            return config["appendix_text"]
+        if config.get("show_appendix_box") is False:
+            return ""
+        if "appendix_text" in config:
+            return str(config.get("appendix_text") or "").strip()
         for sec in config.get("sections", []):
             if sec.get("type") == "appendix":
                 lines = sec.get("lines", [])
                 if lines and lines[0].get("text"):
-                    return lines[0]["text"]
+                    return str(lines[0]["text"]).strip()
         return "Phụ lục 7-Appendix 7"
 
     def render_main_header_lines(self, doc: Document, config: dict) -> None:

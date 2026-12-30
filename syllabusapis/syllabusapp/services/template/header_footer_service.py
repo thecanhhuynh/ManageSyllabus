@@ -3,7 +3,7 @@ import os
 import time
 from django.core.files.storage import default_storage
 
-from handlers.header_footer_validator import validate_date_line
+from handlers.header_footer_validator import validate_header_footer_config
 
 logger = logging.getLogger(__name__)
 
@@ -19,10 +19,7 @@ class TemplateHeaderFooterService:
 
     @staticmethod
     def update_config(template, hf_data: dict) -> tuple[dict | None, str | None]:
-        date_line_cfg = (hf_data.get("footer") or {}).get("date_line") or {}
-        date_text = date_line_cfg.get("text") if isinstance(date_line_cfg, dict) else date_line_cfg
-
-        is_valid, err_msg = validate_date_line(date_text)
+        is_valid, err_msg = validate_header_footer_config(hf_data)
         if not is_valid:
             return None, err_msg
 

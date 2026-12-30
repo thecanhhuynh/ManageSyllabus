@@ -18,6 +18,7 @@ from .style_manager import StyleManager
 from .table_manager import TableManager
 from .lecturer_manager import LecturerManager
 from .credit_manager import CreditManager
+from .selection_manager import SelectionManager
 
 
 class BlockProcessor:
@@ -124,6 +125,12 @@ class BlockProcessor:
             )
             return
 
+        if block.block_type == "selection" and SelectionManager.should_use_checkbox(block):
+            SelectionManager.render(
+                doc, block, data_context, sub_sections_map or {}, block_layout, sub_position=sub_position
+            )
+            return
+
         xml_tpl = block.xml_template or ""
         if not xml_tpl.strip():
             return
@@ -136,6 +143,10 @@ class BlockProcessor:
         title_fallback = named_styles.get("SYLLABUS_HEADING_2") or named_styles.get("Heading2") or {"bold": True}
         title_style, content_style = _extract_styles(block.style_config)
 
+        if cfg.get("indent_left") is not None:
+            title_style.setdefault("indent_left", cfg.get("indent_left"))
+            content_style.setdefault("indent_left", cfg.get("indent_left"))
+
         xml_rendered = _apply_style_to_xml(
             xml_snippet=xml_rendered,
             title_style=title_style,
@@ -145,7 +156,8 @@ class BlockProcessor:
         )
 
         xml_rendered = cls._substitute_variables(xml_rendered, data_context)
-        if sub_position and block.block_type in ("text", "selection"):
+        is_unnumbered = str(cfg.get("numbering_mode") or "auto").strip().lower() == "none"
+        if sub_position and not is_unnumbered and block.block_type in ("text", "selection"):
             xml_rendered = _prepend_position_to_xml(xml_rendered, sub_position)
         _append_xml_to_body(doc, xml_rendered)
 
@@ -190,8 +202,15 @@ class BlockProcessor:
         if use_landscape:
             cls._add_landscape_section(doc)
 
-        heading_text = cls._format_sub_heading_text(block.name, sub_position)
+        if (block.config or {}).get("indent_left") is not None:
+            title_style.setdefault("indent_left", (block.config or {}).get("indent_left"))
+
+        heading_text = cls._format_sub_heading_text(
+            block.name,
+            None if str((block.config or {}).get("numbering_mode") or "auto").lower() == "none" else sub_position,
+        )
         StyleManager._render_heading(doc, heading_text, named_styles, title_style)
+        cls._render_intro_text(doc, block.config, content_style, named_styles)
 
         paras_before, tables_before = len(doc.paragraphs), len(doc.tables)
         sub_section["_para_start_idx"] = paras_before
@@ -243,6 +262,21 @@ class BlockProcessor:
 
         if use_landscape:
             cls._restore_portrait_section(doc)
+
+    @staticmethod
+    def _render_intro_text(
+        doc: Document,
+        block_config: dict | None,
+        content_style: dict | None,
+        named_styles: dict,
+    ) -> None:
+        intro = str((block_config or {}).get("intro_text") or "").strip()
+        if not intro:
+            return
+        p = doc.add_paragraph()
+        p.add_run(intro)
+        intro_style = {**(content_style or {}), "keep_with_next": True, "space_before_pt": 2, "space_after_pt": 4}
+        StyleManager._format_paragraphs([p], intro_style, named_styles)
 
     @staticmethod
     def _should_use_landscape(
@@ -360,8 +394,15 @@ class BlockProcessor:
         if use_landscape:
             cls._add_landscape_section(doc)
 
-        heading_text = cls._format_sub_heading_text(block.name, sub_position)
+        if (block.config or {}).get("indent_left") is not None:
+            title_style.setdefault("indent_left", (block.config or {}).get("indent_left"))
+
+        heading_text = cls._format_sub_heading_text(
+            block.name,
+            None if str((block.config or {}).get("numbering_mode") or "auto").lower() == "none" else sub_position,
+        )
         StyleManager._render_heading(doc, heading_text, named_styles, title_style)
+        cls._render_intro_text(doc, block.config, content_style, named_styles)
 
         label_overrides = (block_layout or {}).get("label_overrides", {})
         table = cls._create_dynamic_table(doc, schema, data_context, label_overrides, resolved_table_code)

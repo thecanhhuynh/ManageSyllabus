@@ -1,5 +1,5 @@
 import React, {useState, useRef} from "react";
-import {Input, Button, Tooltip} from "antd";
+import {Input, Button, Tooltip, Radio, Switch} from "antd";
 import {PlusOutlined, QuestionCircleOutlined} from "@ant-design/icons";
 import TypographyPopover from "../shared/TypographyPopover";
 import SignatureColumnCard from "../shared/SignatureColumnCard";
@@ -61,6 +61,42 @@ const FooterFormTab = ({
 
   const dateLine = footer.date_line || {};
   const columns = footer.signature_table?.columns || [];
+  const sigBorderStyle =
+    footer.signature_table?.border_style || footer.signature_border_style || "dashed";
+  const pageNumber = {
+    enabled: true,
+    position: "footer",
+    alignment: "center",
+    format: "page_of_total",
+    hide_on_first_page: false,
+    ...(footer.page_number || {}),
+  };
+
+  const updateSigBorderStyle = (borderStyle) => {
+    setFooter((prev) => ({
+      ...prev,
+      signature_border_style: borderStyle,
+      signature_table: {
+        ...(prev.signature_table || {}),
+        border_style: borderStyle,
+      },
+    }));
+  };
+
+  const updatePageNumber = (key, val) => {
+    setFooter((prev) => ({
+      ...prev,
+      page_number: {
+        enabled: true,
+        position: "footer",
+        alignment: "center",
+        format: "page_of_total",
+        hide_on_first_page: false,
+        ...(prev.page_number || {}),
+        [key]: val,
+      },
+    }));
+  };
   const safeColIdx = Math.min(
     Math.max(currentColIdx, 0),
     Math.max(columns.length - 1, 0),
@@ -375,6 +411,21 @@ const FooterFormTab = ({
           )}
         </div>
 
+        <div className="flex items-center justify-between gap-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] px-3 py-2">
+          <span className="text-[12px] font-medium text-[#374151]">
+            Viền khung chữ ký:
+          </span>
+          <Radio.Group
+            size="small"
+            value={sigBorderStyle}
+            onChange={(e) => updateSigBorderStyle(e.target.value)}
+          >
+            <Radio.Button value="none">Không viền</Radio.Button>
+            <Radio.Button value="dashed">Nét đứt</Radio.Button>
+            <Radio.Button value="solid">Nét liền</Radio.Button>
+          </Radio.Group>
+        </div>
+
         <div className="flex flex-col gap-2.5">
           {columns.map((col, cIdx) => (
             <SignatureColumnCard
@@ -393,6 +444,70 @@ const FooterFormTab = ({
             />
           ))}
         </div>
+      </div>
+
+      <div className="flex flex-col gap-2.5 pt-3 border-t border-[#e2e8f0]">
+        <div className="flex items-center justify-between">
+          <span className="text-[13px] font-semibold text-[#1f2937]">
+            Đánh số trang
+          </span>
+          <Switch
+            size="small"
+            checked={pageNumber.enabled !== false}
+            onChange={(checked) => updatePageNumber("enabled", checked)}
+          />
+        </div>
+
+        {pageNumber.enabled !== false && (
+          <div className="flex flex-col gap-2.5 bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-[#374151]">Vị trí:</span>
+              <Radio.Group
+                size="small"
+                value={pageNumber.position}
+                onChange={(e) => updatePageNumber("position", e.target.value)}
+              >
+                <Radio.Button value="header">Đầu trang</Radio.Button>
+                <Radio.Button value="footer">Cuối trang</Radio.Button>
+              </Radio.Group>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-[#374151]">Căn lề:</span>
+              <Radio.Group
+                size="small"
+                value={pageNumber.alignment}
+                onChange={(e) => updatePageNumber("alignment", e.target.value)}
+              >
+                <Radio.Button value="left">Trái</Radio.Button>
+                <Radio.Button value="center">Giữa</Radio.Button>
+                <Radio.Button value="right">Phải</Radio.Button>
+              </Radio.Group>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-[#374151]">Định dạng:</span>
+              <Radio.Group
+                size="small"
+                value={pageNumber.format}
+                onChange={(e) => updatePageNumber("format", e.target.value)}
+              >
+                <Radio.Button value="plain">Số đơn (2)</Radio.Button>
+                <Radio.Button value="page_of_total">Trang X / Y</Radio.Button>
+              </Radio.Group>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-[#374151]">
+                Ẩn số trang ở trang đầu tiên
+              </span>
+              <Switch
+                size="small"
+                checked={Boolean(pageNumber.hide_on_first_page)}
+                onChange={(checked) =>
+                  updatePageNumber("hide_on_first_page", checked)
+                }
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

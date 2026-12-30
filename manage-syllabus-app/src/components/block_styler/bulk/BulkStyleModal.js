@@ -9,6 +9,7 @@ import {
   Tag,
   Alert,
   Spin,
+  Switch,
   message,
 } from "antd";
 import { UndoOutlined } from "@ant-design/icons";
@@ -64,7 +65,7 @@ const SPACING_PRESETS = [
 const TYPOGRAPHY_KEYS = ["font_name", "font_size_pt", "bold", "italic", "underline", "color"];
 const PARAGRAPH_KEYS = ["alignment", "line_spacing", "space_before_pt", "space_after_pt"];
 const SPACING_KEYS = ["line_spacing", "space_before_pt", "space_after_pt"];
-const BOOLEAN_STYLE_KEYS = new Set(["bold", "italic", "underline"]);
+const BOOLEAN_STYLE_KEYS = new Set(["bold", "italic", "underline", "keep_with_next"]);
 
 const getBlocksInScope = (blocks = [], mainSections = [], scope = "all", scopeValue = null) => {
   const activeBlocks = (blocks || []).filter((b) => b && b.is_active !== false);
@@ -380,6 +381,10 @@ export const BulkSpacingModal = ({
   const [contentStyle, setContentStyle] = useState({});
   const [paragraphStyle, setParagraphStyle] = useState({});
   const [spacingStyle, setSpacingStyle] = useState({});
+  const [tableOptions, setTableOptions] = useState({
+    prevent_row_split: true,
+    repeat_table_header: true,
+  });
   const [overwrite, setOverwrite] = useState(true);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [applyLoading, setApplyLoading] = useState(false);
@@ -534,6 +539,7 @@ export const BulkSpacingModal = ({
       scope_value: scopeValue,
       title_style: applyTitle ? buildSectionPayload(titleStyle) : {},
       content_style: applyContent ? buildSectionPayload(contentStyle) : {},
+      table_options: tableOptions,
       apply_title: applyTitle,
       apply_content: applyContent,
       overwrite,
@@ -788,7 +794,34 @@ export const BulkSpacingModal = ({
                   style={paragraphStyle}
                   defaultStyle={dbContentBaseStyle}
                   onUpdate={(key, val) => setParagraphStyle((prev) => updateStyleKey(prev, key, val))}
+                  showKeepWithNext
                 />
+                <div className="mt-3 pt-3 border-t border-[#e2e8f0] grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="flex items-center justify-between gap-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] px-3 py-2">
+                    <span className="text-[12px] text-[#374151]">
+                      Chống cắt ngang hàng bảng (cantSplit)
+                    </span>
+                    <Switch
+                      size="small"
+                      checked={tableOptions.prevent_row_split}
+                      onChange={(checked) =>
+                        setTableOptions((prev) => ({ ...prev, prevent_row_split: checked }))
+                      }
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] px-3 py-2">
+                    <span className="text-[12px] text-[#374151]">
+                      Lặp lại tiêu đề bảng khi sang trang (tblHeader)
+                    </span>
+                    <Switch
+                      size="small"
+                      checked={tableOptions.repeat_table_header}
+                      onChange={(checked) =>
+                        setTableOptions((prev) => ({ ...prev, repeat_table_header: checked }))
+                      }
+                    />
+                  </div>
+                </div>
               </div>
             </div>
             <Checkbox checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)}>
