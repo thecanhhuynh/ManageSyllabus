@@ -12,6 +12,7 @@ import {useEffect, useState, useRef, useContext, useTransition} from "react";
 import {useParams, useSearchParams} from "react-router-dom";
 import {
   CheckCircleOutlined,
+  FilePdfOutlined,
   FileWordOutlined,
   ExclamationCircleOutlined,
   SafetyCertificateOutlined,
@@ -26,10 +27,10 @@ import {useSyllabusStore} from "../../store/useSyllabusStore";
 import CustomColumnService from "../../services/customColumnService";
 import SignatureService from "../../services/signatureService";
 import {
-  extractBlobErrorMessage,
   getApiErrorMessage,
   getApiSuccessMessage,
 } from "../../utils/apiMessage";
+import {exportSyllabusFile} from "../../utils/exportFileHelper";
 import SignaturePadModal from "../../components/signature/SignaturePadModal";
 import {resolveMediaUrl} from "../../utils/mediaUtils";
 
@@ -57,7 +58,7 @@ const SyllabusEdit = () => {
   const [approving, setApproving] = useState(false);
   const [unapproving, setUnapproving] = useState(false);
   const [signing, setSigning] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exportingType, setExportingType] = useState(null);
   const [approveModalOpen, setApproveModalOpen] = useState(false);
   const [unapproveModalOpen, setUnapproveModalOpen] = useState(false);
   const [signModalOpen, setSignModalOpen] = useState(false);
@@ -212,47 +213,19 @@ const SyllabusEdit = () => {
     }
   };
 
-  const handleExportDocx = async () => {
+  const handleExportFile = async (fileType = "docx") => {
     if (!isApproved) {
       message.warning(
         "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất tệp chính thức.",
       );
       return;
     }
-    try {
-      setExporting(true);
-      message.loading({
-        content: "Đang tạo tệp Word...",
-        key: `export_${syllabusId}`,
-      });
-      const url = endpoints["export-docx"](syllabusId);
-      const res = await authApis().get(url, {responseType: "blob"});
-      const fileData = res.data ? res.data : res;
-      const blob = new Blob([fileData], {
-        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      });
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = downloadUrl;
-      link.setAttribute("download", `De_Cuong_${syllabusId}.docx`);
-      document.body.appendChild(link);
-      link.click();
-      link.parentNode.removeChild(link);
-      window.URL.revokeObjectURL(downloadUrl);
-      message.success({
-        content: "Đã tải tệp Word thành công!",
-        key: `export_${syllabusId}`,
-      });
-    } catch (err) {
-      console.error(err);
-      const errMsg = await extractBlobErrorMessage(err, "Lỗi khi xuất tệp Word!");
-      message.error({
-        content: errMsg,
-        key: `export_${syllabusId}`,
-      });
-    } finally {
-      setExporting(false);
-    }
+    await exportSyllabusFile({
+      syllabusId,
+      fileType,
+      onStart: () => setExportingType(fileType),
+      onFinish: () => setExportingType(null),
+    });
   };
 
   const loadCustomData = async (templateIdInput) => {
@@ -500,14 +473,25 @@ const SyllabusEdit = () => {
 
               <div className="flex items-center flex-wrap gap-2.5">
                 {canExportDocx && (
-                  <Button
-                    icon={<FileWordOutlined />}
-                    loading={exporting}
-                    onClick={handleExportDocx}
-                    className="h-9 px-4 rounded-lg font-medium"
-                  >
-                    Xuất file Word
-                  </Button>
+                  <>
+                    <Button
+                      icon={<FileWordOutlined />}
+                      loading={exportingType === "docx"}
+                      onClick={() => handleExportFile("docx")}
+                      className="h-9 px-4 rounded-lg font-medium"
+                    >
+                      Xuất Word
+                    </Button>
+                    <Button
+                      icon={<FilePdfOutlined />}
+                      loading={exportingType === "pdf"}
+                      onClick={() => handleExportFile("pdf")}
+                      className="h-9 px-4 rounded-lg font-medium"
+                      style={{color: "#dc2626", borderColor: "#dc2626"}}
+                    >
+                      Xuất PDF
+                    </Button>
+                  </>
                 )}
 
                 {!isReadOnly && activeMainSection && (

@@ -170,6 +170,73 @@ class RedisOptimizationTestCase(APITestCase):
         self.assertFalse(saved)
         self.assertIsNone(DocxCacheService.get_docx_bytes("docx:big"))
 
+    @patch("services.syllabus.pdf_converter_service.PdfConverterService.convert_docx_to_pdf")
+    @patch("syllabuses.views.syllabus_views.ExportSyllabusDocxView._render_docx")
+    def test_export_pdf_reuses_docx_cache_then_hits_and_invalidates(self, mock_render, mock_convert):
+        mock_render.return_value = io.BytesIO(b"PK-FAKE-DOCX-V1")
+        mock_convert.return_value = b"%PDF-1.4-V1"
+
+        res_docx = self.client.get(f"/export-syllabus/{self.syllabus.id}/")
+        self.assertEqual(res_docx.status_code, 200)
+        self.assertEqual(mock_render.call_count, 1)
+
+        res_pdf_1 = self.client.get(f"/export-syllabus/{self.syllabus.id}/?file_type=pdf")
+        self.assertEqual(res_pdf_1.status_code, 200)
+        self.assertEqual(res_pdf_1["Content-Type"], "application/pdf")
+        self.assertEqual(res_pdf_1["X-Pdf-Cache"], "MISS")
+        self.assertEqual(res_pdf_1.content, b"%PDF-1.4-V1")
+        self.assertEqual(mock_render.call_count, 1)
+        self.assertEqual(mock_convert.call_count, 1)
+
+        res_pdf_2 = self.client.get(f"/export-syllabus/{self.syllabus.id}/?file_type=pdf")
+        self.assertEqual(res_pdf_2.status_code, 200)
+        self.assertEqual(res_pdf_2["X-Pdf-Cache"], "HIT")
+        self.assertEqual(res_pdf_2.content, b"%PDF-1.4-V1")
+        self.assertEqual(mock_convert.call_count, 1)
+
+        Syllabus.objects.filter(id=self.syllabus.id).update(revision=2)
+        mock_render.return_value = io.BytesIO(b"PK-FAKE-DOCX-V2")
+        mock_convert.return_value = b"%PDF-1.4-V2"
+        res_pdf_3 = self.client.get(f"/export-syllabus/{self.syllabus.id}/?file_type=pdf")
+        self.assertEqual(res_pdf_3.status_code, 200)
+        self.assertEqual(res_pdf_3["X-Pdf-Cache"], "MISS")
+        self.assertEqual(res_pdf_3.content, b"%PDF-1.4-V2")
+        self.assertEqual(mock_render.call_count, 2)
+        self.assertEqual(mock_convert.call_count, 2)
+
+    @patch("services.syllabus.pdf_converter_service.httpx.post")
+    @patch("syllabuses.views.syllabus_views.ExportSyllabusDocxView._render_docx")
+    def test_export_pdf_returns_503_when_gotenberg_down(self, mock_render, mock_post):
+        import httpx
+        mock_render.return_value = io.BytesIO(b"PK-FAKE-DOCX")
+        mock_post.side_effect = httpx.ConnectError("Connection refused")
+
+        res = self.client.get(f"/export-syllabus/{self.syllabus.id}/?file_type=pdf")
+        self.assertEqual(res.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertIn("không khả dụng", res.data.get("err_msg", ""))
+
+    def test_export_invalid_file_type_returns_400(self):
+        res = self.client.get(f"/export-syllabus/{self.syllabus.id}/?file_type=xlsx")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("docx hoặc pdf", res.data.get("err_msg", ""))
+
+    @patch("services.syllabus.pdf_converter_service.httpx.post")
+    def test_pdf_converter_validates_input_and_response(self, mock_post):
+        from services.syllabus.pdf_converter_service import PdfConversionError, PdfConverterService
+
+        with self.assertRaises(PdfConversionError):
+            PdfConverterService.convert_docx_to_pdf(b"")
+
+        bad_resp = MagicMock(status_code=200, content=b"<html>not pdf</html>")
+        mock_post.return_value = bad_resp
+        with self.assertRaises(PdfConversionError):
+            PdfConverterService.convert_docx_to_pdf(b"PK-DOCX")
+
+        good_resp = MagicMock(status_code=200, content=b"%PDF-1.7 valid")
+        mock_post.return_value = good_resp
+        out = PdfConverterService.convert_docx_to_pdf(b"PK-DOCX")
+        self.assertEqual(out, b"%PDF-1.7 valid")
+
 
     @patch("services.realtime.notify_service._redis_client")
     def test_assignment_change_notifies_old_and_new_lecturers(self, mock_redis):

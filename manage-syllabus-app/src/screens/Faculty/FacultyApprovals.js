@@ -9,6 +9,7 @@ import {
   Tag,
 } from "antd";
 import {
+  FilePdfOutlined,
   FileWordOutlined,
   SearchOutlined,
   ReloadOutlined,
@@ -22,10 +23,10 @@ import { useAuth } from "../../config/contexts/MyContext";
 import { authApis, endpoints } from "../../config/Apis";
 import SignatureService from "../../services/signatureService";
 import {
-  extractBlobErrorMessage,
   getApiErrorMessage,
   getApiSuccessMessage,
 } from "../../utils/apiMessage";
+import { exportSyllabusFile } from "../../utils/exportFileHelper";
 import { resolveMediaUrl } from "../../utils/mediaUtils";
 import MySpinner from "../../components/common/LoadingSpinner";
 import LazySelect from "../../components/common/LazySelect";
@@ -73,7 +74,7 @@ const FacultyApprovals = () => {
   const [batchModalOpen, setBatchModalOpen] = useState(false);
   const [leaderSignature, setLeaderSignature] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
-  const [exportingId, setExportingId] = useState(null);
+  const [exportingKey, setExportingKey] = useState(null);
   const [unapproveModal, setUnapproveModal] = useState({
     open: false,
     record: null,
@@ -294,37 +295,20 @@ const FacultyApprovals = () => {
     }
   };
 
-  const handleExportDocx = async (record) => {
+  const handleExportFile = async (record, fileType = "docx") => {
     if (!isSyllabusApproved(record)) {
       message.warning(
         "Đề cương chưa được Lãnh đạo Khoa phê duyệt. Không thể xuất tệp chính thức.",
       );
       return;
     }
-    try {
-      setExportingId(record.id);
-      message.loading({ content: "Đang tạo tệp Word...", key: `export_${record.id}` });
-      const url = endpoints["export-docx"](record.id);
-      const res = await authApis().get(url, { responseType: "blob" });
-      const blob = new Blob([res.data || res], {
-        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      });
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = downloadUrl;
-      link.setAttribute("download", `De_Cuong_${record.id}.docx`);
-      document.body.appendChild(link);
-      link.click();
-      link.parentNode.removeChild(link);
-      window.URL.revokeObjectURL(downloadUrl);
-      message.success({ content: "Đã tải tệp Word thành công!", key: `export_${record.id}` });
-    } catch (err) {
-      console.error(err);
-      const errMsg = await extractBlobErrorMessage(err, "Lỗi khi xuất tệp Word!");
-      message.error({ content: errMsg, key: `export_${record.id}` });
-    } finally {
-      setExportingId(null);
-    }
+    const activeKey = `${record.id}_${fileType}`;
+    await exportSyllabusFile({
+      syllabusId: record.id,
+      fileType,
+      onStart: () => setExportingKey(activeKey),
+      onFinish: () => setExportingKey(null),
+    });
   };
 
   const countTotal = syllabuses.length;
@@ -495,11 +479,23 @@ const FacultyApprovals = () => {
                   <Button
                     size="small"
                     icon={<FileWordOutlined />}
-                    loading={exportingId === record.id}
-                    onClick={() => handleExportDocx(record)}
+                    loading={exportingKey === `${record.id}_docx`}
+                    onClick={() => handleExportFile(record, "docx")}
                     className="h-8 px-3 rounded-[8px] font-medium"
                   >
                     DOCX
+                  </Button>
+                </Tooltip>
+                <Tooltip title="Xuất file PDF chính thức">
+                  <Button
+                    size="small"
+                    icon={<FilePdfOutlined />}
+                    loading={exportingKey === `${record.id}_pdf`}
+                    onClick={() => handleExportFile(record, "pdf")}
+                    className="h-8 px-3 rounded-[8px] font-medium"
+                    style={{ color: "#dc2626", borderColor: "#dc2626" }}
+                  >
+                    PDF
                   </Button>
                 </Tooltip>
                 <Tooltip title="Hủy phê duyệt và yêu cầu giảng viên chỉnh sửa">

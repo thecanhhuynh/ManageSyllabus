@@ -3,7 +3,6 @@ from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
-from handlers.renderer import SyllabusDocxRenderer
 from handlers.shell_renderer import ShellDocxRenderer
 from rest_framework import (
     permissions,
@@ -17,6 +16,7 @@ from services.cache.distributed_lock import RedisDistributedLock
 from services.cache.docx_cache_service import DocxCacheService
 from services.realtime.notify_service import NotifyService
 from services.cache.syllabus_cache_service import SyllabusCacheService
+from services.syllabus.pdf_converter_service import PdfConversionError, PdfConverterService
 from syllabuses.core import perms
 from syllabuses.core.filters import SyllabusFilter
 from syllabuses.models import (
@@ -422,6 +422,9 @@ class SyllabusView(viewsets.ModelViewSet):
 class ExportSyllabusDocxView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     throttle_classes = [DocxExportIntervalThrottle]
+    DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    PDF_CONTENT_TYPE = "application/pdf"
+    SUPPORTED_FILE_TYPES = {"docx", "pdf"}
 
     @staticmethod
     def _can_export_syllabus(user, syllabus) -> bool:
@@ -437,7 +440,76 @@ class ExportSyllabusDocxView(APIView):
             return True
         return False
 
+    @staticmethod
+    def _build_file_response(
+        file_bytes: bytes,
+        content_type: str,
+        filename: str,
+        cache_header: str,
+        cache_status: str,
+    ) -> HttpResponse:
+        response = HttpResponse(file_bytes, content_type=content_type)
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        response[cache_header] = cache_status
+        return response
+
+    @staticmethod
+    def _load_full_syllabus(syllabus_id: int):
+        return (
+            Syllabus.objects.select_related(
+                'subject__credit',
+                'faculty',
+                'lecturer__user',
+                'lecturer__faculty',
+                'approved_by',
+                'template',
+            )
+            .prefetch_related(
+                'training_programs',
+                'main_sections__sub_sections__textsubsection',
+                'main_sections__sub_sections__selectionsubsection__attribute_group',
+                'main_sections__sub_sections__selectionsubsection__selected_values__attribute_group',
+                'main_sections__sub_sections__referencesubsection',
+                'main_sections__sub_sections__tablesubsection',
+            )
+            .filter(id=syllabus_id)
+            .first()
+        )
+
+    def _get_or_render_docx_bytes(self, syllabus) -> tuple[bytes, str]:
+        cache_key = DocxCacheService.build_export_key(syllabus, getattr(syllabus, 'template', None))
+        cached_bytes = DocxCacheService.get_docx_bytes(cache_key)
+        if cached_bytes is not None:
+            return cached_bytes, "HIT"
+
+        full_syllabus = self._load_full_syllabus(syllabus.id)
+        buffer = self._render_docx(full_syllabus or syllabus)
+        docx_bytes = buffer.getvalue()
+        DocxCacheService.set_docx_bytes(cache_key, docx_bytes)
+        return docx_bytes, "MISS"
+
+    def _export_pdf_response(self, syllabus):
+        pdf_key = DocxCacheService.build_pdf_export_key(syllabus, getattr(syllabus, 'template', None))
+        filename = f"DeCuong_ChiTiet_{syllabus.id}.pdf"
+        cached_pdf = DocxCacheService.get_pdf_bytes(pdf_key)
+        if cached_pdf is not None:
+            return self._build_file_response(cached_pdf, self.PDF_CONTENT_TYPE, filename, "X-Pdf-Cache", "HIT")
+
+        docx_bytes, _ = self._get_or_render_docx_bytes(syllabus)
+        pdf_bytes = PdfConverterService.convert_docx_to_pdf(
+            docx_bytes, filename=f"DeCuong_ChiTiet_{syllabus.id}.docx"
+        )
+        DocxCacheService.set_pdf_bytes(pdf_key, pdf_bytes)
+        return self._build_file_response(pdf_bytes, self.PDF_CONTENT_TYPE, filename, "X-Pdf-Cache", "MISS")
+
     def get(self, request, syllabus_id):
+        file_type = (request.query_params.get("file_type") or "docx").strip().lower()
+        if file_type not in self.SUPPORTED_FILE_TYPES:
+            return Response(
+                {"err_msg": "Định dạng xuất không hợp lệ (chỉ hỗ trợ docx hoặc pdf)."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         syllabus = Syllabus.objects.select_related('template', 'lecturer__user').filter(id=syllabus_id).first()
         if not syllabus:
             return Response({"err_msg": "Không tìm thấy đề cương."}, status=status.HTTP_404_NOT_FOUND)
@@ -454,48 +526,19 @@ class ExportSyllabusDocxView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        cache_key = DocxCacheService.build_export_key(syllabus, getattr(syllabus, 'template', None))
-        cached_bytes = DocxCacheService.get_docx_bytes(cache_key)
-        if cached_bytes is not None:
-            response = HttpResponse(
-                cached_bytes,
-                content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-            )
-            response['Content-Disposition'] = f'attachment; filename="DeCuong_ChiTiet_{syllabus_id}.docx"'
-            response['X-Docx-Cache'] = 'HIT'
-            return response
-
         try:
-            full_syllabus = (
-                Syllabus.objects.select_related(
-                    'subject__credit',
-                    'faculty',
-                    'lecturer__user',
-                    'lecturer__faculty',
-                    'approved_by',
-                    'template',
-                )
-                .prefetch_related(
-                    'training_programs',
-                    'main_sections__sub_sections__textsubsection',
-                    'main_sections__sub_sections__selectionsubsection__attribute_group',
-                    'main_sections__sub_sections__selectionsubsection__selected_values__attribute_group',
-                    'main_sections__sub_sections__referencesubsection',
-                    'main_sections__sub_sections__tablesubsection',
-                )
-                .filter(id=syllabus_id)
-                .first()
-            )
-            buffer = self._render_docx(full_syllabus or syllabus)
-            docx_bytes = buffer.getvalue()
-            DocxCacheService.set_docx_bytes(cache_key, docx_bytes)
-            response = HttpResponse(
+            if file_type == "pdf":
+                return self._export_pdf_response(syllabus)
+            docx_bytes, cache_status = self._get_or_render_docx_bytes(syllabus)
+            return self._build_file_response(
                 docx_bytes,
-                content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                self.DOCX_CONTENT_TYPE,
+                f"DeCuong_ChiTiet_{syllabus_id}.docx",
+                "X-Docx-Cache",
+                cache_status,
             )
-            response['Content-Disposition'] = f'attachment; filename="DeCuong_ChiTiet_{syllabus_id}.docx"'
-            response['X-Docx-Cache'] = 'MISS'
-            return response
+        except PdfConversionError as err:
+            return Response({"err_msg": str(err)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except Exception as e:
             return Response(
                 {"err_msg": f"Đã xảy ra lỗi khi xuất tệp: {str(e)}"},
@@ -505,9 +548,10 @@ class ExportSyllabusDocxView(APIView):
     @staticmethod
     def _render_docx(syllabus):
         template = getattr(syllabus, 'template', None)
-        if template and template.blocks.filter(is_active=True).exists():
-            renderer = ShellDocxRenderer()
-            return renderer.render(template=template, syllabus=syllabus)
-
-        renderer = SyllabusDocxRenderer(syllabus_id=syllabus.id)
-        return renderer.render()
+        if not template:
+            raise ValueError("Đề cương chưa gắn với đề cương mẫu.")
+        if not template.blocks.filter(is_active=True).exists():
+            from services.template.template_block_sync_service import TemplateBlockSyncService
+            TemplateBlockSyncService.sync_blocks_for_template(template)
+        renderer = ShellDocxRenderer()
+        return renderer.render(template=template, syllabus=syllabus)

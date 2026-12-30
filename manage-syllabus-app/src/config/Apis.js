@@ -45,6 +45,7 @@ export const endpoints = {
   "template-bulk-spacing": (templateId) => `/templates/${templateId}/bulk-spacing/`,
   "syllabus-custom-values": (syllabusId) => `/syllabuses/${syllabusId}/custom-values/`,
   "export-docx": (syllabusId) => `/export-syllabus/${syllabusId}/`,
+  "export-pdf": (syllabusId) => `/export-syllabus/${syllabusId}/?file_type=pdf`,
   "sse/sync-stream/": "/sse/sync-stream/",
   "admin-users": "/admin/users/",
   "admin-user-detail": (id) => `/admin/users/${id}/`,

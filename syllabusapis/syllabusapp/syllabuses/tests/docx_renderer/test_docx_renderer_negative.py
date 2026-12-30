@@ -36,21 +36,21 @@ from handlers.preview_builder import PreviewBuilder
 
 
 class TestBlockStyleValidator(TestCase):
-    def test_invalid_display_type(self):
+    def test_invalid_alignment(self):
         from handlers.block_style_validator import get_default_block_layout, validate_block_layout
         layout = get_default_block_layout()
-        layout['section_display_types']['CREDITS'] = 'INVALID_TYPE'
+        layout["named_styles"]["SYLLABUS_BODY"]["alignment"] = "DIAGONAL"
         err = validate_block_layout(layout)
         self.assertIsNotNone(err)
-        self.assertIn("chỉ nhận dạng Bảng hoặc Văn bản", err)
+        self.assertIn("không hợp lệ", err)
 
-    def test_invalid_symbol_style(self):
+    def test_missing_word_style_id(self):
         from handlers.block_style_validator import get_default_block_layout, validate_block_layout
         layout = get_default_block_layout()
-        layout['symbol_style'] = 'TRIANGLE'
+        layout["named_styles"]["SYLLABUS_BODY"].pop("word_style_id", None)
         err = validate_block_layout(layout)
         self.assertIsNotNone(err)
-        self.assertIn("chỉ nhận dạng Ô đánh dấu hoặc Nút chọn tròn", err)
+        self.assertIn("thiếu mã kiểu định dạng Word", err)
 
     def test_missing_required_styles_returns_clear_vietnamese_message(self):
         from handlers.block_style_validator import validate_block_layout

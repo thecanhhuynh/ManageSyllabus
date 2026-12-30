@@ -1,5 +1,3 @@
-import io
-import zipfile
 from types import SimpleNamespace
 
 from docx import Document
@@ -7,7 +5,6 @@ from django.test import TestCase
 
 from handlers.docx_renderer.credit_manager import CreditInlineTextStrategy
 from handlers.docx_renderer.lecturer_manager import LecturerManager
-from handlers.renderer import SyllabusDocxRenderer, int_to_roman
 from handlers.renderers.complex.objective_renderer import ObjectiveSubRenderer
 from handlers.renderers.simple.credit_renderer import CreditSubRenderer
 from handlers.renderers.simple.lecturer_renderer import LecturerSubRenderer
@@ -58,9 +55,6 @@ class SubRenderersAndLegacyNegativeTestCase(TestCase):
             {},
         )
         self.assertEqual([c.text for c in doc.tables[0].rows[1].cells], ["0", "0", "0", "0"])
-
-    def test_int_to_roman_zero(self):
-        self.assertEqual(int_to_roman(0), "")
 
 
 class SubRenderersAndLegacyExtendedNegativeTestCase(TestCase):
@@ -144,19 +138,4 @@ class SubRenderersAndLegacyExtendedNegativeTestCase(TestCase):
         block = SimpleNamespace(config={"display_type": "TEXT"})
         paras, _ = LecturerManager.render(doc, block, {"reference_data": {}}, [], [tbl])
         self.assertTrue(any("-" in p.text for p in paras))
-
-    def test_int_to_roman_boundaries(self):
-        self.assertEqual(int_to_roman(0), "")
-        self.assertEqual(int_to_roman(10), "X")
-        self.assertEqual(int_to_roman(20), "XX")
-        self.assertEqual(int_to_roman(1999), "MCMXCIX")
-
-    def test_syllabus_docx_renderer_empty_syllabus(self):
-        empty_syl = Syllabus.objects.create(
-            name="Empty Syl", subject=self.subject, lecturer=self.lecturer, faculty=self.faculty, template=self.tpl
-        )
-        buf = SyllabusDocxRenderer(empty_syl.id).render()
-        self.assertIsInstance(buf, io.BytesIO)
-        with zipfile.ZipFile(buf) as zf:
-            self.assertIn("word/document.xml", zf.namelist())
 

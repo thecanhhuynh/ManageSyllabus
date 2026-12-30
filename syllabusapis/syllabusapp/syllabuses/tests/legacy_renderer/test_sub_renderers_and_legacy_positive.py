@@ -1,31 +1,21 @@
-import io
-import zipfile
 from types import SimpleNamespace
 
 from docx import Document
 from django.test import TestCase
 
-from handlers.base import SelectionRenderer, TableRenderer, TextRenderer
 from handlers.docx_renderer.credit_manager import CreditManager
 from handlers.docx_renderer.lecturer_manager import LecturerManager
-from handlers.renderer import SyllabusDocxRenderer, int_to_roman
 from handlers.renderers.complex.objective_renderer import ObjectiveSubRenderer
 from handlers.renderers.simple.credit_renderer import CreditSubRenderer
 from handlers.renderers.simple.lecturer_renderer import LecturerSubRenderer
 from syllabuses.models import (
-    AttributeGroup,
-    AttributeValue,
     Credit,
     Faculty,
     Lecturer,
     MainSection,
-    ReferenceSubSection,
-    SelectionSubSection,
     Subject,
     Syllabus,
-    TableSubSection,
     TemplateSyllabus,
-    TextSubSection,
     User,
 )
 
@@ -138,56 +128,6 @@ class IsolatedSubRenderersAndManagersPositiveTestCase(TestCase):
         self.assertEqual(len(lec_paras), 4)
 
 
-class DynamicTableAndLegacyRenderersPositiveTestCase(TestCase):
-
-    def test_int_to_roman(self):
-        self.assertEqual(int_to_roman(1), "I")
-        self.assertEqual(int_to_roman(4), "IV")
-        self.assertEqual(int_to_roman(9), "IX")
-        self.assertEqual(int_to_roman(14), "XIV")
-        self.assertEqual(int_to_roman(1999), "MCMXCIX")
-
-    def test_v1_syllabus_docx_renderer_and_base_renderers_smoke(self):
-        faculty = Faculty.objects.create(name="Khoa CNTT")
-        user = User.objects.create_user(
-            username="lec_v1_pos", password="StrongPassword123!", first_name="Huy", last_name="Trần"
-        )
-        lecturer = Lecturer.objects.create(user=user, faculty=faculty, room="C102")
-        credit = Credit.objects.create(number_theory=3, number_practice=1, hour_self_study=60)
-        subject = Subject.objects.create(name="Kỹ thuật phần mềm", code="SE201", credit=credit)
-        template = TemplateSyllabus.objects.create(name="T_V1", version="v1.0", is_active=False)
-        syllabus = Syllabus.objects.create(
-            name="Đề cương SE", subject=subject, faculty=faculty, lecturer=lecturer, template=template
-        )
-        ms = MainSection.objects.create(syllabus=syllabus, name="Thông tin chung", code="general", position=1)
-        TextSubSection.objects.create(main_section=ms, name="Mô tả", code="desc", type="text", position=1, content="Chi tiết")
-        grp = AttributeGroup.objects.create(name="Ngôn ngữ V1")
-        val = AttributeValue.objects.create(attribute_group=grp, name_value="Tiếng Việt")
-        sel = SelectionSubSection.objects.create(
-            main_section=ms, name="Ngôn ngữ", code="lang", type="selection", position=2, attribute_group=grp
-        )
-        sel.selected_values.set([val])
-        TableSubSection.objects.create(
-            main_section=ms,
-            name="Bảng mẫu",
-            code="tbl_v1",
-            type="table",
-            position=3,
-            data={"columns": [{"field": "c_1", "headerName": "Cột 1"}], "rows": [{"c_1": "Giá trị"}]},
-        )
-        ReferenceSubSection.objects.create(
-            main_section=ms, name="Số tín chỉ", code="credit", type="reference", position=4
-        )
-
-        buf = SyllabusDocxRenderer(syllabus.id).render()
-        self.assertIsInstance(buf, io.BytesIO)
-        with zipfile.ZipFile(buf, "r") as zf:
-            xml = zf.read("word/document.xml").decode("utf-8")
-            self.assertIn("Chi tiết", xml)
-            self.assertIn("Tiếng Việt", xml)
-            self.assertIn("Giá trị", xml)
-
-
 class SubRenderersAndLegacyExtendedPositiveTestCase(TestCase):
     def setUp(self):
         self.faculty = Faculty.objects.create(name="Khoa CNTT LegComplete")
@@ -270,45 +210,4 @@ class SubRenderersAndLegacyExtendedPositiveTestCase(TestCase):
         block = SimpleNamespace(config={"display_type": "TABLE"})
         _, out_tbls = LecturerManager.render(doc, block, {"reference_data": {}}, [], [tbl])
         self.assertEqual(len(out_tbls), 1)
-
-    def test_int_to_roman_standard_values(self):
-        self.assertEqual(int_to_roman(1), "I")
-        self.assertEqual(int_to_roman(4), "IV")
-        self.assertEqual(int_to_roman(9), "IX")
-        self.assertEqual(int_to_roman(14), "XIV")
-        self.assertEqual(int_to_roman(40), "XL")
-
-    def test_text_renderer_renders_content(self):
-        doc = Document()
-        sub = TextSubSection.objects.create(
-            main_section=self.main_sec, name="Mô tả", code="desc_l", type="text", position=1, content="Mô tả môn học"
-        )
-        TextRenderer(doc).render(sub, 1)
-        self.assertTrue(any("Mô tả môn học" in p.text for p in doc.paragraphs))
-
-    def test_selection_renderer_renders_selected_values(self):
-        doc = Document()
-        g = AttributeGroup.objects.create(name="Ngôn ngữ Leg")
-        v1 = AttributeValue.objects.create(attribute_group=g, name_value="Tiếng Việt")
-        v2 = AttributeValue.objects.create(attribute_group=g, name_value="Tiếng Anh")
-        sub = SelectionSubSection.objects.create(
-            main_section=self.main_sec, name="NN", code="lang_l", type="selection", position=2, attribute_group=g
-        )
-        sub.selected_values.set([v1, v2])
-        SelectionRenderer(doc).render(sub, 2)
-        joined = "\n".join(p.text for p in doc.paragraphs)
-        self.assertIn("Tiếng Việt", joined)
-
-    def test_table_renderer_creates_table(self):
-        doc = Document()
-        sub = TableSubSection.objects.create(
-            main_section=self.main_sec,
-            name="Bảng",
-            code="tbl_l",
-            type="table",
-            position=3,
-            data={"columns": [{"id": "c1", "name": "C1"}, {"id": "c2", "name": "C2"}], "rows": [{"c1": "V1", "c2": "V2"}]},
-        )
-        TableRenderer(doc).render(sub, 3)
-        self.assertEqual(len(doc.tables), 1)
 

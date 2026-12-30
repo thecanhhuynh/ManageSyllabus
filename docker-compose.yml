@@ -1,25 +1,26 @@
-version: "3.8"
-
 services:
-  # # 1. Cơ sở dữ liệu MySQL
-  # mysql:
-  #   image: mysql:8.0
-  #   container_name: syllabus_mysql
-  #   restart: always
-  #   environment:
-  #     MYSQL_DATABASE: managesyllabusv2
-  #     MYSQL_ROOT_PASSWORD: 123456
-  #   ports:
-  #     - "3306:3306"
-  #   volumes:
-  #     - mysql_data:/var/lib/mysql
-  #   networks:
-  #     - syllabus_net
-  #   healthcheck:
-  #     test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p123456"]
-  #     interval: 5s
-  #     timeout: 5s
-  #     retries: 10
+  mysql:
+    build:
+      context: ./infra/mysql
+      dockerfile: Dockerfile
+    container_name: syllabus_mysql
+    restart: always
+    environment:
+      MYSQL_DATABASE: ${DATABASE_NAME:-managesyllabusv2}
+      MYSQL_ROOT_PASSWORD: ${DATABASE_PASSWORD:-123456}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "${MYSQL_EXTERNAL_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - syllabus_net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
 
   # 2. Redis Message Broker
   redis:
@@ -27,61 +28,124 @@ services:
     container_name: syllabus_redis
     restart: always
     ports:
-      - "6379:6379"
-    # networks:
-    #   - syllabus_net
+      - "${REDIS_EXTERNAL_PORT:-6379}:6379"
+    networks:
+      - syllabus_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
-  # # 3. Django REST Backend
-  # backend:
-  #   build:
-  #     context: ./syllabusapis/syllabusapp
-  #     dockerfile: Dockerfile
-  #   container_name: syllabus_backend
-  #   restart: always
-  #   command: python manage.py runserver 0.0.0.0:8000
-  #   volumes:
-  #     - ./syllabusapis/syllabusapp:/app
-  #   ports:
-  #     - "8000:8000"
-  #   environment:
-  #     - DATABASE_HOST=mysql
-  #     - DATABASE_PORT=3306
-  #     - DATABASE_NAME=managesyllabusv2
-  #     - DATABASE_USER=django_user
-  #     - DATABASE_PASSWORD=123456
-  #     - REDIS_HOST=redis
-  #     - REDIS_PORT=6379
-  #     - DJANGO_INTERNAL_URL=http://backend:8000
-  #   depends_on:
-  #     mysql:
-  #       condition: service_healthy
-  #     redis:
-  #       condition: service_started
-  #   networks:
-  #     - syllabus_net
+  # 3. Gotenberg PDF Converter (LibreOffice Headless)
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    container_name: syllabus_gotenberg
+    restart: always
+    ports:
+      - "${GOTENBERG_EXTERNAL_PORT:-3001}:3000"
+    networks:
+      - syllabus_net
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
-  # # 4. ReactJS Frontend
-  # frontend:
-  #   build:
-  #     context: ./manage-syllabus-app
-  #     dockerfile: Dockerfile
-  #   container_name: syllabus_frontend
-  #   restart: always
-  #   volumes:
-  #     - ./manage-syllabus-app:/app
-  #     - /app/node_modules
-  #   ports:
-  #     - "3000:3000"
-  #   environment:
-  #     - REACT_APP_API_URL=http://localhost:8000
-  #   depends_on:
-  #     - backend
-  #   networks:
-  #     - syllabus_net
+  django:
+    build:
+      context: ./syllabusapis/syllabusapp
+      dockerfile: Dockerfile
+    container_name: syllabus_django
+    restart: always
+    ports:
+      - "${DJANGO_EXTERNAL_PORT:-8000}:8000"
+    volumes:
+      - ./syllabusapis/syllabusapp/media:/app/media
+    environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-xip=nlds614968_x=o4yy4i&w9zjkp*7)knb^67ux_td=3-1rh}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-*}
+      DATABASE_HOST: mysql
+      DATABASE_PORT: "3306"
+      DATABASE_NAME: ${DATABASE_NAME:-managesyllabusv2}
+      DATABASE_USER: ${DATABASE_USER:-root}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-123456}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      GOTENBERG_URL: http://gotenberg:3000
+      GOTENBERG_TIMEOUT: ${GOTENBERG_TIMEOUT:-30.0}
+      DJANGO_INTERNAL_URL: http://django:8000
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      gotenberg:
+        condition: service_healthy
+    networks:
+      - syllabus_net
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/metrics/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
-# volumes:
-#   mysql_data:
+  spring:
+    build:
+      context: ./syllabusapp
+      dockerfile: Dockerfile
+    container_name: syllabus_spring
+    restart: always
+    ports:
+      - "${SPRING_EXTERNAL_PORT:-8080}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${DATABASE_NAME:-managesyllabusv2}?rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: ${DATABASE_USER:-root}
+      SPRING_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD:-123456}
+      OAUTH2_INTROSPECTION_URI: http://django:8000/o/introspect/
+      OAUTH2_CLIENT_ID: ${OAUTH2_CLIENT_ID:-ivb9uKsLIPFr5u9kRFSZYAG9xadcbKD9woDUXn3O}
+      OAUTH2_CLIENT_SECRET: ${OAUTH2_CLIENT_SECRET:-e3V5YCrisUHseVSgS5qkEjoGev7VDq3xGI2uVnQHENjWXAhthk7pTUdEYl8iUJLtghJRExGnnr9IxIzueo2yh6rm4opZ2BHVdPpOgiwhiNckBL7YWyLFHhKwOwUN9TUm}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      django:
+        condition: service_healthy
+    networks:
+      - syllabus_net
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 25s
 
-# networks:
-#   syllabus_net:
-#     driver: bridge
+  frontend:
+    build:
+      context: ./manage-syllabus-app
+      dockerfile: Dockerfile
+      args:
+        REACT_APP_BASE_URL: ${REACT_APP_BASE_URL:-http://localhost:8000}
+        REACT_APP_SPRING_API_URL: ${REACT_APP_SPRING_API_URL:-http://localhost:8080/api}
+        REACT_APP_CLIENT_ID: ${OAUTH2_CLIENT_ID:-ivb9uKsLIPFr5u9kRFSZYAG9xadcbKD9woDUXn3O}
+        REACT_APP_CLIENT_SECRET: ${OAUTH2_CLIENT_SECRET:-e3V5YCrisUHseVSgS5qkEjoGev7VDq3xGI2uVnQHENjWXAhthk7pTUdEYl8iUJLtghJRExGnnr9IxIzueo2yh6rm4opZ2BHVdPpOgiwhiNckBL7YWyLFHhKwOwUN9TUm}
+        REACT_APP_ONLYOFFICE_URL: ${REACT_APP_ONLYOFFICE_URL:-http://localhost:8082/}
+        GENERATE_SOURCEMAP: "false"
+    container_name: syllabus_frontend
+    restart: always
+    ports:
+      - "${FRONTEND_EXTERNAL_PORT:-3000}:3000"
+    depends_on:
+      django:
+        condition: service_healthy
+      spring:
+        condition: service_healthy
+    networks:
+      - syllabus_net
+
+volumes:
+  mysql_data:
+
+networks:
+  syllabus_net:
+    driver: bridge

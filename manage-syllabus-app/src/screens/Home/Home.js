@@ -13,7 +13,8 @@ import {authApis, endpoints} from "../../config/Apis";
 import {
   SearchOutlined,
   EditOutlined,
-  DownloadOutlined,
+  FileWordOutlined,
+  FilePdfOutlined,
   CheckCircleOutlined,
 } from "@ant-design/icons";
 import MySpinner from "../../components/common/LoadingSpinner";
@@ -22,16 +23,13 @@ import StatusTag from "../../components/common/StatusTag";
 import {useNavigate} from "react-router-dom";
 import {MyUserContext} from "../../config/contexts/MyContext";
 import SignatureService from "../../services/signatureService";
-import {
-  extractBlobErrorMessage,
-  getApiErrorMessage,
-  getApiSuccessMessage,
-} from "../../utils/apiMessage";
+import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
+import {exportSyllabusFile} from "../../utils/exportFileHelper";
 import CleanInput from "../../components/common/CleanInput";
 
 const Home = () => {
   const [user] = useContext(MyUserContext);
-  const [exportingId, setExportingId] = useState(null);
+  const [exportingKey, setExportingKey] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [quickApproveModal, setQuickApproveModal] = useState({
     open: false,
@@ -172,11 +170,15 @@ const Home = () => {
     }
   };
 
-  const handleExportDocx = async (itemOrId) => {
+  const handleExportFile = async (itemOrId, fileType = "docx") => {
     const syllabusId = typeof itemOrId === "object" ? itemOrId.id : itemOrId;
-    const isApproved = typeof itemOrId === "object"
-      ? Boolean((itemOrId.is_approved || itemOrId.status === "Approved") && itemOrId.approved_by)
-      : true;
+    const isApproved =
+      typeof itemOrId === "object"
+        ? Boolean(
+            (itemOrId.is_approved || itemOrId.status === "Approved") &&
+            itemOrId.approved_by,
+          )
+        : true;
 
     if (typeof itemOrId === "object" && !isApproved) {
       message.warning(
@@ -185,50 +187,13 @@ const Home = () => {
       return;
     }
 
-    try {
-      setExportingId(syllabusId);
-      message.loading({
-        content: "Đang tạo tệp Word...",
-        key: `export_${syllabusId}`,
-      });
-
-      const url = endpoints["export-docx"](syllabusId);
-      const res = await authApis().get(url, {responseType: "blob"});
-
-      const fileData = res.data ? res.data : res;
-      if (!fileData) {
-        throw new Error("Không nhận được dữ liệu tệp từ máy chủ.");
-      }
-
-      const blob = new Blob([fileData], {
-        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      });
-      const downloadUrl = window.URL.createObjectURL(blob);
-
-      const link = document.createElement("a");
-      link.href = downloadUrl;
-      link.setAttribute("download", `De_Cuong_${syllabusId}.docx`);
-
-      document.body.appendChild(link);
-      link.click();
-
-      link.parentNode.removeChild(link);
-      window.URL.revokeObjectURL(downloadUrl);
-
-      message.success({
-        content: "Đã tải tệp Word thành công!",
-        key: `export_${syllabusId}`,
-      });
-    } catch (error) {
-      console.error(error);
-      const errMsg = await extractBlobErrorMessage(error, "Lỗi khi xuất tệp Word!");
-      message.error({
-        content: errMsg,
-        key: `export_${syllabusId}`,
-      });
-    } finally {
-      setExportingId(null);
-    }
+    const activeKey = `${syllabusId}_${fileType}`;
+    await exportSyllabusFile({
+      syllabusId,
+      fileType,
+      onStart: () => setExportingKey(activeKey),
+      onFinish: () => setExportingKey(null),
+    });
   };
 
   const isFacultyLeader = Boolean(
@@ -248,7 +213,10 @@ const Home = () => {
       setQuickApproveModal((prev) => ({...prev, loading: true}));
       const res = await SignatureService.approveSyllabus(item.id);
       message.success(
-        getApiSuccessMessage(res, `Đã phê duyệt thành công đề cương "${item.name}"!`),
+        getApiSuccessMessage(
+          res,
+          `Đã phê duyệt thành công đề cương "${item.name}"!`,
+        ),
       );
       setQuickApproveModal({open: false, item: null, loading: false});
       if (activeTab) {
@@ -297,13 +265,18 @@ const Home = () => {
     if (user.is_superuser || user.user_role === "admin") return true;
     const isOwner = Boolean(
       (item.lecturer?.user?.id && item.lecturer.user.id === user.id) ||
-      (item.lecturer?.id && user.lecturer?.id && item.lecturer.id === user.lecturer.id) ||
+      (item.lecturer?.id &&
+        user.lecturer?.id &&
+        item.lecturer.id === user.lecturer.id) ||
       (item.lecturer_id &&
-        (item.lecturer_id === user.lecturer?.id || item.lecturer_id === user.id)),
+        (item.lecturer_id === user.lecturer?.id ||
+          item.lecturer_id === user.id)),
     );
     if (isOwner) return true;
     const userFacultyId =
-      user.lecturer?.faculty?.id ?? user.lecturer?.faculty_id ?? user.lecturer?.faculty;
+      user.lecturer?.faculty?.id ??
+      user.lecturer?.faculty_id ??
+      user.lecturer?.faculty;
     const itemFacultyId = item.faculty?.id ?? item.faculty_id ?? item.faculty;
     return Boolean(
       user.lecturer?.is_leader &&
@@ -435,7 +408,7 @@ const Home = () => {
     {
       title: "Thao tác",
       key: "actions",
-      width: 280,
+      width: 340,
       fixed: "right",
       render: (_, item) => {
         const canApprove = canApproveItem(item);
@@ -472,31 +445,58 @@ const Home = () => {
               </Tooltip>
             )}
             {canExport && (
-              <Tooltip
-                title={
-                  isApproved
-                    ? "Tải xuống file Word"
-                    : "Đề cương chưa được phê duyệt"
-                }
-              >
-                <span>
-                  <Button
-                    size="small"
-                    icon={<DownloadOutlined />}
-                    disabled={!isApproved}
-                    loading={exportingId === item.id}
-                    className="rounded-[6px] font-medium"
-                    style={
-                      isApproved
-                        ? {color: "#16a34a", borderColor: "#16a34a"}
-                        : undefined
-                    }
-                    onClick={() => handleExportDocx(item)}
-                  >
-                    Xuất file
-                  </Button>
-                </span>
-              </Tooltip>
+              <>
+                <Tooltip
+                  title={
+                    isApproved
+                      ? "Tải xuống file Word (.docx)"
+                      : "Đề cương chưa được phê duyệt"
+                  }
+                >
+                  <span>
+                    <Button
+                      size="small"
+                      icon={<FileWordOutlined />}
+                      disabled={!isApproved}
+                      loading={exportingKey === `${item.id}_docx`}
+                      className="rounded-[6px] font-medium"
+                      style={
+                        isApproved
+                          ? {color: "#16a34a", borderColor: "#16a34a"}
+                          : undefined
+                      }
+                      onClick={() => handleExportFile(item, "docx")}
+                    >
+                      Word
+                    </Button>
+                  </span>
+                </Tooltip>
+                <Tooltip
+                  title={
+                    isApproved
+                      ? "Tải xuống file PDF (.pdf)"
+                      : "Đề cương chưa được phê duyệt"
+                  }
+                >
+                  <span>
+                    <Button
+                      size="small"
+                      icon={<FilePdfOutlined />}
+                      disabled={!isApproved}
+                      loading={exportingKey === `${item.id}_pdf`}
+                      className="rounded-[6px] font-medium"
+                      style={
+                        isApproved
+                          ? {color: "#dc2626", borderColor: "#dc2626"}
+                          : undefined
+                      }
+                      onClick={() => handleExportFile(item, "pdf")}
+                    >
+                      PDF
+                    </Button>
+                  </span>
+                </Tooltip>
+              </>
             )}
           </Space>
         );
@@ -513,7 +513,8 @@ const Home = () => {
           Quản lý Đề cương Môn học
         </h1>
         <p className="text-[13px] text-[#6b7280] mt-1 mb-0">
-          Tra cứu, biên soạn, phê duyệt và xuất file DOCX đề cương theo chương trình đào tạo
+          Tra cứu, biên soạn, phê duyệt và xuất file DOCX đề cương theo chương
+          trình đào tạo
         </p>
       </div>
 
@@ -662,8 +663,8 @@ const Home = () => {
             }}
           >
             Chữ ký cá nhân trong hồ sơ của bạn ({user?.last_name}{" "}
-            {user?.first_name}) sẽ được tự động đóng dấu vào bảng chữ ký ở
-            chân trang khi xuất file Word.
+            {user?.first_name}) sẽ được tự động đóng dấu vào bảng chữ ký ở chân
+            trang khi xuất file Word.
           </div>
         </div>
       </Modal>
