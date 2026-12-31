@@ -14,7 +14,7 @@ const SYSTEM_REFERENCE_CATALOG = [
   {
     code: "lecturer_info",
     defaultName: "Phụ trách môn học-Administration of the course",
-    description: "Thông tin Khoa/Bộ môn, Giảng viên phụ trách, Email, Phòng làm việc.",
+    description: "Thông tin Khoa/Bộ môn, Giảng viên phụ trách, Thư điện tử, Phòng làm việc.",
   },
   {
     code: "requirement_subject",
@@ -24,12 +24,12 @@ const SYSTEM_REFERENCE_CATALOG = [
   {
     code: "objective_outcomes",
     defaultName: "Mục tiêu môn học/Course objectives",
-    description: "Bảng Mục tiêu môn học (CO), mô tả và chuẩn đầu ra CTĐT (PLOs).",
+    description: "Bảng Mục tiêu học phần (CO), mô tả và chuẩn đầu ra chương trình đào tạo (PLO).",
   },
   {
     code: "course_learning_outcomes",
     defaultName: "Chuẩn đầu ra (CĐR) môn học – Course learning outcomes (CLOs)",
-    description: "Bảng chuẩn đầu ra môn học (CLOs) kèm ma trận tích hợp CLO × PLO.",
+    description: "Bảng chuẩn đầu ra học phần (CLO) kèm ma trận tích hợp chuẩn đầu ra học phần và chương trình (CLO – PLO).",
   },
   {
     code: "learning_material",
@@ -39,7 +39,7 @@ const SYSTEM_REFERENCE_CATALOG = [
   {
     code: "assessment_method",
     defaultName: "Đánh giá môn học",
-    description: "Bảng thành phần đánh giá, bài đánh giá, thời điểm, CLOs và tỷ lệ %.",
+    description: "Bảng thành phần đánh giá, bài đánh giá, thời điểm, chuẩn đầu ra học phần (CLO) và tỷ lệ %.",
   },
   {
     code: "teaching_sessions",
@@ -49,9 +49,9 @@ const SYSTEM_REFERENCE_CATALOG = [
 ];
 
 const SUB_TYPE_OPTIONS = [
-  { value: "text", label: "Text" },
-  { value: "selection", label: "Selection" },
-  { value: "table", label: "Table (Schema)" },
+  { value: "text", label: "Đoạn văn bản" },
+  { value: "selection", label: "Lựa chọn (ô đánh dấu)" },
+  { value: "table", label: "Bảng tự thiết kế" },
 ];
 
 const DEFAULT_TABLE_SCHEMA = {
@@ -175,7 +175,7 @@ const CustomSubSectionModal = ({
     <Modal
       title={
         <span className="text-[18px] font-bold text-[#1f2937]">
-          Thêm Tiểu mục &amp; Thiết kế Bảng động
+          Thêm mục con mới
         </span>
       }
       open={isOpen}
@@ -193,7 +193,7 @@ const CustomSubSectionModal = ({
               onClick={handleSubmit}
               className="h-9 px-4 rounded-[8px] font-medium"
             >
-              Thêm tiểu mục
+              Thêm mục con
             </Button>
           )}
         </div>
@@ -212,7 +212,7 @@ const CustomSubSectionModal = ({
             border: activeTab === "custom" ? "1px solid #1890ff" : "1px solid #e2e8f0",
           }}
         >
-          Tạo tiểu mục mới
+          Tạo mục con mới
         </button>
         <button
           type="button"
@@ -258,7 +258,7 @@ const CustomSubSectionModal = ({
                       {item.defaultName}
                     </span>
                     <Tag color="blue" className="m-0 text-[11px] rounded-[6px]">
-                      {item.code}
+                      Mục chuẩn hệ thống
                     </Tag>
                   </div>
                   <span className="text-[12px] text-[#6b7280]">
@@ -288,10 +288,10 @@ const CustomSubSectionModal = ({
           name="place_holder"
           label={
             <span className="text-[13px] font-semibold text-[#1f2937]">
-              Tên tiểu mục mới
+              Tên mục con
             </span>
           }
-          rules={[{ required: true, message: "Vui lòng nhập tên tiểu mục!" }]}
+          rules={[{ required: true, message: "Vui lòng nhập tên mục con!" }]}
         >
           <Input
             placeholder="VD: Yêu cầu về cơ sở vật chất & phòng máy..."
@@ -370,7 +370,7 @@ const CustomSubSectionModal = ({
         {selectedType === "table" && (
           <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] p-4">
             <div className="text-[13px] font-bold text-[#1890ff] mb-2">
-              TableSchemaBuilder (Thiết kế Bảng động):
+              Thiết kế bảng mẫu:
             </div>
             <Form.Item
               name="table_schema"
@@ -416,7 +416,7 @@ const CustomSubSectionModal = ({
             </label>
             <Input.TextArea
               rows={4}
-              placeholder={"VD:\nTrực tiếp tại doanh nghiệp\nLàm việc từ xa (Remote)\nTại phòng thí nghiệm"}
+              placeholder={"VD:\nTrực tiếp tại doanh nghiệp\nLàm việc từ xa\nTại phòng thí nghiệm"}
               value={quickValues}
               onChange={(e) => setQuickValues(e.target.value)}
               className="rounded-[8px]"

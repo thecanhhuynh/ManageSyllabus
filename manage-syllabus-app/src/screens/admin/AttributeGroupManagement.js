@@ -308,7 +308,7 @@ const AttributeGroupManagement = () => {
               Quản lý Danh mục Lựa chọn
             </h1>
             <p className="text-[13px] text-[#6b7280] mt-1 mb-0">
-              Cấu hình các nhóm danh mục dropdown và giá trị tùy chọn dùng trong biểu mẫu đề cương
+              Thiết lập các nhóm danh mục và giá trị lựa chọn dùng trong biểu mẫu đề cương
             </p>
           </div>
         </div>
@@ -427,7 +427,7 @@ const AttributeGroupManagement = () => {
                       </h2>
                     </div>
                     <p className="text-[12px] text-[#6b7280] mt-1 mb-0">
-                      Các giá trị này sẽ xuất hiện trong ô Dropdown khi giảng viên soạn đề cương
+                      Các giá trị này sẽ xuất hiện trong danh sách lựa chọn khi giảng viên soạn đề cương
                     </p>
                   </div>
 
@@ -567,7 +567,7 @@ const AttributeGroupManagement = () => {
                 )}
 
                 <div className="text-[12px] text-[#9ca3af] pt-1">
-                  Mọi thay đổi được đồng bộ trực tiếp tới các mục Selection trong Template Builder và Đề cương.
+                  Mọi thay đổi được đồng bộ trực tiếp tới các mục lựa chọn trong Thiết kế biểu mẫu và Đề cương môn học.
                 </div>
               </>
             )}
@@ -639,7 +639,7 @@ const AttributeGroupManagement = () => {
                     e.preventDefault();
                     handleAddDraftValue();
                   }}
-                  placeholder="Nhập giá trị (VD: Trực tiếp (Face-to-face))..."
+                  placeholder="Nhập giá trị (VD: Trực tiếp tại lớp, Trực tuyến)..."
                   className="h-10 rounded-[8px] flex-1"
                 />
                 <Button
@@ -662,7 +662,7 @@ const AttributeGroupManagement = () => {
               >
                 {draftValues.length === 0 ? (
                   <div className="h-[78px] flex items-center justify-center text-center text-[12px] text-[#9ca3af] px-2">
-                    Chưa có giá trị nào. Nhập giá trị ở ô trên và bấm «Thêm» hoặc nhấn Enter.
+                    Chưa có giá trị nào. Nhập giá trị ở ô trên rồi bấm «Thêm».
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">

@@ -116,23 +116,9 @@ class ScheduleSubRenderer(BaseSubRenderer):
 
     @staticmethod
     def _flatten_items(items: list) -> list:
-        flat = []
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            sessions = item.get("teaching_sessions")
-            if not isinstance(sessions, list):
-                flat.append(item)
-                continue
-            group_obj = item.get("schedule_group")
-            for session in sessions:
-                if not isinstance(session, dict):
-                    continue
-                copy_s = dict(session)
-                if group_obj and "schedule_group" not in copy_s:
-                    copy_s["schedule_group"] = group_obj
-                flat.append(copy_s)
-        return flat
+        from .schedule.schedule_helpers import flatten_schedule_items
+
+        return flatten_schedule_items(items)
 
     @staticmethod
     def set_table_group_id(table, group_id: int) -> None:
@@ -144,7 +130,7 @@ class ScheduleSubRenderer(BaseSubRenderer):
         if group_map is None:
             group_map = {}
             parent._schedule_table_group_ids = group_map
-        group_map[id(tbl_el)] = group_id
+        group_map[tbl_el] = group_id
 
     @staticmethod
     def get_table_group_id(table) -> int:
@@ -155,7 +141,7 @@ class ScheduleSubRenderer(BaseSubRenderer):
         group_map = getattr(parent, "_schedule_table_group_ids", None)
         if not isinstance(group_map, dict):
             return 0
-        return int(group_map.get(id(tbl_el), 0))
+        return int(group_map.get(tbl_el, 0))
 
     @staticmethod
     def _group_by_schedule(items: list) -> list[tuple[int, str, list]]:

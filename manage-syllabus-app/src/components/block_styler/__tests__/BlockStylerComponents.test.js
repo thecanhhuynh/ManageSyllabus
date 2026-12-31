@@ -5,11 +5,20 @@ import StyleControls, { SpacingControls } from '../controls/StyleControls';
 import BulkSpacingModal from '../bulk/BulkStyleModal';
 import BlockFormatDrawer from '../drawer/BlockFormatDrawer';
 import BlockService from '../../../services/blockService';
+import TemplateStyleService from '../../../services/templateStyleService';
 
 jest.mock('../../../services/blockService', () => ({
   __esModule: true,
   default: {
     bulkSpacing: jest.fn(),
+    getBlocks: jest.fn(),
+  },
+}));
+
+jest.mock('../../../services/templateStyleService', () => ({
+  __esModule: true,
+  default: {
+    getStyleConfig: jest.fn(),
   },
 }));
 
@@ -69,6 +78,8 @@ describe('StyleControls & SpacingControls', () => {
 
 describe('BulkSpacingModal', () => {
   beforeEach(() => {
+    BlockService.getBlocks.mockRejectedValue(new Error('use prop blocks'));
+    TemplateStyleService.getStyleConfig.mockResolvedValue({});
     jest.spyOn(message, 'warning').mockImplementation(() => {});
     jest.spyOn(message, 'success').mockImplementation(() => {});
     jest.spyOn(message, 'info').mockImplementation(() => {});
@@ -80,28 +91,30 @@ describe('BulkSpacingModal', () => {
     jest.restoreAllMocks();
   });
 
+  const mainSections = [];
   const blocks = [
     { id: 1, code: 'CREDIT', name: 'Tín chỉ', block_type: 'reference' },
     { id: 2, code: 'DESC', name: 'Mô tả', block_type: 'text' },
   ];
 
   test('opens in custom mode with Title and Content neutral controls', () => {
-    render(<BulkSpacingModal open templateId={10} blocks={blocks} onClose={jest.fn()} />);
-    expect(screen.getByText(/TIÊU ĐỀ \(Title\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/NỘI DUNG \(Content\)/i)).toBeInTheDocument();
+    render(<BulkSpacingModal open templateId={10} mainSections={mainSections} blocks={blocks} onClose={jest.fn()} />);
+    expect(screen.getByText(/Tiêu đề mục con/i)).toBeInTheDocument();
+    expect(screen.getByText(/Nội dung trình bày/i)).toBeInTheDocument();
   });
 
   test('warns and skips API when scope="selected" has no selected blocks', () => {
-    render(<BulkSpacingModal open templateId={10} blocks={blocks} onClose={jest.fn()} />);
-    fireEvent.click(screen.getByLabelText(/Chọn tiểu mục/i));
-    fireEvent.click(screen.getByRole('button', { name: /Xem trước phạm vi/i }));
-    expect(message.warning).toHaveBeenCalledWith('Vui lòng chọn ít nhất một tiểu mục.');
+    render(<BulkSpacingModal open templateId={10} mainSections={mainSections} blocks={blocks} onClose={jest.fn()} />);
+    fireEvent.click(screen.getByText(/Chọn từng mục con/i));
+    fireEvent.click(screen.getByText(/Xem trước các mục sẽ áp dụng/i));
+    expect(message.warning).toHaveBeenCalledWith('Vui lòng chọn ít nhất một mục con.');
     expect(BlockService.bulkSpacing).not.toHaveBeenCalled();
   });
 
   test('warns when applying custom mode with no style properties configured', () => {
-    render(<BulkSpacingModal open templateId={10} blocks={blocks} onClose={jest.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /Áp dụng hàng loạt/i }));
+    render(<BulkSpacingModal open templateId={10} mainSections={mainSections} blocks={blocks} onClose={jest.fn()} />);
+    fireEvent.click(screen.getByText(/Ghi đè toàn bộ định dạng hiện tại/i));
+    fireEvent.click(screen.getByText(/^Áp dụng đồng loạt$/i));
     expect(message.warning).toHaveBeenCalled();
     expect(BlockService.bulkSpacing).not.toHaveBeenCalled();
   });
@@ -111,50 +124,52 @@ describe('BulkSpacingModal', () => {
     const onApplied = jest.fn();
     const onClose = jest.fn();
 
-    render(<BulkSpacingModal open templateId={10} blocks={blocks} onApplied={onApplied} onClose={onClose} />);
-    fireEvent.click(screen.getByLabelText(/Khôi phục về mặc định hết/i));
-    fireEvent.click(screen.getByRole('button', { name: /Khôi phục mặc định/i }));
+    render(<BulkSpacingModal open templateId={10} mainSections={mainSections} blocks={blocks} onApplied={onApplied} onClose={onClose} />);
+    fireEvent.click(screen.getByText(/Khôi phục về mặc định/i));
+    fireEvent.click(screen.getByText(/^Khôi phục mặc định$/i));
 
     await waitFor(() => {
       expect(BlockService.bulkSpacing).toHaveBeenCalledWith(
         10,
         expect.objectContaining({ reset_default: true, dry_run: false }),
       );
-      expect(onApplied).toHaveBeenCalled();
-      expect(onClose).toHaveBeenCalled();
     });
+    expect(onApplied).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
   });
 
   test('custom mode with italic enabled previews affected blocks and applies payload', async () => {
     BlockService.bulkSpacing.mockResolvedValue({ updated_count: 1, affected_blocks: [blocks[0]] });
     const onApplied = jest.fn();
-    render(<BulkSpacingModal open templateId={10} blocks={blocks} onApplied={onApplied} onClose={jest.fn()} />);
+    render(<BulkSpacingModal open templateId={10} mainSections={mainSections} blocks={blocks} onApplied={onApplied} onClose={jest.fn()} />);
 
-    const italicButtons = screen.getAllByRole('button', { name: /Nghiêng/i });
+    const italicButtons = screen.getAllByText(/Nghiêng/i);
     fireEvent.click(italicButtons[0]);
-    fireEvent.click(screen.getByRole('button', { name: /Xem trước phạm vi/i }));
+    fireEvent.click(screen.getByText(/Xem trước các mục sẽ áp dụng/i));
 
     await waitFor(() => {
-      expect(screen.getByText(/Sẽ áp dụng cho 1 tiểu mục/i)).toBeInTheDocument();
+      expect(screen.getByText(/Sẽ áp dụng cho 1 mục con/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Áp dụng hàng loạt/i }));
+    fireEvent.click(screen.getByText(/^Áp dụng đồng loạt$/i));
     await waitFor(() => {
       expect(BlockService.bulkSpacing).toHaveBeenLastCalledWith(
         10,
-        expect.objectContaining({ title_style: { italic: true }, dry_run: false }),
+        expect.objectContaining({
+          title_style: expect.objectContaining({ italic: true }),
+          dry_run: false,
+        }),
       );
     });
-  }, 15000);
+  });
 
-  test('closing and reopening modal resets actionMode and scope to defaults', () => {
-    const { rerender } = render(<BulkSpacingModal open templateId={10} blocks={blocks} onClose={jest.fn()} />);
-    fireEvent.click(screen.getByLabelText(/Khôi phục về mặc định hết/i));
-    expect(screen.getByRole('button', { name: /Khôi phục mặc định/i })).toBeInTheDocument();
+  test('switching between reset and custom mode updates primary action button label', () => {
+    render(<BulkSpacingModal open templateId={10} mainSections={mainSections} blocks={blocks} onClose={jest.fn()} />);
+    fireEvent.click(screen.getByText(/Khôi phục về mặc định/i));
+    expect(screen.getByText(/^Khôi phục mặc định$/i)).toBeInTheDocument();
 
-    rerender(<BulkSpacingModal open={false} templateId={10} blocks={blocks} onClose={jest.fn()} />);
-    rerender(<BulkSpacingModal open templateId={10} blocks={blocks} onClose={jest.fn()} />);
-    expect(screen.getByRole('button', { name: /Áp dụng hàng loạt/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/Định dạng phông chữ & bố cục/i));
+    expect(screen.getByText(/^Áp dụng đồng loạt$/i)).toBeInTheDocument();
   });
 });
 
@@ -205,8 +220,8 @@ describe('BlockFormatDrawer', () => {
 
   test('drawer renders Title and Content sections and allows resetting style', () => {
     render(<BlockFormatDrawer open block={textBlock} templateId={1} blockLayout={{}} onSave={jest.fn()} onClose={jest.fn()} />);
-    expect(screen.getByText(/TIÊU ĐỀ \(Title\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/NỘI DUNG \(Content\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/TIÊU ĐỀ MỤC CON/i)).toBeInTheDocument();
+    expect(screen.getByText(/NỘI DUNG TRÌNH BÀY/i)).toBeInTheDocument();
   });
 
   test('clicking Preview invokes onPreview with draft block styles and configs', async () => {

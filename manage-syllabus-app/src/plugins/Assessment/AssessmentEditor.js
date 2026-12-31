@@ -3,6 +3,12 @@ import {Input, Button, InputNumber, Tooltip} from "antd";
 import {PlusOutlined, DeleteOutlined} from "@ant-design/icons";
 import {CloTagSelector} from "../../components/common";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
+import {
+  useCustomColumns,
+  CustomColumnField,
+  buildCustomValueKey,
+  resolveCustomFieldValue,
+} from "../custom_columns";
 
 const {TextArea} = Input;
 const EMPTY_ARRAY = [];
@@ -110,7 +116,7 @@ const AssessmentMethodRow = ({
         <CloTagSelector
           selectedIds={selectedCloIds}
           options={cloOptions}
-          placeholder="+ CLO"
+          placeholder="+ Chuẩn đầu ra"
           onChange={onUpdateClos}
         />
       </td>
@@ -125,34 +131,19 @@ const AssessmentMethodRow = ({
         />
       </td>
       {assessmentCustomCols.map((col) => {
-        const valKey = `${col.id}_${rowId}`;
-        const val =
-          customValues[valKey] ??
-          customValues[col.id] ??
-          col.default_value ??
-          "";
-        const isNumeric =
-          col.column_type === "int" || col.column_type === "decimal";
+        const valKey = buildCustomValueKey(col.id, rowId);
+        const val = resolveCustomFieldValue(customValues, col, rowId);
         return (
           <td
             key={col.id}
             className="px-3 py-2 align-top min-w-[150px] border-r border-[#e2e8f0]"
           >
-            {isNumeric ? (
-              <InputNumber
-                className="w-full rounded-md text-[13px]"
-                value={val !== "" ? Number(val) : 0}
-                onChange={(numVal) => updateCustomValue(valKey, numVal ?? 0)}
-              />
-            ) : (
-              <TextArea
-                autoSize={{minRows: 1, maxRows: 4}}
-                placeholder={`Nhập ${col.column_label}...`}
-                className="w-full resize-none text-[13px]"
-                value={val}
-                onChange={(e) => updateCustomValue(valKey, e.target.value)}
-              />
-            )}
+            <CustomColumnField
+              column={col}
+              value={val}
+              multiline
+              onChange={(nextVal) => updateCustomValue(valKey, nextVal)}
+            />
           </td>
         );
       })}
@@ -181,13 +172,11 @@ const AssessmentEditor = ({item}) => {
   const labelOverrides =
     useSyllabusStore((state) => state.labelOverrides) || EMPTY_OBJECT;
   const labels = labelOverrides.assessment_method || EMPTY_OBJECT;
-  const customColumns =
-    useSyllabusStore((state) => state.customColumns) || EMPTY_ARRAY;
-  const customValues =
-    useSyllabusStore((state) => state.customValues) || EMPTY_OBJECT;
-  const updateCustomValue = useSyllabusStore(
-    (state) => state.updateCustomValue,
-  );
+  const {
+    columns: assessmentCustomCols,
+    customValues,
+    updateCustomValue,
+  } = useCustomColumns("assessment_method");
 
   const rawCloData = useSyllabusStore((state) => {
     const targetBlock = Object.values(state.localBlocks).find(
@@ -197,15 +186,6 @@ const AssessmentEditor = ({item}) => {
   });
 
   const cloOptions = useMemo(() => buildCloOptions(rawCloData), [rawCloData]);
-
-  const assessmentCustomCols = useMemo(
-    () =>
-      customColumns.filter(
-        (col) =>
-          col.table_code === "assessment_method" && col.is_active !== false,
-      ),
-    [customColumns],
-  );
 
   const grandTotalWeight = useMemo(
     () =>

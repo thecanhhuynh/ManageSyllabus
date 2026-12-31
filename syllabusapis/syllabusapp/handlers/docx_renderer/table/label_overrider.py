@@ -89,14 +89,9 @@ class TableLabelOverrider:
 
     @staticmethod
     def _is_matrix_or_legend_table(table) -> bool:
-        if not getattr(table, "rows", None) or not table.rows:
-            return False
-        cells = [c.text.strip().lower() for c in table.rows[0].cells]
-        if not cells:
-            return False
-        if "không đáp ứng" in cells[0]:
-            return True
-        return len(cells) > 1 and "clos" in cells[0] and any("plo" in c for c in cells[1:])
+        from handlers.docx_utils import is_legend_table, is_matrix_table
+
+        return is_legend_table(table) or is_matrix_table(table)
 
     @classmethod
     def apply_grid_label_overrides(

@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { message } from "antd";
 import useHistoryStack from "../../../hooks/useHistoryStack";
 import {
   DEFAULT_COLUMN_WIDTH_FORMULAS,
@@ -150,7 +149,6 @@ export const useBlockDrawerHistory = ({
     const prev = undo(current);
     if (!prev) return;
     applySnapshot(prev);
-    message.info("Đã hoàn tác 1 bước");
   }, [getCurrentSnapshot, undo, applySnapshot]);
 
   const handleRedo = useCallback(() => {
@@ -158,7 +156,6 @@ export const useBlockDrawerHistory = ({
     const next = redo(current);
     if (!next) return;
     applySnapshot(next);
-    message.info("Đã làm lại 1 bước");
   }, [getCurrentSnapshot, redo, applySnapshot]);
 
   useEffect(() => {

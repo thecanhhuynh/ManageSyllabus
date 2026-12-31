@@ -125,14 +125,11 @@ class OoxmlAstSerializer:
             cells = [cls.serialize_cell(tc, is_header) for tc in tr.findall(wtag("tc"))]
             rows.append({"is_header": is_header, "cells": cells})
         cls.compute_rowspans(rows)
-        first_cell_text = rows[0]["cells"][0].get("text", "") if rows and rows[0]["cells"] else ""
-        is_legend = "không đáp ứng" in first_cell_text.lower()
-        is_matrix = bool(
-            rows
-            and rows[0]["cells"]
-            and "clos" in first_cell_text.strip().lower()
-            and any("plo" in c.get("text", "").lower() for c in rows[0]["cells"][1:])
-        )
+        from handlers.docx_utils import is_legend_cell_text, is_matrix_header_texts
+
+        first_row_texts = [c.get("text", "") for c in rows[0]["cells"]] if rows and rows[0]["cells"] else []
+        is_legend = bool(first_row_texts) and is_legend_cell_text(first_row_texts[0])
+        is_matrix = is_matrix_header_texts(first_row_texts)
         jc_el = tbl_elem.find(f".//{wtag('tblPr')}/{wtag('jc')}")
         tbl_alignment = "CENTER" if (is_matrix or is_legend) else (jc_el.get(wtag("val"), "LEFT").upper() if jc_el is not None else "LEFT")
         return {

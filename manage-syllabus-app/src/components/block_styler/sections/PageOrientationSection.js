@@ -34,11 +34,14 @@ export const PageOrientationSection = ({
           ) : (
             <FileOutlined className="text-blue-600" />
           )}
-          Hướng trang DOCX
+          Hướng trang giấy
         </span>
         <span className="text-[11px] text-gray-500">
-          {effectiveLandscape ? "A4 Ngang" : "A4 Dọc"}
+          {effectiveLandscape ? "Khổ ngang (A4)" : "Khổ dọc (A4)"}
         </span>
+      </div>
+      <div className="text-[11px] text-gray-500 leading-snug">
+        Chọn khổ ngang khi bảng có nhiều cột để nội dung hiển thị rộng rãi, không bị ép chữ.
       </div>
 
       <div className="grid grid-cols-3 gap-2 w-full">

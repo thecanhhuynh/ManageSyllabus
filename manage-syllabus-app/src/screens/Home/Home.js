@@ -8,7 +8,7 @@ import {
   Modal,
   Table,
 } from "antd";
-import {useContext, useEffect, useState} from "react";
+import {useEffect, useState} from "react";
 import {authApis, endpoints} from "../../config/Apis";
 import {
   SearchOutlined,
@@ -16,19 +16,65 @@ import {
   FileWordOutlined,
   FilePdfOutlined,
   CheckCircleOutlined,
+  SafetyCertificateOutlined,
+  SettingOutlined,
+  FileTextOutlined,
+  UserOutlined,
 } from "@ant-design/icons";
 import MySpinner from "../../components/common/LoadingSpinner";
 import LazySelect from "../../components/common/LazySelect";
 import StatusTag from "../../components/common/StatusTag";
+import DashboardHeader from "../../components/common/DashboardHeader";
 import {useNavigate} from "react-router-dom";
-import {MyUserContext} from "../../config/contexts/MyContext";
+import {useAuth} from "../../config/contexts/MyContext";
 import SignatureService from "../../services/signatureService";
 import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
 import {exportSyllabusFile} from "../../utils/exportFileHelper";
 import CleanInput from "../../components/common/CleanInput";
 
+const buildHomeQuickStats = (programs, activeTab, tabCache) => {
+  if (!programs || programs.length === 0) return [];
+  const stats = [`${programs.length} chương trình đào tạo`];
+  const activeProgram = programs.find((p) => String(p.id) === String(activeTab));
+  const activeCache = activeTab ? tabCache[String(activeTab)] : null;
+  if (activeProgram && typeof activeCache?.total === "number") {
+    stats.push(`${activeCache.total} đề cương (${activeProgram.name})`);
+  }
+  return stats;
+};
+
+const resolveHomePrimaryAction = (auth, nav) => {
+  if (auth.isAdmin) {
+    return {
+      label: "Quản trị hệ thống",
+      icon: <SettingOutlined />,
+      onClick: () => nav("/admin"),
+    };
+  }
+  if (auth.isSpecialist) {
+    return {
+      label: "Thiết kế biểu mẫu",
+      icon: <FileTextOutlined />,
+      onClick: () => nav("/specialist"),
+    };
+  }
+  if (auth.isFacultyLeader) {
+    return {
+      label: "Phê duyệt đề cương",
+      icon: <SafetyCertificateOutlined />,
+      onClick: () => nav("/approvals"),
+    };
+  }
+  return {
+    label: "Hồ sơ & Chữ ký",
+    icon: <UserOutlined />,
+    onClick: () => nav("/profile"),
+  };
+};
+
 const Home = () => {
-  const [user] = useContext(MyUserContext);
+  const auth = useAuth();
+  const {user} = auth;
   const [exportingKey, setExportingKey] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [quickApproveModal, setQuickApproveModal] = useState({
@@ -295,7 +341,7 @@ const Home = () => {
         const code = record.subject_code || record.subject?.code;
         return (
           <span className="text-[#1890ff] font-semibold whitespace-nowrap">
-            {code || "N/A"}
+            {code || "Chưa có"}
           </span>
         );
       },
@@ -334,7 +380,7 @@ const Home = () => {
           record.lecturer_name ||
           (record.lecturer?.last_name
             ? `${record.lecturer.last_name} ${record.lecturer.first_name}`.trim()
-            : "N/A");
+            : "Chưa phân công");
         return (
           <div style={{minWidth: 150, wordBreak: "normal"}}>
             <div className="text-[#374151] font-medium">{lecName}</div>
@@ -449,7 +495,7 @@ const Home = () => {
                 <Tooltip
                   title={
                     isApproved
-                      ? "Tải xuống file Word (.docx)"
+                      ? "Tải xuống tệp Word"
                       : "Đề cương chưa được phê duyệt"
                   }
                 >
@@ -474,7 +520,7 @@ const Home = () => {
                 <Tooltip
                   title={
                     isApproved
-                      ? "Tải xuống file PDF (.pdf)"
+                      ? "Tải xuống tệp PDF"
                       : "Đề cương chưa được phê duyệt"
                   }
                 >
@@ -508,15 +554,11 @@ const Home = () => {
 
   return (
     <div className="w-full pb-8">
-      <div className="mb-[20px]">
-        <h1 className="text-[22px] font-bold text-[#1f2937] m-0">
-          Quản lý Đề cương Môn học
-        </h1>
-        <p className="text-[13px] text-[#6b7280] mt-1 mb-0">
-          Tra cứu, biên soạn, phê duyệt và xuất file DOCX đề cương theo chương
-          trình đào tạo
-        </p>
-      </div>
+      <DashboardHeader
+        className="mb-[20px]"
+        stats={buildHomeQuickStats(programs, activeTab, tabCache)}
+        primaryAction={resolveHomePrimaryAction(auth, nav)}
+      />
 
       <div className="ms-home-filter-bar flex flex-wrap items-center gap-3 mb-[20px]">
         <div className="flex-1 min-w-[260px]">
@@ -663,8 +705,8 @@ const Home = () => {
             }}
           >
             Chữ ký cá nhân trong hồ sơ của bạn ({user?.last_name}{" "}
-            {user?.first_name}) sẽ được tự động đóng dấu vào bảng chữ ký ở chân
-            trang khi xuất file Word.
+            {user?.first_name}) sẽ được tự động đóng dấu vào khung chữ ký ở chân
+            trang khi xuất tệp Word.
           </div>
         </div>
       </Modal>

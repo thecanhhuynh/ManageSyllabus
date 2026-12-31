@@ -1,59 +1,28 @@
-from docx import Document
-from handlers.renderers.base_sub_renderer import BaseSubRenderer
+from handlers.docx_utils import ReferenceCode
+from handlers.renderers.base_table_sub_renderer import BaseTableSubRenderer
 
 
-class CreditSubRenderer(BaseSubRenderer):
+class CreditSubRenderer(BaseTableSubRenderer):
+    supported_codes = {ReferenceCode.CREDIT}
+    table_headers = [
+        "Tổng số/Total",
+        "Lý thuyết/Theory",
+        "Thực hành/Practice",
+        "Số giờ tự học/Self-study",
+    ]
+    require_reference_type = True
+    initial_rows = 2
+    expected_ref_type = dict
 
-    def can_render(self, sub_section: dict) -> bool:
-        if not isinstance(sub_section, dict):
-            return False
-        if sub_section.get("type") != "reference":
-            return False
-        code = (sub_section.get("code") or "").strip().lower()
-        return code == "credit"
+    def _matches_table_header(self, first_row_lower: str) -> bool:
+        return "tổng số" in first_row_lower or "total" in first_row_lower
 
-    def render(self, doc: Document, sub_section: dict, context: dict) -> None:
-        if not sub_section:
-            return
-
-        ref_data = sub_section.get("reference_data")
-        if not isinstance(ref_data, dict):
-            return
-
-        th = int(ref_data.get("number_theory") or 0)
-        pr = int(ref_data.get("number_practice") or 0)
-        st = int(ref_data.get("hour_self_study") or 0)
-        tot = th + pr
-
-        self._populate_table(doc, str(tot), str(th), str(pr), str(st))
-
-    def _populate_table(self, doc: Document, tot: str, th: str, pr: str, st: str) -> None:
-        vals = [tot, th, pr, st]
-        for table in doc.tables:
-            if len(table.rows) < 2:
-                continue
-            first_row = " ".join(c.text.strip() for c in table.rows[0].cells).lower()
-            if "tổng số" in first_row or "total" in first_row:
-                self._fill_row(table.rows[1], vals)
-                return
-
-        table = self._create_table(doc)
-        self._fill_row(table.rows[1], vals)
-
-    @staticmethod
-    def _create_table(doc: Document):
-        table = doc.add_table(rows=2, cols=4)
-        table.style = "Table Grid"
-        headers = ["Tổng số/Total", "Lý thuyết/Theory", "Thực hành/Practice", "Số giờ tự học/Self-study"]
-        for idx, h in enumerate(headers):
-            cell = table.rows[0].cells[idx]
-            cell.text = h
-            if cell.paragraphs and cell.paragraphs[0].runs:
-                cell.paragraphs[0].runs[0].bold = True
-        return table
-
-    @staticmethod
-    def _fill_row(row, vals: list) -> None:
+    def _populate_rows(self, table, ref_data: dict) -> None:
+        theory = int(ref_data.get("number_theory") or 0)
+        practice = int(ref_data.get("number_practice") or 0)
+        self_study = int(ref_data.get("hour_self_study") or 0)
+        vals = [str(theory + practice), str(theory), str(practice), str(self_study)]
+        row = table.rows[1]
         for idx, val in enumerate(vals):
             if idx < len(row.cells):
-                row.cells[idx].text = str(val)
+                row.cells[idx].text = val

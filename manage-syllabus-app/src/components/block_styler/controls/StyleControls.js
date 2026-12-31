@@ -166,10 +166,15 @@ export const ParagraphLayoutControls = ({
       neutralEmpty={neutralEmpty}
     />
     {showKeepWithNext && (
-      <div className="pt-2 border-t border-gray-200 flex items-center justify-between gap-2">
-        <span className="text-xs text-gray-700">
-          Giữ tiêu đề đi liền nội dung bên dưới (keepNext)
-        </span>
+      <div className="pt-2 border-t border-gray-200 flex items-start justify-between gap-2">
+        <div className="flex flex-col">
+          <span className="text-xs text-gray-700 font-medium">
+            Giữ tiêu đề đi liền với nội dung bên dưới
+          </span>
+          <span className="text-[11px] text-gray-400">
+            Tránh rớt tiêu đề đứng lẻ ở cuối trang khi xuất bản Word
+          </span>
+        </div>
         <Switch
           size="small"
           checked={style.keep_with_next !== false}

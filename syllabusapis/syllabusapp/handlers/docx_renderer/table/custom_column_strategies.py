@@ -140,18 +140,19 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
 
     @staticmethod
     def detect_header_count(table) -> int:
-        for idx, row in enumerate(table.rows):
-            cell_0_text = row.cells[0].text.strip() if row.cells else ""
-            if "(1)" in cell_0_text:
-                return idx + 1
-        return 4 if len(table.rows) >= 4 else 1
+        from handlers.renderers.complex.schedule.schedule_helpers import (
+            detect_schedule_header_count,
+        )
+
+        return detect_schedule_header_count(table, default=4 if len(table.rows) >= 4 else 1)
 
     @staticmethod
     def has_total_row(table) -> bool:
-        if len(table.rows) < 2:
-            return False
-        last_text = table.rows[-1].cells[0].text.strip().lower()
-        return "tổng cộng" in last_text or "total" in last_text
+        from handlers.renderers.complex.schedule.schedule_helpers import (
+            has_schedule_total_row,
+        )
+
+        return has_schedule_total_row(table, min_rows=2)
 
     @classmethod
     def style_custom_cells(cls, table, header_count: int, has_total: bool) -> None:
@@ -257,17 +258,10 @@ class NestedColumnStrategy(CustomColumnStrategy):
 
     @staticmethod
     def merge_column_by_groups(table, col_idx: int, groups: list[tuple[int, int]]) -> None:
+        from handlers.docx_utils import merge_column_cells
+
         for start_row, end_row in groups:
-            if end_row <= start_row:
-                continue
-            start_cell = table.cell(start_row, col_idx)
-            end_cell = table.cell(end_row, col_idx)
-            for r in range(start_row + 1, end_row + 1):
-                table.cell(r, col_idx).text = ""
-            start_cell.merge(end_cell)
-            while len(start_cell.paragraphs) > 1 and not start_cell.paragraphs[-1].text.strip():
-                p_el = start_cell.paragraphs[-1]._p
-                p_el.getparent().remove(p_el)
+            merge_column_cells(table, col_idx, start_row, end_row)
 
 
 class HorizontalColumnStrategy(CustomColumnStrategy):

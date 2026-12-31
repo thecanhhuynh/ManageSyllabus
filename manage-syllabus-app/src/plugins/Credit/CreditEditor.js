@@ -1,36 +1,44 @@
 import React from "react";
-import {Form, InputNumber, Row, Col, Input, Tag} from "antd";
+import {Form, InputNumber, Row, Col, Tag} from "antd";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
 import {WarningAlert} from "../../components/common";
+import {
+  COLUMN_TYPE_META,
+  getColumnTypeLabel,
+} from "../../components/block_styler/config/blockStyleConstants";
+import {
+  useCustomColumns,
+  CustomColumnField,
+  resolveCustomFieldValue,
+} from "../custom_columns";
 
 const STANDARD_FIELDS = [
   {
     key: "credit_total",
-    fallbackLabel: "Tổng số/Total",
+    fallbackLabel: "Tổng số tín chỉ",
     isComputed: true,
   },
   {
     key: "number_theory",
-    fallbackLabel: "Lý thuyết/Theory",
+    fallbackLabel: "Lý thuyết",
     isComputed: false,
     min: 0,
   },
   {
     key: "number_practice",
-    fallbackLabel: "Thực hành/Practice",
+    fallbackLabel: "Thực hành",
     isComputed: false,
     min: 0,
   },
   {
     key: "hour_self_study",
-    fallbackLabel: "Số giờ tự học/Self-study",
+    fallbackLabel: "Số giờ tự học",
     isComputed: false,
     min: 0,
   },
 ];
 
 const EMPTY_OBJECT = {};
-const EMPTY_ARRAY = [];
 
 const CreditEditor = ({item}) => {
   const creditData = useSyllabusStore(
@@ -39,16 +47,13 @@ const CreditEditor = ({item}) => {
   const updateLocalBlock = useSyllabusStore((state) => state.updateLocalBlock);
   const labelOverrides =
     useSyllabusStore((state) => state.labelOverrides) || EMPTY_OBJECT;
-  const customColumns = useSyllabusStore((state) => state.customColumns) || EMPTY_ARRAY;
-  const customValues = useSyllabusStore((state) => state.customValues) || EMPTY_OBJECT;
-  const updateCustomValue = useSyllabusStore(
-    (state) => state.updateCustomValue,
-  );
+  const {
+    columns: creditCustomCols,
+    customValues,
+    updateCustomValue,
+  } = useCustomColumns("credit");
 
   const creditLabels = labelOverrides.credit || {};
-  const creditCustomCols = customColumns.filter(
-    (col) => col.table_code === "credit" && col.is_active !== false,
-  );
 
   const totalCredits =
     Number(creditData.number_theory ?? 0) +
@@ -114,8 +119,10 @@ const CreditEditor = ({item}) => {
   };
 
   const renderCustomField = (col) => {
-    const val = customValues[col.id] ?? col.default_value ?? "";
-    const isNumber = col.column_type === "int" || col.column_type === "decimal";
+    const val = resolveCustomFieldValue(customValues, col);
+    const colLabel = col.column_label || col.label || "";
+    const meta = COLUMN_TYPE_META[String(col.column_type || "text").toLowerCase()];
+    const isNumber = Boolean(meta?.isNumeric);
 
     return (
       <Col xs={24} md={12} key={col.id || col.column_key}>
@@ -123,39 +130,28 @@ const CreditEditor = ({item}) => {
           <div className="flex items-center justify-between gap-1 mb-1.5">
             <span
               className="text-xs font-semibold text-gray-700 truncate"
-              title={col.column_label}
+              title={colLabel}
             >
-              {col.column_label}
+              {colLabel}
             </span>
             <Tag
               color={isNumber ? "blue" : "default"}
               className="text-[10px] m-0 px-1.5 py-0 leading-tight flex-shrink-0"
             >
-              {col.column_type === "int"
-                ? "Số nguyên"
-                : col.column_type === "decimal"
-                  ? "Thập phân"
-                  : "Đoạn văn"}
+              {getColumnTypeLabel(col.column_type)}
             </Tag>
           </div>
           <div>
-            {isNumber ? (
-              <InputNumber
-                className="w-full text-sm"
-                size="small"
-                placeholder={`Nhập ${col.column_label.toLowerCase()}...`}
-                value={val !== "" ? Number(val) : undefined}
-                onChange={(numVal) => updateCustomValue(col.id, numVal ?? 0)}
-              />
-            ) : (
-              <Input.TextArea
-                autoSize={{minRows: 2, maxRows: 4}}
-                className="w-full text-xs text-gray-700 rounded-md"
-                placeholder={`Nhập ${col.column_label.toLowerCase()}...`}
-                value={val}
-                onChange={(e) => updateCustomValue(col.id, e.target.value)}
-              />
-            )}
+            <CustomColumnField
+              column={col}
+              value={val}
+              multiline
+              size="small"
+              autoSize={{minRows: 2, maxRows: 4}}
+              placeholder={`Nhập ${colLabel.toLowerCase()}...`}
+              className={isNumber ? "w-full text-sm" : "w-full text-xs text-gray-700 rounded-md"}
+              onChange={(nextVal) => updateCustomValue(col.id, nextVal)}
+            />
           </div>
         </div>
       </Col>

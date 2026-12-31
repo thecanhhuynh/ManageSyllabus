@@ -322,9 +322,9 @@ const UserManagement = () => {
   };
 
   const roleTags = {
-    admin: <Tag color="magenta">Admin</Tag>,
-    specialist: <Tag color="purple">Specialist</Tag>,
-    user: <Tag color="blue">Giảng viên / User</Tag>,
+    admin: <Tag color="magenta">Quản trị viên</Tag>,
+    specialist: <Tag color="purple">Chuyên viên đào tạo</Tag>,
+    user: <Tag color="blue">Giảng viên</Tag>,
   };
 
   const columns = [
@@ -351,7 +351,7 @@ const UserManagement = () => {
       ),
     },
     {
-      title: "Email",
+      title: "Thư điện tử",
       dataIndex: "email",
       key: "email",
       width: 180,
@@ -490,7 +490,7 @@ const UserManagement = () => {
       <Row gutter={[16, 16]} className="mb-4">
         <Col xs={24} sm={10} md={10}>
           <CleanInput
-            placeholder="Tìm kiếm theo tên, username, email..."
+            placeholder="Tìm kiếm theo họ tên, tên đăng nhập, thư điện tử..."
             prefix={<SearchOutlined className="text-gray-400" />}
             allowClear
             value={filters.q}
@@ -505,9 +505,9 @@ const UserManagement = () => {
             value={filters.user_role || undefined}
             onChange={(val) => handleFilterChange("user_role", val || "")}
           >
-            <Option value="admin">Admin</Option>
-            <Option value="specialist">Specialist</Option>
-            <Option value="user">Giảng viên / User</Option>
+            <Option value="admin">Quản trị viên</Option>
+            <Option value="specialist">Chuyên viên đào tạo</Option>
+            <Option value="user">Giảng viên</Option>
           </Select>
         </Col>
         <Col xs={12} sm={7} md={7}>
@@ -564,11 +564,11 @@ const UserManagement = () => {
           </Row>
 
           <Form.Item
-            label="Email"
+            label="Thư điện tử"
             name="email"
-            rules={[{type: "email", message: "Định dạng email không hợp lệ"}]}
+            rules={[{type: "email", message: "Định dạng thư điện tử không hợp lệ"}]}
           >
-            <CleanInput placeholder="user@university.edu.vn" />
+            <CleanInput placeholder="nguyenvanan@ou.edu.vn" />
           </Form.Item>
 
           <Form.Item
@@ -577,9 +577,9 @@ const UserManagement = () => {
             rules={[{required: true, message: "Vui lòng chọn vai trò"}]}
           >
             <Select>
-              <Option value="admin">Admin</Option>
-              <Option value="specialist">Specialist</Option>
-              <Option value="user">Giảng viên / User</Option>
+              <Option value="admin">Quản trị viên</Option>
+              <Option value="specialist">Chuyên viên đào tạo</Option>
+              <Option value="user">Giảng viên</Option>
             </Select>
           </Form.Item>
 

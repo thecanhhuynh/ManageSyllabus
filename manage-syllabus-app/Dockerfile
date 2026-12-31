@@ -3,7 +3,8 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 
 COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile
+RUN --mount=type=cache,target=/usr/local/share/.cache/yarn \
+    yarn install --frozen-lockfile --network-timeout 600000 --network-concurrency 4
 
 ARG REACT_APP_BASE_URL=http://localhost:8000
 ARG REACT_APP_SPRING_API_URL=http://localhost:8080/api

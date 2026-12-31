@@ -321,7 +321,7 @@ const User = () => {
       file.type === "image/jpg" ||
       file.type === "image/webp";
     if (!isImage) {
-      message.error("Vui lòng chọn tệp ảnh hợp lệ (PNG, JPG, WEBP)!");
+      message.error("Vui lòng chọn tệp hình ảnh hợp lệ!");
       return false;
     }
     if (file.size / 1024 / 1024 > 5) {
@@ -469,17 +469,17 @@ const User = () => {
               name="email"
               label={
                 <span className="text-[13px] font-semibold text-[#1f2937]">
-                  Email
+                  Thư điện tử
                 </span>
               }
               rules={[
-                { required: true, type: "email", message: "Email không hợp lệ!" },
+                { required: true, type: "email", message: "Địa chỉ thư điện tử không hợp lệ!" },
               ]}
               className="mb-3"
             >
               <CleanInput
                 className="h-10 rounded-[8px]"
-                placeholder="example@ou.edu.vn"
+                placeholder="nguyenvanan@ou.edu.vn"
               />
             </Form.Item>
 
@@ -545,11 +545,11 @@ const User = () => {
           <div className="mt-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
               <div className="text-[13px] font-bold text-[#1f2937]">
-                Chữ ký điện tử (Chèn tự động vào bảng ký duyệt DOCX)
+                Chữ ký điện tử (tự động chèn vào khung chữ ký bản Word)
               </div>
               {signatureUrl ? (
                 <div className="text-[12px] font-medium text-[#16a34a] mt-1">
-                  Đã lưu chữ ký số PNG trong suốt
+                  Đã lưu chữ ký điện tử nền trong suốt
                 </div>
               ) : (
                 <div className="text-[12px] text-[#6b7280] mt-1">
@@ -565,8 +565,8 @@ const User = () => {
                   className="h-9 px-4 rounded-[8px] font-medium border-[#1890ff] text-[#1890ff]"
                 >
                   {signatureUrl
-                    ? "Vẽ lại chữ ký (SignaturePad)"
-                    : "Thiết lập chữ ký (SignaturePad)"}
+                    ? "Vẽ lại chữ ký"
+                    : "Thiết lập chữ ký"}
                 </Button>
                 <Button
                   type="primary"

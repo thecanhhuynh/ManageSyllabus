@@ -357,7 +357,7 @@ const FooterFormTab = ({
             <label className="text-[13px] font-semibold text-[#1f2937] whitespace-nowrap">
               Ngày tháng ban hành
             </label>
-            <Tooltip title="Nhấp hoặc kéo thả các mốc [DD], [MM], [YYYY] vào ô nhập để tự động điền ngày duyệt khi xuất DOCX.">
+            <Tooltip title="Nhấp hoặc kéo thả các mốc [DD], [MM], [YYYY] vào ô nhập để tự động điền ngày phê duyệt khi xuất bản Word.">
               <QuestionCircleOutlined className="text-[#9ca3af] hover:text-[#1890ff] text-[13px] cursor-help" />
             </Tooltip>
           </div>
@@ -397,7 +397,7 @@ const FooterFormTab = ({
       <div className="flex flex-col gap-2.5 pt-3 border-t border-[#e2e8f0]">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[13px] font-semibold text-[#1f2937]">
-            {`Cấu hình Footer`}
+            {`Khối chữ ký cuối trang`}
           </span>
           {columns.length < 4 && (
             <Button
@@ -484,14 +484,14 @@ const FooterFormTab = ({
               </Radio.Group>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] text-[#374151]">Định dạng:</span>
+              <span className="text-[12px] text-[#374151]">Kiểu hiển thị:</span>
               <Radio.Group
                 size="small"
                 value={pageNumber.format}
                 onChange={(e) => updatePageNumber("format", e.target.value)}
               >
-                <Radio.Button value="plain">Số đơn (2)</Radio.Button>
-                <Radio.Button value="page_of_total">Trang X / Y</Radio.Button>
+                <Radio.Button value="plain">Chỉ hiện số trang (2)</Radio.Button>
+                <Radio.Button value="page_of_total">Hiện tổng trang (Trang 2/5)</Radio.Button>
               </Radio.Group>
             </div>
             <div className="flex items-center justify-between gap-2">

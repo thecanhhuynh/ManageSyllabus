@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, act, waitFor } from "@testing-library/react";
 import { message } from "antd";
 import MainSectionForm from "../MainSectionForm";
 import { useSyllabusStore } from "../../../store/useSyllabusStore";
@@ -58,11 +58,18 @@ describe("MainSectionForm", () => {
     jest.restoreAllMocks();
   });
 
-  it("hides save button when syllabus is approved", () => {
+  it("blocks submit when syllabus is approved", async () => {
     setupStore({});
-    render(<MainSectionForm syllabusId={5} mainSection={mainSection} isApproved />);
+    const formRef = React.createRef();
+    render(<MainSectionForm ref={formRef} syllabusId={5} mainSection={mainSection} isApproved />);
 
-    expect(screen.queryByRole("button", { name: /lưu thay đổi/i })).toBeNull();
+    act(() => {
+      formRef.current.submit();
+    });
+
+    await waitFor(() => {
+      expect(message.warning).toHaveBeenCalled();
+    });
     expect(mockPatch).not.toHaveBeenCalled();
   });
 
@@ -74,9 +81,12 @@ describe("MainSectionForm", () => {
         data: { id: 202, code: "SEC_OTHER", main_section_id: 20, content: "Other" },
       },
     });
-    render(<MainSectionForm syllabusId={5} mainSection={mainSection} />);
+    const formRef = React.createRef();
+    render(<MainSectionForm ref={formRef} syllabusId={5} mainSection={mainSection} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /lưu thay đổi/i }));
+    act(() => {
+      formRef.current.submit();
+    });
 
     await waitFor(() => {
       expect(message.info).toHaveBeenCalled();
@@ -101,8 +111,11 @@ describe("MainSectionForm", () => {
       { "7_row1": "CustomVal" },
     );
 
-    render(<MainSectionForm syllabusId={5} mainSection={mainSection} />);
-    fireEvent.click(screen.getByRole("button"));
+    const formRef = React.createRef();
+    render(<MainSectionForm ref={formRef} syllabusId={5} mainSection={mainSection} />);
+    act(() => {
+      formRef.current.submit();
+    });
 
     await waitFor(() => {
       expect(mockPatch).toHaveBeenCalledWith("/syllabuses/5/", {
@@ -128,9 +141,12 @@ describe("MainSectionForm", () => {
         },
       },
     });
-    render(<MainSectionForm syllabusId={5} mainSection={mainSection} />);
+    const formRef = React.createRef();
+    render(<MainSectionForm ref={formRef} syllabusId={5} mainSection={mainSection} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /lưu thay đổi/i }));
+    act(() => {
+      formRef.current.submit();
+    });
 
     await waitFor(() => {
       expect(message.error).toHaveBeenCalledWith(expect.stringContaining("100%"));
@@ -151,9 +167,12 @@ describe("MainSectionForm", () => {
         },
       },
     });
-    render(<MainSectionForm syllabusId={5} mainSection={mainSection} />);
+    const formRef = React.createRef();
+    render(<MainSectionForm ref={formRef} syllabusId={5} mainSection={mainSection} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /lưu thay đổi/i }));
+    act(() => {
+      formRef.current.submit();
+    });
 
     await waitFor(() => {
       expect(message.error).toHaveBeenCalledWith(expect.stringContaining("0% đến 100%"));
@@ -179,9 +198,12 @@ describe("MainSectionForm", () => {
         },
       },
     });
-    render(<MainSectionForm syllabusId={5} mainSection={mainSection} />);
+    const formRef = React.createRef();
+    render(<MainSectionForm ref={formRef} syllabusId={5} mainSection={mainSection} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /lưu thay đổi/i }));
+    act(() => {
+      formRef.current.submit();
+    });
 
     await waitFor(() => {
       expect(message.error).toHaveBeenCalledWith(expect.stringContaining("Buổi 2"));
@@ -205,9 +227,12 @@ describe("MainSectionForm", () => {
         },
       },
     });
-    render(<MainSectionForm syllabusId={5} mainSection={mainSection} />);
+    const formRef = React.createRef();
+    render(<MainSectionForm ref={formRef} syllabusId={5} mainSection={mainSection} />);
 
-    fireEvent.click(screen.getByRole("button"));
+    act(() => {
+      formRef.current.submit();
+    });
 
     await waitFor(() => {
       expect(mockPatch).toHaveBeenCalledTimes(1);

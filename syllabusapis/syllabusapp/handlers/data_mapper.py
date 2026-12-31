@@ -138,67 +138,12 @@ def _extract_assessments_sub(ref_data, context: dict) -> None:
 
     context["ASSESSMENTS"] = ass_list
 
-def _format_schedule_clos(clos) -> str:
-    if not clos:
-        return ""
-    parts = []
-    for idx, c in enumerate(clos):
-        if isinstance(c, dict):
-            val = c.get("position") or c.get("name") or c.get("id") or (idx + 1)
-            parts.append(str(val))
-        elif isinstance(c, (int, str)):
-            parts.append(str(c))
-    return "\n".join(parts)
-
-def _format_schedule_assessments(assessments) -> str:
-    if not assessments:
-        return ""
-    parts = []
-    for a in assessments:
-        if isinstance(a, dict):
-            name = a.get("name") or a.get("code") or (f"A{a.get('id')}" if a.get("id") else "")
-            if name:
-                parts.append(name.strip())
-        elif isinstance(a, str):
-            parts.append(a.strip())
-    return "\n".join(parts)
-
-def _format_schedule_materials(materials) -> str:
-    if not materials:
-        return ""
-    parts = []
-    for idx, m in enumerate(materials):
-        if isinstance(m, dict):
-            name = m.get("order") or m.get("position") or (idx + 1)
-            parts.append(f"[{name}]")
-        elif isinstance(m, (int, str)):
-            s = str(m).strip()
-            parts.append(s if s.startswith("[") else f"[{s}]")
-    return "".join(parts)
-
-def _expand_schedule_group(item: dict) -> list[dict]:
-    sessions = item.get("teaching_sessions")
-    if not isinstance(sessions, list):
-        return [item]
-    group_obj = item.get("schedule_group")
-    expanded = []
-    for session in sessions:
-        if not isinstance(session, dict):
-            continue
-        session_copy = dict(session)
-        if group_obj and "schedule_group" not in session_copy:
-            session_copy["schedule_group"] = group_obj
-        expanded.append(session_copy)
-    return expanded
-
-
-def _flatten_schedule_items(ref_data: list) -> list[dict]:
-    flat_items = []
-    for item in ref_data:
-        if not isinstance(item, dict):
-            continue
-        flat_items.extend(_expand_schedule_group(item))
-    return flat_items
+from handlers.renderers.complex.schedule.schedule_helpers import (
+    flatten_schedule_items as _flatten_schedule_items,
+    format_schedule_assessments as _format_schedule_assessments,
+    format_schedule_clos as _format_schedule_clos,
+    format_schedule_materials as _format_schedule_materials,
+)
 
 
 def _extract_schedule_sub(ref_data, context: dict) -> None:

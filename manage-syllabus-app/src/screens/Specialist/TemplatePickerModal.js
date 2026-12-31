@@ -6,15 +6,15 @@ import StatusTag from "../../components/common/StatusTag";
 
 const MODE_CONFIG = {
   studio: {
-    title: "Chọn biểu mẫu để mở Template Studio",
-    subtitle: "Chọn một biểu mẫu đề cương bên dưới để bắt đầu thiết kế cấu trúc và định dạng block.",
-    confirmText: "Mở Studio",
+    title: "Chọn mẫu đề cương để thiết kế bố cục",
+    subtitle: "Chọn một mẫu đề cương bên dưới để sắp xếp phần lớn, mục con và định dạng văn bản.",
+    confirmText: "Mở trình thiết kế",
     buildPath: (id) => `/specialist/templates/${id}/builder`,
   },
   header_footer: {
-    title: "Chọn biểu mẫu để cấu hình Header, Footer & Chữ ký",
-    subtitle: "Chọn biểu mẫu cần tùy chỉnh logo trường, tiêu ngữ, khung phụ lục và chữ ký cuối trang.",
-    confirmText: "Mở cấu hình",
+    title: "Chọn mẫu đề cương để thiết lập Đầu trang, Chân trang & Chữ ký",
+    subtitle: "Chọn mẫu cần tùy chỉnh biểu trưng trường, quốc hiệu, khung số phụ lục và khối chữ ký cuối trang.",
+    confirmText: "Mở thiết lập",
     buildPath: (id) => `/specialist/templates/${id}/builder?openHeaderFooter=1`,
   },
 };

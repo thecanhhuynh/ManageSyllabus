@@ -2,42 +2,30 @@ from docx import Document
 from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Cm
-from handlers.renderers.base_sub_renderer import BaseSubRenderer
+
+from handlers.docx_utils import ReferenceCode, merge_column_cells
+from handlers.renderers.base_table_sub_renderer import BaseTableSubRenderer
 
 
-class AssessmentSubRenderer(BaseSubRenderer):
-    def can_render(self, sub_section: dict) -> bool:
-        if not isinstance(sub_section, dict):
-            return False
-        code = (sub_section.get("code") or "").strip().lower()
-        return code in {"assessment_method", "assessment_methods"}
+class AssessmentSubRenderer(BaseTableSubRenderer):
+    supported_codes = {ReferenceCode.ASSESSMENT_METHOD, "assessment_methods"}
+    table_headers = [
+        "Thành phần đánh giá/Type of assessment",
+        "Bài đánh giá\nAssessment methods",
+        "Thời điểm\nAssessment time",
+        "CĐR môn học/CLOs",
+        "Tỷ lệ %\nWeight %",
+    ]
 
-    def render(self, doc: Document, sub_section: dict, context: dict) -> None:
-        table = self._find_assessment_table(doc)
-        if not table:
-            table = self._create_table(doc)
+    def _matches_table_header(self, first_row_lower: str) -> bool:
+        return "thành phần đánh giá" in first_row_lower and "bài đánh giá" in first_row_lower
 
-        ref_data = sub_section.get("reference_data")
-        if not ref_data or not isinstance(ref_data, list):
-            return
-
-        self._render_items(table, ref_data)
-        self._apply_column_widths(table)
-
-    @staticmethod
-    def _create_table(doc: Document):
-        table = doc.add_table(rows=1, cols=5)
+    def _create_table(self, doc: Document):
+        table = doc.add_table(rows=1, cols=len(self.table_headers))
         table.style = "Table Grid"
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
         table.autofit = False
-        headers = [
-            "Thành phần đánh giá/Type of assessment",
-            "Bài đánh giá\nAssessment methods",
-            "Thời điểm\nAssessment time",
-            "CĐR môn học/CLOs",
-            "Tỷ lệ %\nWeight %",
-        ]
-        for idx, h in enumerate(headers):
+        for idx, h in enumerate(self.table_headers):
             cell = table.rows[0].cells[idx]
             cell.text = h
             if cell.paragraphs:
@@ -48,25 +36,14 @@ class AssessmentSubRenderer(BaseSubRenderer):
                     r.font.name = "Times New Roman"
         return table
 
-    @staticmethod
-    def _find_assessment_table(doc: Document):
-        for table in doc.tables:
-            if not table.rows:
-                continue
-            first_row = " ".join(c.text.strip() for c in table.rows[0].cells).lower()
-            if "thành phần đánh giá" in first_row and "bài đánh giá" in first_row:
-                return table
-        return None
-
-    @classmethod
-    def _render_items(cls, table, ref_data: list) -> None:
-        while len(table.rows) > 1:
-            tr = table.rows[-1]._tr
-            tr.getparent().remove(tr)
-
-        groups = cls._normalize_groups(ref_data)
+    def _populate_rows(self, table, ref_data: list) -> None:
+        self._clear_data_rows(table, keep_rows=1)
+        groups = self._normalize_groups(ref_data)
         for g_idx, group in enumerate(groups, start=1):
-            cls._render_group(table, g_idx, group)
+            self._render_group(table, g_idx, group)
+
+    def _post_render(self, table) -> None:
+        self._apply_column_widths(table)
 
     @classmethod
     def _render_group(cls, table, g_idx: int, group: dict) -> None:
@@ -126,13 +103,9 @@ class AssessmentSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _merge_group_cells(cls, table, start_row: int, end_row: int, group_label: str) -> None:
-        if start_row >= end_row:
+        start_cell = merge_column_cells(table, 0, start_row, end_row)
+        if start_cell is None:
             return
-        start_cell = table.cell(start_row, 0)
-        end_cell = table.cell(end_row, 0)
-        for r in range(start_row + 1, end_row + 1):
-            table.cell(r, 0).text = ""
-        start_cell.merge(end_cell)
         start_cell.text = group_label
         start_cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
         if start_cell.paragraphs:

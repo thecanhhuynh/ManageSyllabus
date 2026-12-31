@@ -14,6 +14,12 @@ import {
 import {PlusOutlined, DeleteOutlined, SearchOutlined} from "@ant-design/icons";
 import TeachingActivityService from "../../services/teachingActivityService";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
+import {
+  useCustomColumns,
+  CustomColumnField,
+  buildCustomValueKey,
+  resolveCustomFieldValue,
+} from "../custom_columns";
 import {WarningAlert, CloTagSelector} from "../../components/common";
 import {DEFAULT_SCHEDULE_ACTIVITIES} from "../../components/block_styler";
 
@@ -232,19 +238,11 @@ const SessionContent = ({
     useSyllabusStore((state) => state.labelOverrides) || EMPTY_OBJECT;
   const scheduleLabels =
     labelOverrides.teaching_sessions || EMPTY_OBJECT;
-  const customColumns =
-    useSyllabusStore((state) => state.customColumns) || EMPTY_ARRAY;
-  const customValues =
-    useSyllabusStore((state) => state.customValues) || EMPTY_OBJECT;
-  const updateCustomValue = useSyllabusStore(
-    (state) => state.updateCustomValue,
-  );
-
-  const scheduleCustomCols = customColumns.filter(
-    (c) =>
-      c.table_code === "teaching_sessions" &&
-      c.is_active !== false,
-  );
+  const {
+    columns: scheduleCustomCols,
+    customValues,
+    updateCustomValue,
+  } = useCustomColumns("teaching_sessions");
   const effectiveActivityTypes =
     activityTypes.length > 0 ? activityTypes : DEFAULT_SCHEDULE_ACTIVITIES;
 
@@ -321,13 +319,13 @@ const SessionContent = ({
         <Row gutter={16}>
           <Col span={8}>
             <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
-              {scheduleLabels.col_clo || "Đáp ứng CLOs"}
+              {scheduleLabels.col_clo || "Chuẩn đầu ra học phần (CLO)"}
             </div>
             <CloTagSelector
               selectedIds={selectedCloIds}
               options={cloOptions}
               disabled={readOnly}
-              placeholder="+ CLO"
+              placeholder="+ Chuẩn đầu ra"
               onChange={(ids) =>
                 handleRelationChange("course_learning_outcomes", ids)
               }
@@ -335,7 +333,7 @@ const SessionContent = ({
           </Col>
           <Col span={8}>
             <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
-              {scheduleLabels.col_assessment || "Đánh giá (Assessments)"}
+              {scheduleLabels.col_assessment || "Bài đánh giá"}
             </div>
             <Select
               mode="multiple"
@@ -373,8 +371,9 @@ const SessionContent = ({
           <Row gutter={16}>
             {scheduleCustomCols.map((col) => {
               const sessionKey = session.session_no || session.id || 0;
-              const scopedKey = `${col.id}_${groupKey}_${sessionKey}`;
-              const val = customValues[scopedKey] ?? col.default_value ?? "";
+              const rowScope = `${groupKey}_${sessionKey}`;
+              const scopedKey = buildCustomValueKey(col.id, rowScope);
+              const val = resolveCustomFieldValue(customValues, col, rowScope, false);
               return (
                 <Col
                   span={Math.max(
@@ -386,12 +385,11 @@ const SessionContent = ({
                   <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
                     {col.column_label}
                   </div>
-                  <Input
-                    placeholder={`Nhập ${col.column_label}...`}
-                    className="w-full rounded-md text-sm font-normal text-gray-700"
+                  <CustomColumnField
+                    column={col}
                     value={val}
                     disabled={readOnly}
-                    onChange={(e) => updateCustomValue(scopedKey, e.target.value)}
+                    onChange={(nextVal) => updateCustomValue(scopedKey, nextVal)}
                   />
                 </Col>
               );

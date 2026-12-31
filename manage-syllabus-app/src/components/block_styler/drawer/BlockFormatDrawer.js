@@ -553,7 +553,7 @@ export const BlockFormatDrawer = ({
       key: "title",
       label: (
         <span className="font-semibold text-gray-800 flex items-center gap-1.5">
-          <PushpinOutlined className="text-blue-600" /> TIÊU ĐỀ (Title)
+          <PushpinOutlined className="text-blue-600" /> TIÊU ĐỀ MỤC CON
         </span>
       ),
       children: (
@@ -570,7 +570,7 @@ export const BlockFormatDrawer = ({
       key: "content",
       label: (
         <span className="font-semibold text-gray-800 flex items-center gap-1.5">
-          <FileTextOutlined className="text-blue-600" /> NỘI DUNG (Content)
+          <FileTextOutlined className="text-blue-600" /> NỘI DUNG TRÌNH BÀY
         </span>
       ),
       children: (
@@ -587,7 +587,7 @@ export const BlockFormatDrawer = ({
       key: "paragraph",
       label: (
         <span className="font-semibold text-gray-800 flex items-center gap-1.5">
-          <AlignLeftOutlined className="text-blue-600" /> CĂN LỀ &amp; KHOẢNG CÁCH (Dùng chung)
+          <AlignLeftOutlined className="text-blue-600" /> CĂN LỀ &amp; GIÃN CÁCH ĐOẠN
         </span>
       ),
       children: (
@@ -713,7 +713,7 @@ export const BlockFormatDrawer = ({
         <div className="px-6 py-4 border-b border-[#e2e8f0] bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h3 className="text-[18px] font-bold text-[#1f2937] m-0 truncate">
-              {`Định dạng Block: ${blockTitle}`}
+              {`Định dạng mục con: ${blockTitle}`}
             </h3>
             <p className="text-[12px] text-[#6b7280] mt-0.5 mb-0">
               Chỉnh sửa định dạng bên trái — xem trước trực tiếp ngay bên phải
@@ -744,7 +744,7 @@ export const BlockFormatDrawer = ({
                 onClick={handlePreview}
                 className="h-9 px-3.5 rounded-[8px] font-medium"
               >
-                Xem trước DOCX
+                Xem trước bản Word
               </Button>
             )}
             <Button
@@ -759,7 +759,7 @@ export const BlockFormatDrawer = ({
               onClick={handleSave}
               className="h-9 px-4 rounded-[8px] font-semibold"
             >
-              Lưu Block
+              Lưu mục con
             </Button>
           </div>
         </div>

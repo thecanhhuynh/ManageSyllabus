@@ -29,11 +29,11 @@ describe("HCMOU Config Controls (12 items)", () => {
       />
     );
 
-    expect(screen.getByText(/Ô đánh dấu hàng ngang/i)).toBeInTheDocument();
-    expect(screen.getByText(/Ô đánh dấu lưới 2 cột/i)).toBeInTheDocument();
+    expect(screen.getByText(/Ô đánh dấu ngang/i)).toBeInTheDocument();
+    expect(screen.getByText(/Ô đánh dấu chia 2 cột/i)).toBeInTheDocument();
     expect(screen.getByText(/Ký hiệu đã chọn:/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText(/Ô đánh dấu lưới 2 cột/i));
+    fireEvent.click(screen.getByText(/Ô đánh dấu chia 2 cột/i));
     expect(setDisplayType).toHaveBeenCalledWith("CHECKBOX_GRID_2COL");
   });
 
@@ -57,15 +57,15 @@ describe("HCMOU Config Controls (12 items)", () => {
       />
     );
 
-    expect(screen.getByText(/Đánh số tiểu mục:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Chống cắt ngang hàng bảng/i)).toBeInTheDocument();
-    expect(screen.getByText(/Lặp tiêu đề bảng khi sang trang/i)).toBeInTheDocument();
-    expect(screen.getByText(/In đậm tiêu đề bảng:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Kẻ ngang trong bảng:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Dòng dẫn mở đầu trên bảng:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Độ rộng cột Ma trận CLO–PLO/i)).toBeInTheDocument();
+    expect(screen.getByText(/Đánh số mục:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Không cắt đôi hàng bảng khi sang trang/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tự động lặp lại dòng tiêu đề bảng ở trang mới/i)).toBeInTheDocument();
+    expect(screen.getByText(/In đậm dòng tiêu đề bảng:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Kiểu đường kẻ ngang trong bảng:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Câu dẫn phía trên bảng:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tỷ lệ độ rộng các cột Ma trận chuẩn đầu ra/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Ẩn số"));
+    fireEvent.click(screen.getByText("Không đánh số"));
     expect(onUpdate).toHaveBeenCalledWith("numbering_mode", "none");
 
     fireEvent.click(screen.getByText("Nét đứt"));

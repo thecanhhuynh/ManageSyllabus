@@ -1,21 +1,23 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { UserOutlined } from "@ant-design/icons";
 import { authApis, endpoints } from "../../config/Apis";
+import DashboardHeader from "../../components/common/DashboardHeader";
 
 const QUICK_ACCESS_GROUPS = [
   {
     title: "Danh mục Học thuật",
-    description: "Khoa, Chuyên ngành, Môn học, CTĐT",
+    description: "Khoa, Chuyên ngành, Môn học, Chương trình đào tạo",
     path: "/admin/faculties",
   },
   {
     title: "Chuẩn đầu ra & Thuộc tính",
-    description: "PLO, Nhóm thuộc tính, Đề cương theo CTĐT",
+    description: "Chuẩn đầu ra chương trình (PLO), Nhóm thuộc tính, Đề cương theo chương trình",
     path: "/admin/programs-learning-outcomes",
   },
   {
     title: "Phân quyền & Tài khoản",
-    description: "Admin, Chuyên viên, Lãnh đạo Khoa, Giảng viên",
+    description: "Quản trị viên, Chuyên viên đào tạo, Lãnh đạo khoa, Giảng viên",
     path: "/admin/users",
   },
 ];
@@ -27,6 +29,14 @@ const extractTotalCount = (settledResult) => {
   if (Array.isArray(data?.results)) return data.results.length;
   if (Array.isArray(data)) return data.length;
   return "—";
+};
+
+const buildAdminQuickStats = (stats) => {
+  const items = [];
+  if (typeof stats.faculties === "number") items.push(`${stats.faculties} khoa`);
+  if (typeof stats.subjects === "number") items.push(`${stats.subjects} môn học`);
+  if (typeof stats.users === "number") items.push(`${stats.users} tài khoản`);
+  return items;
 };
 
 const AdminManagement = () => {
@@ -75,14 +85,14 @@ const AdminManagement = () => {
 
   return (
     <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-7 flex flex-col gap-6">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-[22px] font-bold text-[#1f2937] m-0">
-          Bảng điều khiển Quản trị Hệ thống
-        </h1>
-        <p className="text-[14px] text-[#6b7280] m-0">
-          Quản lý tập trung toàn bộ danh mục đào tạo, chương trình, PLO và tài khoản người dùng
-        </p>
-      </div>
+      <DashboardHeader
+        stats={buildAdminQuickStats(stats)}
+        primaryAction={{
+          label: "Quản lý tài khoản",
+          icon: <UserOutlined />,
+          onClick: () => navigate("/admin/users"),
+        }}
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-[20px]">
         {kpiCards.map((item) => (

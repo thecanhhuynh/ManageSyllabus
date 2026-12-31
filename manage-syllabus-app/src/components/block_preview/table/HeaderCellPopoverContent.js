@@ -1,7 +1,8 @@
 import React from "react";
 import { Input, Button, Tag, Tooltip } from "antd";
 import { UndoOutlined } from "@ant-design/icons";
-import { ALIGN_KEYS, ALIGN_ICONS } from "./CellAlignmentPopover";
+import { ALIGN_KEYS, ALIGN_ICONS, ALIGN_LABELS } from "./CellAlignmentPopover";
+import { COLUMN_TYPE_LABELS } from "../../block_styler/config/blockStyleConstants";
 
 export const HeaderCellPopoverContent = ({
   colMeta,
@@ -22,7 +23,7 @@ export const HeaderCellPopoverContent = ({
           </span>
           {colMeta.isCustom ? (
             <Tag color="cyan" className="text-[9px] m-0 leading-tight">
-              Tùy biến ({colMeta.column_type || "text"})
+              Cột thêm ({COLUMN_TYPE_LABELS[colMeta.column_type] || "Văn bản"})
             </Tag>
           ) : colMeta.isModified ? (
             <Tag color="blue" className="text-[9px] m-0 leading-tight">
@@ -52,7 +53,7 @@ export const HeaderCellPopoverContent = ({
 
       <div>
         <label className="text-[11px] font-semibold text-gray-700 block mb-1">
-          Tên cột hiển thị (Đồng bộ Word &amp; Giao diện):
+          Tùy chỉnh tên tiêu đề cột (đồng bộ Word &amp; giao diện):
         </label>
         <Input
           size="small"
@@ -78,7 +79,7 @@ export const HeaderCellPopoverContent = ({
         </span>
         <div className="flex items-center gap-1">
           {ALIGN_KEYS.map((align) => (
-            <Tooltip key={align} title={`Căn ${align}`}>
+            <Tooltip key={align} title={`Căn ${ALIGN_LABELS[align]}`}>
               <Button
                 size="small"
                 type={currentAlign === align ? "primary" : "default"}

@@ -120,14 +120,14 @@ const SortableMainSectionCard = ({
                 Đã định dạng
               </span>
             )}
-            <Tooltip title="Định dạng tiêu đề Phần lớn (Font, Cỡ chữ, Căn lề, Giãn dòng)">
+            <Tooltip title="Định dạng tiêu đề phần lớn (phông chữ, cỡ chữ, căn lề, giãn dòng)">
               <Button
                 size="small"
                 icon={<FormatPainterOutlined />}
                 onClick={() => onOpenSectionStyleDrawer(section)}
                 className="h-8 px-3 rounded-[8px] font-medium bg-[#f1f5f9] text-[#374151] border-transparent hover:text-[#1890ff]"
               >
-                Định dạng mục
+                Định dạng phần lớn
               </Button>
             </Tooltip>
 
@@ -137,7 +137,7 @@ const SortableMainSectionCard = ({
               onClick={() => onOpenAddSubModal(section.id)}
               className="h-8 px-3 rounded-[8px] font-medium bg-[#eff6ff] text-[#1890ff] border-[#93c5fd] hover:bg-[#1890ff] hover:text-white"
             >
-              Tiểu mục
+              Mục con
             </Button>
 
             {!hasProtectedBlock && (
@@ -169,7 +169,7 @@ const SortableMainSectionCard = ({
           >
             {subs.length === 0 ? (
               <div className="p-4 text-center text-[13px] text-[#9ca3af] border border-dashed border-[#cbd5e1] rounded-[8px] bg-[#f8fafc]">
-                Chưa có tiểu mục nào trong phần này. Nhấn &ldquo;+ Tiểu mục&rdquo; để thêm.
+                Chưa có mục con nào trong phần này. Nhấn &ldquo;+ Mục con&rdquo; để thêm.
               </div>
             ) : (
               subs.map((sub) => {

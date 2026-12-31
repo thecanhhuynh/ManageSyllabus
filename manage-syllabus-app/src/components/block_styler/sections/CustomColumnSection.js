@@ -5,6 +5,7 @@ import { WarningAlert } from "../../common";
 import {
   TABLE_DEFAULT_COLUMNS,
   SCHEDULE_PRESETS,
+  COLUMN_TYPE_LABELS,
 } from "../config/blockStyleConstants";
 
 const CustomColumnItem = ({
@@ -49,7 +50,7 @@ const CustomColumnItem = ({
           {colTitle}
         </span>
         <Tag color={col.is_draft ? "orange" : "blue"} className="mr-0 text-[10px]">
-          {col.is_draft ? "Draft" : col.column_type || "text"}
+          {col.is_draft ? "Chưa lưu" : (COLUMN_TYPE_LABELS[col.column_type] || "Văn bản")}
         </Tag>
         {levelTag}
         {col.default_value && (
@@ -71,11 +72,11 @@ const CustomColumnItem = ({
           />
         </Tooltip>
         <Popconfirm
-          title={col.is_draft ? "Xóa cột draft?" : "Xóa cột đã lưu?"}
+          title={col.is_draft ? "Xóa cột chưa lưu?" : "Xóa cột đã lưu?"}
           description={
             col.is_draft
-              ? "Cột draft sẽ bị xóa khỏi UI."
-              : "Cột sẽ bị ẩn (soft delete) khỏi tất cả block dùng bảng này."
+              ? "Cột chưa lưu này sẽ bị gỡ khỏi danh sách."
+              : "Cột này sẽ được ẩn khỏi tất cả các bảng dùng biểu mẫu này."
           }
           onConfirm={() => onDelete(col)}
           okText="Xóa"
@@ -120,8 +121,8 @@ export const CustomColumnSection = ({
       {isScheduleTable && (
         <WarningAlert
           className="mb-3"
-          message="Khổ A4 Ngang (Landscape)"
-          description="Cột tùy biến sẽ tự động được áp dụng đồng bộ cho tất cả các ca học (Sáng, Chiều/Tối, Thực hành)."
+          message="Trang khổ ngang (A4)"
+          description="Cột tùy biến sẽ tự động được áp dụng đồng bộ cho tất cả các nhóm lịch học."
         />
       )}
 

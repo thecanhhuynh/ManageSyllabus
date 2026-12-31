@@ -38,7 +38,9 @@ class SelectionManager:
         if cfg.get("indent_left") is not None:
             title_style.setdefault("indent_left", cfg.get("indent_left"))
 
-        heading = cls._format_heading(block.name, sub_position)
+        is_unnumbered = str(cfg.get("numbering_mode") or "auto").strip().lower() == "none"
+        effective_pos = None if is_unnumbered else sub_position
+        heading = cls._format_heading(block.name, effective_pos)
         StyleManager._render_heading(doc, heading, named_styles, title_style)
 
         options, selected_norm = cls._resolve_options(block, sub_sections_map, data_context)

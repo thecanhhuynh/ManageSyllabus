@@ -115,10 +115,10 @@ const Login = () => {
             <BookOutlined style={{color: "#ffffff", fontSize: 24}} />
           </div>
           <h2 className="text-2xl font-bold text-white m-0 mb-3">
-            ManageSyllabus HCMOU
+            Quản lý Đề cương Môn học
           </h2>
           <p className="text-sm text-blue-50 leading-relaxed m-0">
-            Hệ thống thiết kế biểu mẫu, biên soạn, phê duyệt và xuất file DOCX đề cương môn học chuẩn Đại học Mở TP.HCM.
+            Hệ thống thiết kế biểu mẫu, biên soạn, phê duyệt và xuất tệp Word đề cương môn học chuẩn Trường Đại học Mở TP. Hồ Chí Minh.
           </p>
         </div>
 
@@ -151,7 +151,7 @@ const Login = () => {
               Đăng nhập hệ thống
             </Title>
             <span className="text-xs text-gray-500 mt-1">
-              Sử dụng tài khoản Giảng viên, Chuyên viên hoặc Admin
+              Sử dụng tài khoản Giảng viên, Chuyên viên đào tạo hoặc Quản trị viên
             </span>
           </div>
 
@@ -173,7 +173,7 @@ const Login = () => {
                     letterSpacing: "0.5px",
                   }}
                 >
-                  USERNAME
+                  TÊN ĐĂNG NHẬP
                 </span>
               }
               rules={[
@@ -196,7 +196,7 @@ const Login = () => {
                 prefix={
                   <UserOutlined style={{color: "#9ca3af", marginRight: 8}} />
                 }
-                placeholder="Enter your username"
+                placeholder="Nhập tên đăng nhập"
                 style={{borderRadius: 8, fontSize: 14}}
               />
             </Form.Item>
@@ -212,7 +212,7 @@ const Login = () => {
                     letterSpacing: "0.5px",
                   }}
                 >
-                  PASSWORD
+                  MẬT KHẨU
                 </span>
               }
               rules={[

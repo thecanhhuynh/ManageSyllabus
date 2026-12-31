@@ -156,6 +156,32 @@ class HcmouConfigFeaturesTest(TestCase):
         self.assertIn("x   Trực tiếp/FTF", row_texts[0])
         self.assertIn("☐   Trực tuyến/Online", row_texts[1])
 
+    def test_7b_selection_checkbox_respects_numbering_mode_none(self):
+        block = SimpleNamespace(
+            block_type="selection",
+            code="teaching_methods",
+            name="Phương thức giảng dạy",
+            sub_section_id=None,
+            style_config={},
+            config={
+                "code": "teaching_methods",
+                "display_type": "CHECKBOX_HORIZONTAL",
+                "numbering_mode": "none",
+            },
+        )
+        doc = Document()
+        sub_map = {"teaching_methods": {"selected_values": [{"name_value": "Trực tiếp/FTF"}]}}
+        orig_loader = SelectionManager._load_group_options
+        SelectionManager._load_group_options = staticmethod(
+            lambda *args, **kwargs: ["Trực tiếp/FTF", "Trực tuyến/Online"]
+        )
+        try:
+            SelectionManager.render(doc, block, {}, sub_map, {}, sub_position=4)
+        finally:
+            SelectionManager._load_group_options = orig_loader
+
+        self.assertEqual(doc.paragraphs[0].text, "Phương thức giảng dạy:")
+
     def test_8_numbering_mode_none_does_not_increment_counter(self):
         b1 = SimpleNamespace(code="B1", config={"code": "subject_name_vi", "numbering_mode": "auto"})
         b2 = SimpleNamespace(code="B2", config={"code": "subject_code", "numbering_mode": "none"})

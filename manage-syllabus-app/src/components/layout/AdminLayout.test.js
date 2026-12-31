@@ -14,7 +14,7 @@ describe("AdminLayout", () => {
     );
 
     expect(screen.getByText("Quản trị hệ thống")).toBeInTheDocument();
-    expect(screen.getByText("Tổng quan (Dashboard)")).toBeInTheDocument();
+    expect(screen.getByText("Bảng điều khiển")).toBeInTheDocument();
     expect(screen.getByText("Nội dung Khoa")).toBeInTheDocument();
 
     const activeLink = screen.getByRole("link", { name: /Quản lý Khoa/i });

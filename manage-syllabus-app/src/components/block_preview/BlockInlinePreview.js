@@ -135,7 +135,7 @@ const BlockInlinePreview = ({
   if (!blockId || !templateId) {
     return (
       <div className="text-gray-400 text-center py-4 text-sm">
-        Chưa chọn block để xem trước.
+        Chưa chọn mục con để xem trước.
       </div>
     );
   }

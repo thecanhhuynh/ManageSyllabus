@@ -2,7 +2,7 @@ import React from "react";
 import {Popover, Tag, Tooltip} from "antd";
 import {EditOutlined} from "@ant-design/icons";
 import ParagraphRenderer from "../ParagraphRenderer";
-import {CellAlignPopoverContent} from "./CellAlignmentPopover";
+import {CellAlignPopoverContent, ALIGN_LABELS} from "./CellAlignmentPopover";
 import {HeaderCellPopoverContent} from "./HeaderCellPopoverContent";
 import {
   getCellWidth,
@@ -160,7 +160,9 @@ const StandardCellWrapper = ({
         Ô Hàng {ri === 0 ? "Tiêu đề" : ri}, Cột {ci + 1}
       </span>
       {currentAlign && (
-        <Tag className="mr-0 text-[10px] font-mono">{currentAlign}</Tag>
+        <Tag className="mr-0 text-[10px]">
+          Căn {ALIGN_LABELS[currentAlign] || currentAlign}
+        </Tag>
       )}
     </div>
   );
@@ -455,7 +457,7 @@ export const InteractiveTableCell = ({
         onClosePopover={onClosePopover}
       />
       {canResizeRight && (
-        <Tooltip title="Kéo viền để tăng/giảm độ rộng cột">
+        <Tooltip title="Kéo viền để chỉnh tỷ lệ độ rộng các cột">
           <div
             data-testid={`col-resizer-${ri}-${effectiveCi}`}
             onClick={(e) => e.stopPropagation()}

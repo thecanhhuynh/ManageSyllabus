@@ -66,10 +66,10 @@ const HeaderFormTab = ({
 
   const logoAlignHint =
     header.logo_alignment === "CENTER"
-      ? "Logo sẽ đặt ở giữa, phía trên dòng tiêu ngữ."
+      ? "Biểu trưng sẽ đặt ở giữa, phía trên dòng tiêu ngữ."
       : header.logo_alignment === "RIGHT"
-      ? "Logo sẽ đặt bên phải dòng tiêu ngữ."
-      : "Logo sẽ đặt bên trái dòng tiêu ngữ.";
+      ? "Biểu trưng sẽ đặt bên phải dòng tiêu ngữ."
+      : "Biểu trưng sẽ đặt bên trái dòng tiêu ngữ.";
 
   return (
     <div className="flex flex-col gap-4">
@@ -116,10 +116,10 @@ const HeaderFormTab = ({
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
           <span className="text-[13px] font-semibold text-[#1f2937]">
-            Khung Phụ lục
+            Khung số Phụ lục góc trên phải
           </span>
           <div className="flex items-center gap-2">
-            <span className="text-[12px] text-[#6b7280]">Hiển thị hộp</span>
+            <span className="text-[12px] text-[#6b7280]">Hiển thị khung</span>
             <Switch
               size="small"
               checked={header.show_appendix_box !== false}
@@ -156,12 +156,12 @@ const HeaderFormTab = ({
       <div className="pt-4 border-t border-[#e2e8f0] flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <span className="text-[13px] font-semibold text-[#1f2937]">
-            Logo đơn vị
+            Biểu trưng đơn vị
           </span>
           <Tooltip title={logoAlignHint} placement="left">
             <button
               type="button"
-              aria-label="Hướng dẫn vị trí logo"
+              aria-label="Hướng dẫn vị trí biểu trưng"
               className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-[#cbd5e1] bg-white text-[#64748b] hover:text-[#1890ff] hover:border-[#1890ff] cursor-pointer transition-colors"
             >
               <QuestionCircleOutlined className="text-[12px]" />
@@ -174,11 +174,11 @@ const HeaderFormTab = ({
             <div className="flex items-center gap-3 px-3 py-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px]">
               <img
                 src={getMediaUrl(header.logo_url)}
-                alt="Template Logo"
+                alt="Biểu trưng đơn vị"
                 style={{ maxHeight: 48, maxWidth: 110, objectFit: "contain" }}
               />
               <Popconfirm
-                title="Xóa logo này?"
+                title="Xóa biểu trưng này?"
                 onConfirm={onDeleteLogo}
                 okText="Xóa"
                 cancelText="Hủy"
@@ -205,7 +205,7 @@ const HeaderFormTab = ({
                 loading={uploadingLogo}
                 className="h-9 rounded-[8px] font-medium"
               >
-                Tải lên ảnh Logo (PNG/JPG ≤ 5MB)
+                Tải lên ảnh biểu trưng (tối đa 5MB)
               </Button>
             </Upload>
           )}
@@ -214,7 +214,7 @@ const HeaderFormTab = ({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="text-[12px] font-medium text-[#6b7280] block mb-1">
-              Độ rộng logo (pt)
+              Độ rộng biểu trưng (pt)
             </label>
             <InputNumber
               className="w-full rounded-[8px]"
@@ -228,7 +228,7 @@ const HeaderFormTab = ({
           </div>
           <div>
             <label className="text-[12px] font-medium text-[#6b7280] block mb-1">
-              Căn lề logo
+              Căn lề biểu trưng
             </label>
             <div className="grid grid-cols-3 gap-2 w-full">
               {LOGO_ALIGN_OPTIONS.map((opt) => {

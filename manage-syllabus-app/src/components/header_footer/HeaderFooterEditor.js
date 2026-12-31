@@ -90,7 +90,7 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
   const handleUploadLogo = async (file) => {
     const isImage = file.type.startsWith("image/");
     if (!isImage) {
-      message.error("Chỉ chấp nhận tệp hình ảnh (PNG, JPG, WEBP)!");
+      message.error("Chỉ chấp nhận tệp hình ảnh hợp lệ!");
       return false;
     }
     const isLt5M = file.size / 1024 / 1024 <= 5;
@@ -104,10 +104,10 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
       const res = await HeaderFooterService.uploadLogo(templateId, file);
       if (res?.logo_url) {
         setHeader((prev) => ({ ...prev, logo_url: res.logo_url }));
-        message.success("Tải lên logo thành công!");
+        message.success("Tải lên biểu trưng thành công!");
       }
     } catch (err) {
-      message.error(getApiErrorMessage(err, "Tải lên logo thất bại"));
+      message.error(getApiErrorMessage(err, "Tải lên biểu trưng thất bại"));
     } finally {
       setUploadingLogo(false);
     }
@@ -119,9 +119,9 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
       setUploadingLogo(true);
       await HeaderFooterService.deleteLogo(templateId);
       setHeader((prev) => ({ ...prev, logo_url: null }));
-      message.success("Đã xóa logo");
+      message.success("Đã xóa biểu trưng");
     } catch (err) {
-      message.error(getApiErrorMessage(err, "Xóa logo thất bại"));
+      message.error(getApiErrorMessage(err, "Xóa biểu trưng thất bại"));
     } finally {
       setUploadingLogo(false);
     }
@@ -131,7 +131,7 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
     <div className="bg-white flex flex-col h-full overflow-hidden rounded-[12px]">
       <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-4 border-b border-[#e2e8f0] bg-white select-none">
         <h3 className="text-[20px] font-bold text-[#1f2937] m-0">
-          Chỉnh sửa Header, Footer &amp; Bảng chữ ký
+          Đầu trang, Chân trang &amp; Khối chữ ký
         </h3>
 
         <Space size="small">
@@ -184,7 +184,7 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
                     : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
                 }`}
               >
-                Đầu trang (Header)
+                Đầu trang &amp; Quốc hiệu
               </button>
               <button
                 type="button"
@@ -195,7 +195,7 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
                     : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
                 }`}
               >
-                Chân trang &amp; Chữ ký (Footer)
+                Chân trang, Số trang &amp; Chữ ký
               </button>
             </div>
 

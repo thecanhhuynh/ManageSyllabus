@@ -1,28 +1,26 @@
 import React from "react";
 import {Input} from "antd";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
+import {
+  useCustomColumns,
+  CustomColumnField,
+  resolveCustomFieldValue,
+} from "../custom_columns";
 
 const EMPTY_OBJECT = {};
-const EMPTY_ARRAY = [];
 
 const LecturerInfoEditor = ({item}) => {
   const labelOverrides =
     useSyllabusStore((state) => state.labelOverrides) || EMPTY_OBJECT;
   const labels = labelOverrides.lecturer_info || EMPTY_OBJECT;
-  const customColumns =
-    useSyllabusStore((state) => state.customColumns) || EMPTY_ARRAY;
-  const customValues =
-    useSyllabusStore((state) => state.customValues) || EMPTY_OBJECT;
-  const updateCustomValue = useSyllabusStore(
-    (state) => state.updateCustomValue,
-  );
+  const {
+    columns: lecturerCustomCols,
+    customValues,
+    updateCustomValue,
+  } = useCustomColumns("lecturer_info");
   const lecturerData = useSyllabusStore(
     (state) =>
       state.localBlocks[item.code]?.data?.reference_data || EMPTY_OBJECT,
-  );
-
-  const lecturerCustomCols = customColumns.filter(
-    (col) => col.table_code === "lecturer_info" && col.is_active !== false,
   );
 
   const lecturerFields = [
@@ -41,7 +39,7 @@ const LecturerInfoEditor = ({item}) => {
     },
     {
       key: "email",
-      label: labels.col_email || "Email",
+      label: labels.col_email || "Thư điện tử",
       minWidth: "min-w-[200px]",
     },
     {
@@ -111,17 +109,16 @@ const LecturerInfoEditor = ({item}) => {
               </td>
             ))}
             {lecturerCustomCols.map((col) => {
-              const colLabel = col.column_label || col.label || "";
-              const val = customValues[col.id] ?? col.default_value ?? "";
+              const val = resolveCustomFieldValue(customValues, col);
               return (
                 <td
                   key={col.id}
                   className="px-3 py-2 border-r border-[#e2e8f0] last:border-r-0 align-middle min-w-[180px]"
                 >
-                  <Input
-                    placeholder={`Nhập ${colLabel}...`}
+                  <CustomColumnField
+                    column={col}
                     value={val}
-                    onChange={(e) => updateCustomValue(col.id, e.target.value)}
+                    onChange={(nextVal) => updateCustomValue(col.id, nextVal)}
                     className="rounded-md text-[14px] text-[#1f2937]"
                   />
                 </td>

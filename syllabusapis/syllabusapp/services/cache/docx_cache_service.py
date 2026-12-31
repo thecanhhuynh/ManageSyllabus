@@ -1,10 +1,11 @@
 import hashlib
 import json
-import logging
 
 from django.core.cache import cache
 
-logger = logging.getLogger(__name__)
+from services.cache.fail_safe_cache_proxy import FailSafeCacheProxy
+
+_docx_cache = FailSafeCacheProxy(label="DocxCacheService")
 
 DEFAULT_EXPORT_TTL = 900
 DEFAULT_PREVIEW_TTL = 300
@@ -15,16 +16,18 @@ DEFAULT_MAX_PDF_BYTES = 10 * 1024 * 1024
 class DocxCacheService:
 
     @classmethod
-    def build_export_key(cls, syllabus, template) -> str:
+    def _build_format_export_key(cls, fmt: str, syllabus, template) -> str:
         template_sig = cls._build_template_signature(template)
         revision = getattr(syllabus, "revision", 0) or 0
-        return f"docx:export:syl_{syllabus.id}:rev_{revision}:tpl_{template_sig}"
+        return f"{fmt}:export:syl_{syllabus.id}:rev_{revision}:tpl_{template_sig}"
+
+    @classmethod
+    def build_export_key(cls, syllabus, template) -> str:
+        return cls._build_format_export_key("docx", syllabus, template)
 
     @classmethod
     def build_pdf_export_key(cls, syllabus, template) -> str:
-        template_sig = cls._build_template_signature(template)
-        revision = getattr(syllabus, "revision", 0) or 0
-        return f"pdf:export:syl_{syllabus.id}:rev_{revision}:tpl_{template_sig}"
+        return cls._build_format_export_key("pdf", syllabus, template)
 
     @classmethod
     def build_preview_key(cls, template, syllabus, block_layout: dict | None) -> str:
@@ -42,21 +45,17 @@ class DocxCacheService:
 
     @staticmethod
     def _get_typed(key: str, expected_type):
-        try:
-            value = cache.get(key)
-            return value if isinstance(value, expected_type) else None
-        except Exception as err:
-            logger.warning("DocxCacheService get failed (%s): %s", key, err)
-            return None
+        return _docx_cache.get_typed(key, expected_type)
 
     @staticmethod
     def _set_safe(key: str, value, ttl: int) -> bool:
-        try:
-            cache.set(key, value, timeout=ttl)
-            return True
-        except Exception as err:
-            logger.warning("DocxCacheService set failed (%s): %s", key, err)
+        return _docx_cache.set(key, value, timeout=ttl)
+
+    @classmethod
+    def _set_bounded_bytes(cls, key: str, data: bytes, ttl: int, max_bytes: int) -> bool:
+        if not data or len(data) > max_bytes:
             return False
+        return cls._set_safe(key, bytes(data), ttl)
 
     @classmethod
     def get_docx_bytes(cls, key: str) -> bytes | None:
@@ -70,9 +69,7 @@ class DocxCacheService:
         ttl: int = DEFAULT_EXPORT_TTL,
         max_bytes: int = DEFAULT_MAX_DOCX_BYTES,
     ) -> bool:
-        if not data or len(data) > max_bytes:
-            return False
-        return cls._set_safe(key, bytes(data), ttl)
+        return cls._set_bounded_bytes(key, data, ttl, max_bytes)
 
     @classmethod
     def get_pdf_bytes(cls, key: str) -> bytes | None:
@@ -86,9 +83,7 @@ class DocxCacheService:
         ttl: int = DEFAULT_EXPORT_TTL,
         max_bytes: int = DEFAULT_MAX_PDF_BYTES,
     ) -> bool:
-        if not data or len(data) > max_bytes:
-            return False
-        return cls._set_safe(key, bytes(data), ttl)
+        return cls._set_bounded_bytes(key, data, ttl, max_bytes)
 
     @classmethod
     def build_inline_preview_key(

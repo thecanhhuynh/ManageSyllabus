@@ -135,7 +135,7 @@ const SortableActivityRow = ({
               </span>
             </Tooltip>
             <Tag color="geekblue" className="mr-0 text-[10px]">
-              2 cột (HĐ + Giờ)
+              Gồm 2 cột: Hoạt động &amp; Số giờ
             </Tag>
           </div>
         )}
@@ -285,7 +285,7 @@ export const ScheduleActivitySection = ({
       <div className="flex items-center gap-1.5">
         <Input
           size="small"
-          placeholder="Nhập tên hoạt động mới (VD: Thực hành Lab)..."
+          placeholder="Nhập tên hoạt động mới (VD: Thực hành tại phòng máy)..."
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           onPressEnter={(e) => {

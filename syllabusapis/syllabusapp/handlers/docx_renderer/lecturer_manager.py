@@ -1,50 +1,27 @@
-from abc import ABC, abstractmethod
 from docx import Document
 from docx.shared import Inches
+
+from handlers.docx_utils import LIST_BULLET_PREFIXES, resolve_bullet_prefix
 from syllabuses.models import Syllabus, TemplateBlock
-from .table_manager import TableManager
 
-LIST_BULLET_PREFIXES: dict[str, str] = {
-    "bullet": "• ",
-    "dash": "- ",
-    "plus": "+ ",
-    "square": "▪ ",
-    "circle": "◦ ",
-    "arrow": "▸ ",
-    "none": "",
-}
+from .blocks.base_post_render_strategy import BasePostRenderStrategy
 
-
-def resolve_bullet_prefix(bullet_style: str | None, index: int = 1) -> str:
-    key = str(bullet_style or "bullet").lower()
-    if key == "number":
-        return f"{index}. "
-    if key == "alpha_lower":
-        letter = chr(ord("a") + (max(index, 1) - 1) % 26)
-        return f"{letter}. "
-    if key == "alpha_upper":
-        letter = chr(ord("A") + (max(index, 1) - 1) % 26)
-        return f"{letter}. "
-    return LIST_BULLET_PREFIXES.get(key, "• ")
+__all__ = [
+    "LIST_BULLET_PREFIXES",
+    "resolve_bullet_prefix",
+    "LecturerRenderStrategy",
+    "LecturerTableStrategy",
+    "LecturerTextStrategy",
+    "LecturerManager",
+]
 
 
-class LecturerRenderStrategy(ABC):
-
-    @abstractmethod
-    def render(
-        self,
-        doc: Document,
-        sub_section: dict,
-        new_paras: list,
-        new_tables: list,
-        custom_columns: list[dict] | None = None,
-        syllabus: Syllabus | None = None,
-        label_overrides: dict | None = None,
-    ) -> tuple[list, list]:
-        pass
+class LecturerRenderStrategy(BasePostRenderStrategy):
 
     @staticmethod
-    def _extract_lecturer_items(sub_section: dict, label_overrides: dict | None = None) -> list[tuple[str, str]]:
+    def _extract_lecturer_items(
+        sub_section: dict, label_overrides: dict | None = None
+    ) -> list[tuple[str, str]]:
         ref_data = sub_section.get("reference_data") or {}
         first = (ref_data.get("first_name") or "").strip()
         last = (ref_data.get("last_name") or "").strip()
@@ -56,13 +33,6 @@ class LecturerRenderStrategy(ABC):
             (lec_labels.get("email") or "Email", (ref_data.get("email") or "").strip() or "-"),
             (lec_labels.get("room") or "Phòng", (ref_data.get("room") or "").strip() or "-"),
         ]
-
-    @staticmethod
-    def _clear_previous_elements(new_paras: list, new_tables: list) -> None:
-        for t in new_tables:
-            t._element.getparent().remove(t._element)
-        for p in new_paras:
-            p._element.getparent().remove(p._element)
 
 
 class LecturerTableStrategy(LecturerRenderStrategy):
@@ -80,24 +50,23 @@ class LecturerTableStrategy(LecturerRenderStrategy):
         if new_tables:
             return new_paras, new_tables
 
-        for p in new_paras:
-            p._element.getparent().remove(p._element)
+        for para in new_paras:
+            para._element.getparent().remove(para._element)
 
         table = doc.add_table(rows=0, cols=2)
         table.style = "Table Grid"
         table.autofit = False
 
-        rows_data = self._extract_lecturer_items(sub_section, label_overrides)
         col_widths = (Inches(2.275), Inches(4.225))
-        for label, val in rows_data:
+        for label, val in self._extract_lecturer_items(sub_section, label_overrides):
             row = table.add_row()
             row.cells[0].text = label
             row.cells[1].text = val
             row.cells[0].width = col_widths[0]
             row.cells[1].width = col_widths[1]
 
-        for idx, w in enumerate(col_widths):
-            table.columns[idx].width = w
+        for idx, width in enumerate(col_widths):
+            table.columns[idx].width = width
         return [], [table]
 
 
@@ -116,28 +85,17 @@ class LecturerTextStrategy(LecturerRenderStrategy):
         label_bold: bool = True,
     ) -> tuple[list, list]:
         self._clear_previous_elements(new_paras, new_tables)
-
         items = self._extract_lecturer_items(sub_section, label_overrides)
         ref_data = sub_section.get("reference_data") or {}
-        if custom_columns:
-            for col in custom_columns:
-                lbl = col.get("column_label") or col.get("column_key") or "Tùy biến"
-                val = TableManager._resolve_custom_value(
-                    col, syllabus, str(ref_data.get("id") or 1)
-                )
-                items.append((lbl, val))
-
-        created_paras = []
-        for idx, (label, val) in enumerate(items, start=1):
-            p = doc.add_paragraph()
-            prefix = resolve_bullet_prefix(list_bullet, idx)
-            if prefix:
-                p.add_run(prefix)
-            r_label = p.add_run(f"{label}: ")
-            r_label.bold = label_bold
-            p.add_run(str(val))
-            created_paras.append(p)
-        return created_paras, []
+        items.extend(
+            self._extract_custom_items(custom_columns, syllabus, ref_data.get("id"))
+        )
+        return (
+            self._render_bullet_items(
+                doc, items, list_bullet=list_bullet, label_bold=label_bold
+            ),
+            [],
+        )
 
 
 class LecturerManager:

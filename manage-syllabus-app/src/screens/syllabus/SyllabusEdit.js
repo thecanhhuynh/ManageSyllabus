@@ -320,9 +320,9 @@ const SyllabusEdit = () => {
 
         notifyApi.info({
           key: SYNC_NOTIFICATION_KEY,
-          message: "Template đã được cập nhật",
+          message: "Mẫu đề cương đã được cập nhật",
           description:
-            "Chuyên viên vừa thay đổi cấu trúc Template. Vui lòng lưu các dữ liệu đang gõ và làm mới để xem thay đổi.",
+            "Chuyên viên vừa cập nhật bố cục mẫu đề cương. Vui lòng lưu nội dung đang nhập và tải lại để xem thay đổi.",
           btn: (
             <Button
               type="primary"
@@ -454,8 +454,8 @@ const SyllabusEdit = () => {
                   {renderStatusBadge()}
                 </div>
                 <div className="text-[13px] text-[#6b7280] mt-1">
-                  Khoa: {syllabusData.faculty_name || "N/A"} · Giảng viên:{" "}
-                  {syllabusData.lecturer_name || "N/A"}
+                  Khoa: {syllabusData.faculty_name || "Chưa cập nhật"} · Giảng viên:{" "}
+                  {syllabusData.lecturer_name || "Chưa cập nhật"}
                   {isApproved && syllabusData.approved_by_name && (
                     <span>
                       {" "}
@@ -529,7 +529,7 @@ const SyllabusEdit = () => {
                   <Tooltip
                     title={
                       isSelfAuthored && !isAdmin
-                        ? "Bạn là giảng viên biên soạn đề cương này, không thể tự phê duyệt theo quy định BR-04."
+                        ? "Bạn là giảng viên biên soạn đề cương này nên không thể tự phê duyệt."
                         : "Ký duyệt & Ban hành"
                     }
                   >
@@ -628,7 +628,7 @@ const SyllabusEdit = () => {
             >
               Khi phê duyệt, đề cương sẽ được ban hành chính thức. Chữ ký cá
               nhân của Lãnh đạo Khoa ({user?.last_name} {user?.first_name}) sẽ
-              được tự động đóng dấu vào bảng chữ ký ở chân trang khi xuất file
+              được tự động đóng dấu vào khung chữ ký ở chân trang khi xuất tệp
               Word.
             </div>
             {leaderSignature ? (
@@ -666,7 +666,7 @@ const SyllabusEdit = () => {
                 style={{fontSize: 13, color: "#ea580c", fontStyle: "italic"}}
               >
                 ⚠️ Bạn chưa thiết lập chữ ký cá nhân trong trang Thông tin cá
-                nhân. Bạn vẫn có thể phê duyệt, nhưng file Word xuất ra sẽ để
+                nhân. Bạn vẫn có thể phê duyệt, nhưng tệp Word xuất ra sẽ để
                 trống phần chữ ký.
               </div>
             )}

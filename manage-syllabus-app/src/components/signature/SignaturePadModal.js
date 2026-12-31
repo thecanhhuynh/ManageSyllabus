@@ -119,7 +119,7 @@ const SignaturePadModal = ({
       file.type === "image/jpeg" ||
       file.type === "image/jpg";
     if (!isImage) {
-      message.error("Vui lòng chọn tệp ảnh định dạng PNG hoặc JPG!");
+      message.error("Vui lòng chọn tệp hình ảnh hợp lệ!");
       return;
     }
     const isLt2M = file.size / 1024 / 1024 <= 2;
@@ -204,7 +204,7 @@ const SignaturePadModal = ({
                 Nhấp chuột hoặc kéo thả ảnh chữ ký vào đây
               </p>
               <p className="text-[12px] text-[#6b7280] m-0">
-                Hỗ trợ PNG, JPG tối đa 2MB (tự động tách nền và xén viền)
+                Hỗ trợ tệp hình ảnh tối đa 2MB (tự động tách nền và xén viền)
               </p>
             </Upload.Dragger>
           ) : (
@@ -212,7 +212,7 @@ const SignaturePadModal = ({
               <div className="p-4 border border-dashed border-[#16a34a] rounded-[10px] bg-[#f0fdf4] mb-3">
                 <img
                   src={uploadedImage}
-                  alt="Signature Preview"
+                  alt="Xem trước chữ ký"
                   className="max-h-[130px] max-w-full object-contain mx-auto"
                 />
               </div>
@@ -253,7 +253,7 @@ const SignaturePadModal = ({
             <div className="p-4 border border-dashed border-[#16a34a] rounded-[10px] bg-[#f0fdf4]">
               <img
                 src={resolveMediaUrl(savedProfileSig)}
-                alt="Profile Sig"
+                alt="Chữ ký cá nhân"
                 onError={() => setProfileImgError(true)}
                 className="max-h-[120px] max-w-full object-contain mx-auto"
               />
@@ -263,7 +263,7 @@ const SignaturePadModal = ({
             </div>
           ) : (
             <div className="text-[#6b7280] text-[13px] py-6 bg-[#f8fafc] rounded-[10px] border border-[#e2e8f0]">
-              Bạn chưa lưu chữ ký mẫu trong hồ sơ cá nhân. Vui lòng vẽ hoặc tải ảnh ở hai tab bên cạnh.
+              Bạn chưa lưu chữ ký mẫu trong hồ sơ cá nhân. Vui lòng vẽ hoặc tải ảnh ở hai mục bên cạnh.
             </div>
           )}
         </div>

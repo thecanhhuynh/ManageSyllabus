@@ -2,16 +2,16 @@ import React from "react";
 import { Divider, Radio, Switch } from "antd";
 
 export const LIST_BULLET_OPTIONS = [
-  { value: "bullet", label: "•", title: "Chấm tròn đặc (•)" },
+  { value: "bullet", label: "•", title: "Dấu chấm tròn (•)" },
   { value: "dash", label: "-", title: "Gạch đầu dòng (-)" },
   { value: "plus", label: "+", title: "Dấu cộng (+)" },
   { value: "square", label: "▪", title: "Ô vuông nhỏ (▪)" },
   { value: "circle", label: "◦", title: "Chấm tròn rỗng (◦)" },
   { value: "arrow", label: "▸", title: "Mũi tên nhỏ (▸)" },
-  { value: "number", label: "1.", title: "Đánh số thứ tự (1. 2. 3.)" },
-  { value: "alpha_lower", label: "a.", title: "Chữ cái thường (a. b. c.)" },
-  { value: "alpha_upper", label: "A.", title: "Chữ cái hoa (A. B. C.)" },
-  { value: "none", label: "Không", title: "Không dùng ký tự đầu dòng" },
+  { value: "number", label: "1.", title: "Đánh số thứ tự (1, 2, 3)" },
+  { value: "alpha_lower", label: "a.", title: "Danh sách chữ cái (a, b, c)" },
+  { value: "alpha_upper", label: "A.", title: "Danh sách chữ cái hoa (A, B, C)" },
+  { value: "none", label: "Không", title: "Không dùng ký hiệu đầu dòng" },
 ];
 
 const CHECKED_SYMBOL_OPTIONS = [
@@ -54,7 +54,7 @@ export const DisplayTypeSection = ({
   return (
     <div>
       <Divider className="my-3" />
-      <h4 className="text-xs font-bold uppercase text-gray-500 mb-2">Kiểu hiển thị</h4>
+      <h4 className="text-xs font-bold uppercase text-gray-500 mb-2">Kiểu trình bày</h4>
 
       {isSelectionBlock && (
         <div className="flex flex-col gap-2">
@@ -63,9 +63,9 @@ export const DisplayTypeSection = ({
             onChange={(e) => setDisplayType(e.target.value)}
             className="flex flex-col gap-1.5"
           >
-            <Radio value="INLINE_TEXT">Văn bản ngăn cách dấu phẩy (mặc định)</Radio>
-            <Radio value="CHECKBOX_HORIZONTAL">Ô đánh dấu hàng ngang (X / ☐)</Radio>
-            <Radio value="CHECKBOX_GRID_2COL">Ô đánh dấu lưới 2 cột (X / ☐)</Radio>
+            <Radio value="INLINE_TEXT">Liệt kê liền dòng (ngăn cách dấu phẩy)</Radio>
+            <Radio value="CHECKBOX_HORIZONTAL">Ô đánh dấu ngang (☒ / ☐)</Radio>
+            <Radio value="CHECKBOX_GRID_2COL">Ô đánh dấu chia 2 cột</Radio>
           </Radio.Group>
 
           {showCheckboxSymbols && onUpdateAdvanced && (
@@ -109,8 +109,8 @@ export const DisplayTypeSection = ({
 
       {!isSelectionBlock && !isMaterialBlock && (
         <Radio.Group value={displayType} onChange={(e) => setDisplayType(e.target.value)}>
-          <Radio value="TABLE">Bảng</Radio>
-          <Radio value="TEXT">Văn bản</Radio>
+          <Radio value="TABLE">Dạng bảng</Radio>
+          <Radio value="TEXT">Dạng văn bản</Radio>
         </Radio.Group>
       )}
 
@@ -143,7 +143,7 @@ export const DisplayTypeSection = ({
       {showBulletPicker && (
         <div className="mt-3 bg-[#f8fafc] p-3 rounded-[8px] border border-[#e2e8f0]">
           <span className="text-[12px] font-semibold text-[#1f2937] block mb-2">
-            Ký tự đầu dòng:
+            Kiểu danh sách đầu dòng:
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
             {LIST_BULLET_OPTIONS.map((opt) => {

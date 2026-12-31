@@ -92,8 +92,8 @@ const TemplateStudioHeader = ({
         : "Không có thay đổi cần lưu";
     }
     return canSave
-      ? "Lưu và gửi thông báo cập nhật đến các đề cương"
-      : "Không có thay đổi cấu trúc hoặc định dạng cần thông báo";
+      ? "Lưu và cập nhật sang các đề cương đang dùng mẫu"
+      : "Không có thay đổi cấu trúc hoặc định dạng cần cập nhật";
   };
 
   const handleBlur = () => {
@@ -163,7 +163,7 @@ const TemplateStudioHeader = ({
             loading={actionLoading}
             className="h-9 px-4 rounded-[8px] font-medium border-[#e2e8f0] text-[#1f2937]"
           >
-            Xem trước DOCX
+            Xem trước bản Word
           </Button>
 
           <Tooltip title={getSaveTooltipTitle()}>
@@ -226,7 +226,7 @@ const TemplateStudioHeader = ({
                   });
                 }}
               >
-                Ban hành (Publish)
+                Ban hành bố cục
               </Button>
             </Tooltip>
           )}
@@ -248,7 +248,7 @@ const TemplateStudioHeader = ({
             onClick={onOpenHeaderFooterModal}
             className="h-8 px-3.5 rounded-[8px] font-medium bg-[#f1f5f9] text-[#374151] border-transparent hover:border-[#cbd5e1]"
           >
-            Header &amp; Footer
+            Đầu trang &amp; Chân trang
           </Button>
 
           <Button
@@ -256,7 +256,7 @@ const TemplateStudioHeader = ({
             onClick={onOpenBulkSpacingModal}
             className="h-8 px-3.5 rounded-[8px] font-medium bg-[#f1f5f9] text-[#374151] border-transparent hover:border-[#cbd5e1]"
           >
-            Định dạng hàng loạt
+            Định dạng đồng loạt
           </Button>
 
           <Tooltip

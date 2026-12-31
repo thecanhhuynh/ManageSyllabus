@@ -1,13 +1,6 @@
 import React, { useEffect } from "react";
 import { Modal, Form, Input, Select } from "antd";
-
-const COLUMN_TYPE_OPTIONS = [
-  { label: "Văn bản (text)", value: "text" },
-  { label: "Số nguyên (int)", value: "int" },
-  { label: "Số thực (float)", value: "float" },
-  { label: "Đúng / Sai (boolean)", value: "boolean" },
-  { label: "Ngày tháng (date)", value: "date" },
-];
+import { COLUMN_TYPE_OPTIONS } from "../config/blockStyleConstants";
 
 export const CustomColumnModal = ({
   open,
@@ -58,17 +51,17 @@ export const CustomColumnModal = ({
       <Form form={form} layout="vertical" onFinish={handleFinish}>
         <Form.Item
           name="column_label"
-          label="Tên / Nhãn cột"
-          rules={[{ required: true, message: "Vui lòng nhập tên cột" }]}
+          label="Tên tiêu đề cột"
+          rules={[{ required: true, message: "Vui lòng nhập tên tiêu đề cột" }]}
         >
-          <Input placeholder="VD: Số buổi, Ghi chú GV..." />
+          <Input placeholder="VD: Số buổi, Ghi chú giảng viên..." />
         </Form.Item>
         {isNested && (
           <Form.Item
             name="level"
-            label="Tầng áp dụng"
+            label="Cấp áp dụng trong bảng"
             initialValue="root"
-            rules={[{ required: true, message: "Vui lòng chọn tầng áp dụng" }]}
+            rules={[{ required: true, message: "Vui lòng chọn cấp áp dụng" }]}
           >
             <Select options={levelOptions} />
           </Form.Item>

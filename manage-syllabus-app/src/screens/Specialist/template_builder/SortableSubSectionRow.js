@@ -125,8 +125,8 @@ const SortableSubSectionRow = ({
         <Tooltip
           title={
             isPersistedBlock
-              ? "Định dạng Block & Bảng (Font, Size, Cột, Căn lề, Display Type)"
-              : "Định dạng tiểu mục mới (sẽ tự động lưu cấu trúc mẫu)"
+              ? "Định dạng mục con (phông chữ, cỡ chữ, căn lề, kiểu trình bày, tỷ lệ cột)"
+              : "Định dạng mục con mới (hệ thống sẽ tự lưu cấu trúc mẫu)"
           }
         >
           <Button
@@ -142,11 +142,11 @@ const SortableSubSectionRow = ({
         <div className="w-7 flex items-center justify-center shrink-0">
           {canDeleteBlock && (
             <Popconfirm
-              title={isReferenceBlock ? "Gỡ mục hệ thống này?" : "Xóa tiểu mục này?"}
+              title={isReferenceBlock ? "Gỡ mục chuẩn hệ thống này?" : "Xóa mục con này?"}
               description={
                 isReferenceBlock
-                  ? "Bạn có thể thêm lại mục này bất cứ lúc nào qua nút «+ Tiểu mục» (định dạng cũ được giữ nguyên)."
-                  : "Khối này sẽ bị xóa khỏi danh sách tiểu mục của biểu mẫu."
+                  ? "Bạn có thể thêm lại mục này bất cứ lúc nào qua nút «+ Mục con» (định dạng cũ được giữ nguyên)."
+                  : "Mục con này sẽ bị xóa khỏi danh sách của biểu mẫu."
               }
               okText={isReferenceBlock ? "Gỡ" : "Xóa"}
               cancelText="Hủy"

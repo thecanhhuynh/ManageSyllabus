@@ -18,7 +18,7 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { useNavigate } from "react-router-dom";
-import { WarningAlert } from "../../components/common";
+import { DashboardHeader, WarningAlert } from "../../components/common";
 import { useAuth } from "../../config/contexts/MyContext";
 import { authApis, endpoints } from "../../config/Apis";
 import SignatureService from "../../services/signatureService";
@@ -61,6 +61,7 @@ const FacultyApprovals = () => {
   const nav = useNavigate();
 
   const [loading, setLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [syllabuses, setSyllabuses] = useState([]);
   const [searchText, setSearchText] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -107,6 +108,7 @@ const FacultyApprovals = () => {
       });
       const list = res.data?.results || res.data || [];
       setSyllabuses(list);
+      setHasLoaded(true);
     } catch (err) {
       console.error(err);
       message.error("Lỗi khi tải danh sách đề cương của Khoa!");
@@ -331,7 +333,7 @@ const FacultyApprovals = () => {
       width: 115,
       render: (code) => (
         <span className="text-[13px] font-semibold text-[#1890ff]">
-          {code || "N/A"}
+          {code || "Chưa có"}
         </span>
       ),
     },
@@ -367,7 +369,7 @@ const FacultyApprovals = () => {
         const name =
           `${lec?.last_name || ""} ${lec?.first_name || ""}`.trim() ||
           record.lecturer_name ||
-          "N/A";
+          "Chưa phân công";
         return (
           <div>
             <div className="text-[13px] font-medium text-[#374151]">{name}</div>
@@ -441,7 +443,7 @@ const FacultyApprovals = () => {
                 <Tooltip
                   title={
                     !canApprove
-                      ? "Bạn là giảng viên biên soạn đề cương này, không thể tự phê duyệt theo quy định BR-04."
+                      ? "Bạn là giảng viên biên soạn đề cương này nên không thể tự phê duyệt."
                       : "Ký duyệt đề cương"
                   }
                 >
@@ -475,7 +477,7 @@ const FacultyApprovals = () => {
 
             {approved && (
               <>
-                <Tooltip title="Xuất file Word chính thức">
+                <Tooltip title="Xuất tệp Word chính thức">
                   <Button
                     size="small"
                     icon={<FileWordOutlined />}
@@ -483,10 +485,10 @@ const FacultyApprovals = () => {
                     onClick={() => handleExportFile(record, "docx")}
                     className="h-8 px-3 rounded-[8px] font-medium"
                   >
-                    DOCX
+                    Word
                   </Button>
                 </Tooltip>
-                <Tooltip title="Xuất file PDF chính thức">
+                <Tooltip title="Xuất tệp PDF chính thức">
                   <Button
                     size="small"
                     icon={<FilePdfOutlined />}
@@ -532,19 +534,20 @@ const FacultyApprovals = () => {
     );
   }
 
+  const facultyQuickStats = hasLoaded
+    ? [
+        facultyName,
+        `${countSubmitted} đề cương chờ duyệt`,
+        `${countApproved} đã phê duyệt`,
+      ]
+    : [];
+
   return (
     <div className="w-full pb-10">
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-[24px] font-bold text-[#1f2937] m-0 leading-tight">
-            {`Phê duyệt Đề cương ${facultyName}`}
-          </h1>
-          <p className="text-[14px] text-[#6b7280] mt-1 mb-0">
-            Xem xét nội dung, ký điện tử phê duyệt hoặc gửi yêu cầu chỉnh sửa tới Giảng viên
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
+      <DashboardHeader
+        className="mb-6"
+        stats={facultyQuickStats}
+        extraActions={
           <Button
             icon={<ReloadOutlined />}
             onClick={loadSyllabuses}
@@ -553,21 +556,18 @@ const FacultyApprovals = () => {
           >
             Làm mới
           </Button>
-          <Button
-            type="primary"
-            icon={<SafetyCertificateOutlined />}
-            onClick={handleOpenBatchApprove}
-            disabled={batchTargets.length === 0}
-            style={{
-              backgroundColor: batchTargets.length > 0 ? "#16a34a" : undefined,
-              borderColor: batchTargets.length > 0 ? "#16a34a" : undefined,
-            }}
-            className="h-10 px-5 rounded-[8px] font-semibold"
-          >
-            {`Ký duyệt (${batchTargets.length})`}
-          </Button>
-        </div>
-      </div>
+        }
+        primaryAction={{
+          label: `Ký duyệt (${batchTargets.length})`,
+          icon: <SafetyCertificateOutlined />,
+          onClick: handleOpenBatchApprove,
+          disabled: batchTargets.length === 0,
+          style:
+            batchTargets.length > 0
+              ? { backgroundColor: "#16a34a", borderColor: "#16a34a" }
+              : undefined,
+        }}
+      />
 
       <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-4 mb-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -741,7 +741,7 @@ const FacultyApprovals = () => {
 
             <WarningAlert
               message="Lưu ý"
-              description="Sau khi phê duyệt, đề cương sẽ được đóng dấu xác nhận và cho phép xuất file DOCX chính thức kèm chữ ký số của Lãnh đạo Khoa."
+              description="Sau khi phê duyệt, đề cương sẽ được đóng dấu xác nhận và cho phép xuất tệp Word chính thức kèm chữ ký số của Lãnh đạo khoa."
             />
           </div>
         )}
@@ -857,7 +857,7 @@ const FacultyApprovals = () => {
           </div>
           <Input.TextArea
             rows={4}
-            placeholder="Ví dụ: Cần cập nhật lại chuẩn đầu ra CLO 2.1 và bổ sung giáo trình mới..."
+            placeholder="Ví dụ: Cần cập nhật lại chuẩn đầu ra học phần (CLO 2.1) và bổ sung giáo trình mới..."
             value={unapproveModal.reason}
             onChange={(e) =>
               setUnapproveModal((prev) => ({ ...prev, reason: e.target.value }))

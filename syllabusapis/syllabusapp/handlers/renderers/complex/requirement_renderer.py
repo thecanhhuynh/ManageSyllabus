@@ -1,54 +1,16 @@
-from docx import Document
-from handlers.renderers.base_sub_renderer import BaseSubRenderer
+from handlers.docx_utils import ReferenceCode
+from handlers.renderers.base_table_sub_renderer import BaseTableSubRenderer
 
 
-class RequirementSubRenderer(BaseSubRenderer):
+class RequirementSubRenderer(BaseTableSubRenderer):
+    supported_codes = {ReferenceCode.REQUIREMENT_SUBJECT}
+    table_headers = ["STT/No.", "Môn học điều kiện/Requirements", "Mã môn học/Code"]
 
-    def can_render(self, sub_section: dict) -> bool:
-        if not isinstance(sub_section, dict):
-            return False
-        code = (sub_section.get("code") or "").strip().lower()
-        return code == "requirement_subject"
+    def _matches_table_header(self, first_row_lower: str) -> bool:
+        return "môn học điều kiện" in first_row_lower or "requirements" in first_row_lower
 
-    def render(self, doc: Document, sub_section: dict, context: dict) -> None:
-        table = self._find_requirements_table(doc)
-        if not table:
-            table = self._create_table(doc)
-
-        ref_data = sub_section.get("reference_data")
-        if not ref_data or not isinstance(ref_data, list):
-            self._render_empty(table)
-            return
-
-        self._render_items(table, ref_data)
-
-    @staticmethod
-    def _create_table(doc: Document):
-        table = doc.add_table(rows=1, cols=3)
-        table.style = "Table Grid"
-        headers = ["STT/No.", "Môn học điều kiện/Requirements", "Mã môn học/Code"]
-        for idx, h in enumerate(headers):
-            cell = table.rows[0].cells[idx]
-            cell.text = h
-            if cell.paragraphs and cell.paragraphs[0].runs:
-                cell.paragraphs[0].runs[0].bold = True
-        return table
-
-    @staticmethod
-    def _find_requirements_table(doc: Document):
-        for table in doc.tables:
-            if not table.rows:
-                continue
-            first_row = " ".join(c.text.strip() for c in table.rows[0].cells).lower()
-            if "môn học điều kiện" in first_row or "requirements" in first_row:
-                return table
-        return None
-
-    @staticmethod
-    def _render_empty(table) -> None:
-        while len(table.rows) > 2:
-            tr = table.rows[-1]._tr
-            tr.getparent().remove(tr)
+    def _on_empty(self, table) -> None:
+        self._clear_data_rows(table, keep_rows=2)
         if len(table.rows) == 1:
             table.add_row()
         if len(table.rows) >= 2:
@@ -56,13 +18,9 @@ class RequirementSubRenderer(BaseSubRenderer):
             table.rows[1].cells[1].text = "Không có"
             table.rows[1].cells[2].text = ""
 
-    @staticmethod
-    def _render_items(table, items: list) -> None:
-        while len(table.rows) > 1:
-            tr = table.rows[-1]._tr
-            tr.getparent().remove(tr)
-
-        for idx, item in enumerate(items, start=1):
+    def _populate_rows(self, table, ref_data: list) -> None:
+        self._clear_data_rows(table, keep_rows=1)
+        for idx, item in enumerate(ref_data, start=1):
             row = table.add_row()
             name = item.get("subject_name", "")
             code = item.get("subject_code", "")

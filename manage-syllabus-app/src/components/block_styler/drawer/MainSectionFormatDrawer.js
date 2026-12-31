@@ -162,7 +162,7 @@ export const MainSectionFormatDrawer = ({
                 onClick={handlePreview}
                 className="h-9 px-4 rounded-[8px] font-medium"
               >
-                Xem trước DOCX
+                Xem trước bản Word
               </Button>
             )}
             <Button onClick={onClose} className="h-9 px-4 rounded-[8px] font-medium">
@@ -175,7 +175,7 @@ export const MainSectionFormatDrawer = ({
               onClick={handleSave}
               className="h-9 px-4 rounded-[8px] font-medium"
             >
-              Lưu style mục lớn
+              Lưu định dạng phần lớn
             </Button>
           </div>
         </div>
@@ -211,7 +211,7 @@ export const MainSectionFormatDrawer = ({
           }`}
         >
           <div className="text-[13px] font-semibold text-[#1f2937]">
-            Font chữ, Cỡ chữ &amp; Căn lề giãn cách
+            Phông chữ, Cỡ chữ &amp; Giãn cách đoạn
           </div>
           <div className="bg-white p-4 rounded-[10px] border border-[#e2e8f0]">
             <StyleControls
@@ -230,7 +230,7 @@ export const MainSectionFormatDrawer = ({
         >
           <div className="text-[13px] font-semibold text-[#1f2937] mb-3 flex items-center gap-1.5">
             <EyeOutlined className="text-[#1890ff]" />
-            <span>Bản xem trước mục lớn</span>
+            <span>Xem trước tiêu đề phần lớn</span>
           </div>
           <div className="flex-1 overflow-y-auto bg-[#f8fafc] p-4 rounded-[10px] border border-[#e2e8f0] min-h-[280px]">
             <div className="bg-white p-[16px] border border-[#e2e8f0] rounded-[8px]">

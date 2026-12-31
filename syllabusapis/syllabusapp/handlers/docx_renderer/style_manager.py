@@ -114,10 +114,9 @@ class StyleManager:
 
     @staticmethod
     def _is_matrix_table(table) -> bool:
-        if not getattr(table, "rows", None) or not table.rows:
-            return False
-        cells = [c.text.strip().lower() for c in table.rows[0].cells]
-        return len(cells) > 1 and "clos" in cells[0] and any("plo" in c for c in cells[1:])
+        from handlers.docx_utils import is_matrix_table
+
+        return is_matrix_table(table)
 
     @staticmethod
     def _apply_default_table_cell_margins(
@@ -205,7 +204,9 @@ class StyleManager:
         if content_style is None:
             _, content_style = _extract_styles(block.style_config)
 
-        if table.rows and "không đáp ứng" in (table.rows[0].cells[0].text or "").lower():
+        from handlers.docx_utils import is_legend_table
+
+        if is_legend_table(table):
             from handlers.renderers.complex.clo_plo_matrix_renderer import CLOPLOMatrixSubRenderer
             CLOPLOMatrixSubRenderer._format_legend_table(table)
             cls._apply_legend_content_style(table, content_style)
@@ -285,11 +286,11 @@ class StyleManager:
 
     @staticmethod
     def _detect_schedule_header_count(table) -> int:
-        for idx, row in enumerate(table.rows):
-            text = row.cells[0].text.strip() if row.cells else ""
-            if "(1)" in text:
-                return idx + 1
-        return 4
+        from handlers.renderers.complex.schedule.schedule_helpers import (
+            detect_schedule_header_count,
+        )
+
+        return detect_schedule_header_count(table, default=4)
 
     @classmethod
     def _resolve_cell_align(

@@ -1,8 +1,13 @@
 import React, {useState, useEffect, memo} from "react";
-import {Button, Input, Tooltip, message} from "antd";
+import {Button, Tooltip, message} from "antd";
 import {PlusOutlined, BookOutlined, CloseOutlined} from "@ant-design/icons";
 import {AppServices} from "../../services/AppServices";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
+import {
+  useCustomColumns,
+  CustomColumnField,
+  resolveCustomFieldValue,
+} from "../custom_columns";
 import {endpoints} from "../../config/Apis";
 import LazySelect from "../../components/common/LazySelect";
 
@@ -127,13 +132,11 @@ const RequirementSubjectEditor = ({item, basePath}) => {
       state.localBlocks[item.code]?.data?.reference_data || EMPTY_ARRAY,
   );
   const updateLocalBlock = useSyllabusStore((state) => state.updateLocalBlock);
-  const customColumns = useSyllabusStore((state) => state.customColumns) || [];
-  const customValues = useSyllabusStore((state) => state.customValues) || {};
-  const updateCustomValue = useSyllabusStore((state) => state.updateCustomValue);
-
-  const reqCustomCols = customColumns.filter(
-    (col) => col.table_code === "requirement_subject" && col.is_active !== false,
-  );
+  const {
+    columns: reqCustomCols,
+    customValues,
+    updateCustomValue,
+  } = useCustomColumns("requirement_subject");
 
   useEffect(() => {
     const loadTypes = async () => {
@@ -238,17 +241,16 @@ const RequirementSubjectEditor = ({item, basePath}) => {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {reqCustomCols.map((col) => {
-              const val = customValues[col.id] ?? col.default_value ?? "";
+              const val = resolveCustomFieldValue(customValues, col);
               return (
                 <div key={col.id}>
                   <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
                     {col.column_label}
                   </div>
-                  <Input
-                    placeholder={`Nhập ${col.column_label}...`}
-                    className="w-full rounded-md text-sm font-normal text-gray-700"
+                  <CustomColumnField
+                    column={col}
                     value={val}
-                    onChange={(e) => updateCustomValue(col.id, e.target.value)}
+                    onChange={(nextVal) => updateCustomValue(col.id, nextVal)}
                   />
                 </div>
               );

@@ -134,12 +134,9 @@ class ScheduleHeaderBuilder:
 
     @staticmethod
     def build_col_twips(activity_specs: list[dict]) -> list[int]:
-        twips = [850, 2600, 900]
-        for spec in activity_specs:
-            act_w = 2000 if spec.get("category") == "offline" else 1800
-            twips.extend([act_w, 650])
-        twips.extend([1300, 1300])
-        return twips
+        from .schedule_helpers import build_schedule_col_twips
+
+        return build_schedule_col_twips(activity_specs)
 
     @classmethod
     def apply_column_widths(

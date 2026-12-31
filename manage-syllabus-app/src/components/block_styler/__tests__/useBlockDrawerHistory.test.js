@@ -182,6 +182,7 @@ describe('useBlockDrawerHistory', () => {
 
     expect(result.current.titleStyle).toEqual({ bold: true });
     expect(result.current.canRedo).toBe(true);
+    expect(message.info).not.toHaveBeenCalled();
   });
 
   test('handleRedo restores undone titleStyle snapshot', () => {
@@ -216,6 +217,7 @@ describe('useBlockDrawerHistory', () => {
     });
 
     expect(result.current.titleStyle).toEqual({ bold: false });
+    expect(message.info).not.toHaveBeenCalled();
   });
 
   test('Ctrl+Z and Ctrl+Y only trigger when drawer isOpen=true', () => {

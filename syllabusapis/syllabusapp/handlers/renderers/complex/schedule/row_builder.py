@@ -2,17 +2,20 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 from handlers.activity_utils import build_schedule_activity_specs, extract_session_activity
 from .header_builder import style_schedule_cell
+from .schedule_helpers import (
+    detect_schedule_header_count,
+    format_schedule_assessments,
+    format_schedule_clos,
+    format_schedule_materials,
+    has_schedule_total_row,
+)
 
 
 class ScheduleRowBuilder:
 
     @staticmethod
     def detect_header_count(table) -> int:
-        for idx, row in enumerate(table.rows):
-            cell_0_text = row.cells[0].text.strip() if row.cells else ""
-            if cell_0_text == "(1)" or "(1)" in cell_0_text:
-                return idx + 1
-        return 1
+        return detect_schedule_header_count(table, default=1)
 
     @staticmethod
     def format_number(val) -> str:
@@ -28,70 +31,17 @@ class ScheduleRowBuilder:
 
     @staticmethod
     def format_clos_text(clos) -> str:
-        if not clos:
-            return ""
-        if isinstance(clos, str):
-            return clos
-        parts = []
-        for idx, c in enumerate(clos):
-            if isinstance(c, dict):
-                pos = c.get("position") or c.get("name") or c.get("id") or (idx + 1)
-                parts.append(str(pos))
-            elif isinstance(c, (int, str)):
-                parts.append(str(c))
-        return "\n".join(parts)
+        return format_schedule_clos(clos)
 
     @staticmethod
     def format_assessments_text(assessments) -> str:
-        if not assessments:
-            return ""
-        if isinstance(assessments, str):
-            return assessments
-        parts = []
-        for a in assessments:
-            if isinstance(a, dict):
-                name = a.get("name") or a.get("code") or (f"A{a.get('id')}" if a.get("id") else "")
-                if name:
-                    parts.append(name.strip())
-            elif isinstance(a, str):
-                parts.append(a.strip())
-        return "\n".join(parts)
-
-    @staticmethod
-    def _resolve_material_index(item, idx: int, index_map: dict[str, int] | None) -> str:
-        lookup = index_map or {}
-        if isinstance(item, dict):
-            mat_id = item.get("id")
-            if mat_id is not None and f"id:{mat_id}" in lookup:
-                return f"[{lookup[f'id:{mat_id}']}]"
-            mat_name = (item.get("name") or "").strip().lower()
-            if mat_name and f"name:{mat_name}" in lookup:
-                return f"[{lookup[f'name:{mat_name}']}]"
-            fallback = item.get("order") or item.get("position") or (idx + 1)
-            return f"[{fallback}]"
-        raw = str(item).strip()
-        if f"id:{raw}" in lookup:
-            return f"[{lookup[f'id:{raw}']}]"
-        if f"name:{raw.lower()}" in lookup:
-            return f"[{lookup[f'name:{raw.lower()}']}]"
-        return raw if raw.startswith("[") else f"[{raw}]"
+        return format_schedule_assessments(assessments)
 
     @classmethod
     def format_materials_text(
         cls, materials, material_index_map: dict[str, int] | None = None
     ) -> str:
-        if not materials:
-            return ""
-        if isinstance(materials, str):
-            return materials
-        parts = []
-        for idx, m in enumerate(materials):
-            if not isinstance(m, (dict, int, str)):
-                continue
-            token = cls._resolve_material_index(m, idx, material_index_map)
-            if token not in parts:
-                parts.append(token)
-        return "".join(parts)
+        return format_schedule_materials(materials, material_index_map=material_index_map)
 
     @staticmethod
     def resolve_session_col_alignment(col_idx: int, act_count: int):
@@ -147,10 +97,7 @@ class ScheduleRowBuilder:
 
     @staticmethod
     def detach_total_row(table, header_count: int):
-        if len(table.rows) <= header_count:
-            return None
-        last_cell = table.rows[-1].cells[0].text.strip().lower()
-        if "tổng cộng" not in last_cell and "total" not in last_cell:
+        if not has_schedule_total_row(table, min_rows=header_count + 1):
             return None
         total_tr = table.rows[-1]._tr
         total_tr.getparent().remove(total_tr)

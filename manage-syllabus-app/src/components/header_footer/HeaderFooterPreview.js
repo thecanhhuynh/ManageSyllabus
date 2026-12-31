@@ -101,7 +101,7 @@ const HeaderFooterPreview = ({
     const logoElement = header.logo_url ? (
       <img
         src={getMediaUrl(header.logo_url)}
-        alt="Logo"
+        alt="Biểu trưng"
         style={{
           width: `${logoWidthPt}pt`,
           maxWidth: 160,
@@ -310,15 +310,15 @@ const HeaderFooterPreview = ({
             {viewMode === "all"
               ? "Mẫu A4 toàn trang"
               : viewMode === "header"
-                ? "Khung Header"
-                : "Khung Footer"}
+                ? "Phần đầu trang"
+                : "Phần chân trang"}
           </Tag>
         </div>
 
         <div className="flex items-center gap-2">
           {[
-            {key: "header", label: "Header", icon: <BankOutlined />},
-            {key: "footer", label: "Footer", icon: <EditOutlined />},
+            {key: "header", label: "Đầu trang", icon: <BankOutlined />},
+            {key: "footer", label: "Chân trang", icon: <EditOutlined />},
             {key: "all", label: "Toàn bộ trang", icon: <FileTextOutlined />},
           ].map((tab) => {
             const isActive = viewMode === tab.key;

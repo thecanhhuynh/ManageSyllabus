@@ -12,7 +12,7 @@ const CloTagSelector = ({
   options = [],
   onChange,
   disabled = false,
-  placeholder = "+ CLO",
+  placeholder = "+ Chọn chuẩn đầu ra",
 }) => {
   const [isAdding, setIsAdding] = useState(false);
 
@@ -69,7 +69,7 @@ const CloTagSelector = ({
           defaultOpen
           showSearch
           optionFilterProp="label"
-          placeholder="Chọn CLO..."
+          placeholder="Chọn chuẩn đầu ra (CLO)..."
           options={availableOptions}
           onChange={handleAdd}
           onBlur={() => setIsAdding(false)}
@@ -90,7 +90,7 @@ const CloTagSelector = ({
       )}
 
       {disabled && (!selectedIds || selectedIds.length === 0) && (
-        <span className="text-xs text-gray-400 italic">Chưa chọn CLO</span>
+        <span className="text-xs text-gray-400 italic">Chưa chọn chuẩn đầu ra</span>
       )}
     </div>
   );

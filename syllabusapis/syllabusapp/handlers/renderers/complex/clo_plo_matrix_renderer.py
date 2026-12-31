@@ -3,7 +3,14 @@ from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Cm, Pt
-from lxml import etree
+from handlers.docx_utils import (
+    ReferenceCode,
+    clear_table_data_rows,
+    get_or_add_xml,
+    is_legend_table,
+    is_matrix_table,
+    wtag,
+)
 from handlers.renderers.base_sub_renderer import BaseSubRenderer
 
 
@@ -13,7 +20,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
         if not isinstance(sub_section, dict):
             return False
         code = (sub_section.get("code") or "").strip().lower()
-        return code == "course_learning_outcomes"
+        return code == ReferenceCode.COURSE_LEARNING_OUTCOMES
 
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
         ref_data = sub_section.get("reference_data")
@@ -63,14 +70,14 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
         table.style = "Table Grid"
         table.autofit = False
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
-        cls._format_header_cell(table.rows[0].cells[0], "CLOs")
+        cls._format_bold_center_cell(table.rows[0].cells[0], "CLOs")
         for idx, plo_id in enumerate(sorted_plos, start=1):
-            cls._format_header_cell(table.rows[0].cells[idx], f"PLO.{plo_id}")
+            cls._format_bold_center_cell(table.rows[0].cells[idx], f"PLO.{plo_id}")
         cls._apply_column_widths(table)
         return table
 
     @staticmethod
-    def _format_header_cell(cell, text: str) -> None:
+    def _format_bold_center_cell(cell, text: str) -> None:
         cell.text = text
         if not cell.paragraphs:
             return
@@ -83,24 +90,19 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
     @staticmethod
     def _find_matrix_table(doc: Document):
         for table in doc.tables:
-            if not table.rows:
-                continue
-            cells_text = [c.text.strip().lower() for c in table.rows[0].cells]
-            if len(cells_text) > 2 and "clos" in cells_text[0] and any("plo" in c for c in cells_text[1:]):
+            if is_matrix_table(table) and len(table.rows[0].cells) > 2:
                 return table
         return None
 
     def _render_matrix(self, table, groups: list) -> None:
         plo_col_map = self._extract_plo_columns(table.rows[0].cells)
-        while len(table.rows) > 1:
-            tr = table.rows[-1]._tr
-            tr.getparent().remove(tr)
+        clear_table_data_rows(table, keep_rows=1)
 
         clo_counter = 1
         for group in groups:
             for c in (group.get("clos") or []):
                 row = table.add_row()
-                self._format_clo_cell(row.cells[0], str(clo_counter))
+                self._format_bold_center_cell(row.cells[0], str(clo_counter))
                 self._fill_plo_ratings(row, c.get("plos") or [], plo_col_map)
                 clo_counter += 1
         self._apply_column_widths(table)
@@ -138,7 +140,6 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
             return
         widths_cm = cls._parse_matrix_widths_cm(matrix_column_widths, col_count)
         widths_emu = [Cm(w) for w in widths_cm]
-        w_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
         dxa_vals = [int(round(w * 567)) for w in widths_cm]
 
         for row in table.rows:
@@ -147,25 +148,12 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
                     continue
                 cell.width = widths_emu[idx]
                 tcPr = cell._element.get_or_add_tcPr()
-                tcW = tcPr.find(f"{{{w_ns}}}tcW")
-                if tcW is None:
-                    tcW = etree.SubElement(tcPr, f"{{{w_ns}}}tcW")
-                tcW.set(f"{{{w_ns}}}w", str(dxa_vals[idx]))
-                tcW.set(f"{{{w_ns}}}type", "dxa")
+                tcW = get_or_add_xml(tcPr, "tcW")
+                tcW.set(wtag("w"), str(dxa_vals[idx]))
+                tcW.set(wtag("type"), "dxa")
         for idx, col in enumerate(table.columns):
             if idx < len(widths_emu):
                 col.width = widths_emu[idx]
-
-    @staticmethod
-    def _format_clo_cell(cell, text: str) -> None:
-        cell.text = text
-        if not cell.paragraphs:
-            return
-        p = cell.paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        for r in p.runs:
-            r.bold = True
-            r.font.name = "Times New Roman"
 
     @staticmethod
     def _extract_plo_columns(header_cells) -> dict:
@@ -198,7 +186,7 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
     @classmethod
     def _ensure_matrix_legend(cls, doc: Document):
         for t in doc.tables:
-            if t.rows and "không đáp ứng" in t.rows[0].cells[0].text.lower():
+            if is_legend_table(t):
                 cls._format_legend_table(t)
                 return t
         legend_items = [
@@ -217,25 +205,20 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
 
     @classmethod
     def _format_legend_table(cls, tbl) -> None:
-        w_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
         tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
         col_width = Cm(5.0)
         for row in tbl.rows:
             for cell in row.cells:
                 cell.width = col_width
                 tcPr = cell._element.get_or_add_tcPr()
-                tcW = tcPr.find(f"{{{w_ns}}}tcW")
-                if tcW is None:
-                    tcW = etree.SubElement(tcPr, f"{{{w_ns}}}tcW")
-                tcW.set(f"{{{w_ns}}}w", "2835")
-                tcW.set(f"{{{w_ns}}}type", "dxa")
-        tblPr = tbl._tbl.find(f"{{{w_ns}}}tblPr")
+                tcW = get_or_add_xml(tcPr, "tcW")
+                tcW.set(wtag("w"), "2835")
+                tcW.set(wtag("type"), "dxa")
+        tblPr = tbl._tbl.find(wtag("tblPr"))
         if tblPr is not None:
-            tblW = tblPr.find(f"{{{w_ns}}}tblW")
-            if tblW is None:
-                tblW = etree.SubElement(tblPr, f"{{{w_ns}}}tblW")
-            tblW.set(f"{{{w_ns}}}w", "5670")
-            tblW.set(f"{{{w_ns}}}type", "dxa")
+            tblW = get_or_add_xml(tblPr, "tblW")
+            tblW.set(wtag("w"), "5670")
+            tblW.set(wtag("type"), "dxa")
 
     @staticmethod
     def _format_legend_cell(cell, text: str) -> None:

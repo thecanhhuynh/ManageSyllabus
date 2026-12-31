@@ -11,7 +11,6 @@ import {
   LoginOutlined,
   UserAddOutlined,
   LogoutOutlined,
-  SettingOutlined,
 } from "@ant-design/icons";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../config/contexts/MyContext";
@@ -131,7 +130,7 @@ export const AppHeader = () => {
                 lineHeight: 1.2,
               }}
             >
-              ManageSyllabus
+              Quản lý Đề cương
             </Text>
             <Text
               style={{
@@ -141,7 +140,7 @@ export const AppHeader = () => {
                 lineHeight: 1.2,
               }}
             >
-              Hệ thống Quản lý Đề cương HCMOU
+              Hệ thống Quản lý Đề cương Môn học
             </Text>
           </div>
         </Link>
