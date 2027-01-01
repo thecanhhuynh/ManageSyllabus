@@ -67,6 +67,7 @@ class ScheduleSubRenderer(BaseSubRenderer):
 
         activity_specs = self._resolve_activity_specs(sub_section, context)
         material_index_map = self._resolve_material_index_map(context)
+        clo_index_map = self._resolve_clo_index_map(context)
         expected_cols = 5 + 2 * len(activity_specs)
         flat_items = self._flatten_items(ref_data)
         grouped = self._group_by_schedule(flat_items)
@@ -79,11 +80,29 @@ class ScheduleSubRenderer(BaseSubRenderer):
             target_table = self._ensure_compatible_table(
                 doc, existing_tbl, group_name, activity_specs, expected_cols
             )
+            self._keep_group_heading_with_table(target_table)
             self.set_table_group_id(target_table, group_id)
             ScheduleRowBuilder.populate_schedule_table(
-                target_table, items, activity_specs, material_index_map=material_index_map
+                target_table,
+                items,
+                activity_specs,
+                material_index_map=material_index_map,
+                clo_index_map=clo_index_map,
             )
             ScheduleHeaderBuilder.apply_column_widths(target_table, activity_specs)
+
+    @staticmethod
+    def _resolve_clo_index_map(context: dict | None) -> dict[str, int]:
+        if not isinstance(context, dict):
+            return {}
+        cached = context.get("_clo_index_map")
+        if isinstance(cached, dict) and cached:
+            return cached
+        raw_clos = context.get("course_learning_outcomes")
+        if isinstance(raw_clos, list):
+            from handlers.renderers.complex.clo_renderer import CLOSubRenderer
+            return CLOSubRenderer.build_clo_index_map(raw_clos)
+        return {}
 
     @staticmethod
     def _resolve_material_index_map(context: dict | None) -> dict[str, int]:
@@ -172,6 +191,15 @@ class ScheduleSubRenderer(BaseSubRenderer):
             if norm in heading_text or heading_text in norm:
                 return tbl
         return None
+
+    @staticmethod
+    def _keep_group_heading_with_table(table) -> None:
+        prev = table._element.getprevious()
+        if prev is None or not prev.tag.endswith("p"):
+            return
+        from handlers.docx_utils import get_or_add_xml
+        p_pr = get_or_add_xml(prev, "pPr", insert_first=True)
+        get_or_add_xml(p_pr, "keepNext")
 
     @staticmethod
     def _map_schedule_tables(doc: Document) -> dict:

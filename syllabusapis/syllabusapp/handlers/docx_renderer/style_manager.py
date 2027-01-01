@@ -1,14 +1,18 @@
+import re
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
+from docx.oxml import parse_xml
+from docx.oxml.ns import nsdecls
 from lxml import etree
 from handlers.docx_utils import wtag
 from handlers.activity_utils import TEACHING_SESSIONS_CODE
 from .xml_helpers import (
+    _apply_number_tab_stop,
     _apply_paragraph_style,
     _apply_run_style,
-    _apply_table_inner_h_border,
     _apply_table_pagination,
     _extract_styles,
+    _insert_tab_after_prefix,
 )
 from .table_manager import TableManager
 
@@ -28,12 +32,23 @@ class StyleManager:
         if "space_before_pt" not in effective or effective["space_before_pt"] is None:
             effective["space_before_pt"] = 4
         if "space_after_pt" not in effective or effective["space_after_pt"] is None:
-            effective["space_after_pt"] = 4
+            effective["space_after_pt"] = 2
+        if "line_spacing" not in effective or effective["line_spacing"] is None:
+            effective["line_spacing"] = 1.15
+
+        body = doc._body._element
+        prev_children = [el for el in body if el.tag != wtag("sectPr")]
+        if prev_children and prev_children[-1].tag == wtag("tbl"):
+            effective["space_before_pt"] = max(float(effective["space_before_pt"]), 6)
 
         p = doc.add_paragraph()
         run = p.add_run(text)
         _apply_paragraph_style(p._p, effective)
         _apply_run_style(run._r, effective)
+        num_match = re.match(r"^(\d+[\.\)\-])\s+(.*)$", text or "")
+        if num_match:
+            _apply_number_tab_stop(p._p)
+            _insert_tab_after_prefix(run._r, num_match.group(1), num_match.group(2))
 
     @classmethod
     def _format_paragraphs(cls, paragraphs: list, content_style: dict | None, named_styles: dict) -> None:
@@ -55,6 +70,9 @@ class StyleManager:
                 p_style = dict(effective)
                 if "ma trận tích hợp" in p.text.lower():
                     p_style["alignment"] = "CENTER"
+                    p_style.setdefault("keep_with_next", True)
+                next_el = p._p.getnext()
+                if next_el is not None and next_el.tag == wtag("tbl"):
                     p_style.setdefault("keep_with_next", True)
                 _apply_paragraph_style(p._p, p_style)
                 
@@ -120,7 +138,7 @@ class StyleManager:
 
     @staticmethod
     def _apply_default_table_cell_margins(
-        table, top_dxa: int = 90, bottom_dxa: int = 90, left_dxa: int = 120, right_dxa: int = 120
+        table, top_dxa: int = 50, bottom_dxa: int = 50, left_dxa: int = 90, right_dxa: int = 90
     ) -> None:
         tbl_pr = getattr(getattr(table, "_tbl", None), "tblPr", None)
         if tbl_pr is None:
@@ -153,7 +171,9 @@ class StyleManager:
         block_layout: dict | None = None,
     ) -> None:
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
-        cls._apply_default_table_cell_margins(table, top_dxa=60, bottom_dxa=60, left_dxa=60, right_dxa=60)
+        cls._ensure_inline_table(table)
+        cls._apply_uniform_table_borders(table)
+        cls._apply_default_table_cell_margins(table, top_dxa=50, bottom_dxa=50, left_dxa=60, right_dxa=60)
         for row_idx, row in enumerate(table.rows):
             is_header = row_idx == 0
             base = header_style if is_header else body_style
@@ -167,7 +187,6 @@ class StyleManager:
         prevent_split = cls._resolve_table_bool_flag(block, block_layout, "prevent_row_split", True)
         repeat_hdr = cls._resolve_table_bool_flag(block, block_layout, "repeat_table_header", True)
         _apply_table_pagination(table, header_row_count=1, prevent_row_split=prevent_split, repeat_table_header=repeat_hdr)
-        _apply_table_inner_h_border(table, b_cfg.get("inner_h_border_style"))
         from handlers.renderers.complex.clo_plo_matrix_renderer import CLOPLOMatrixSubRenderer
         CLOPLOMatrixSubRenderer._apply_column_widths(table, matrix_column_widths=b_cfg.get("matrix_column_widths"))
 
@@ -186,6 +205,63 @@ class StyleManager:
                 for para in cell.paragraphs:
                     for run in para.runs:
                         _apply_run_style(run._r, legend_style)
+
+    @staticmethod
+    def _apply_uniform_table_borders(table) -> None:
+        tbl = getattr(table, "_tbl", None)
+        if tbl is None:
+            return
+        tbl_pr = tbl.tblPr
+        if tbl_pr is None:
+            tbl_pr = etree.Element(wtag("tblPr"))
+            tbl.insert(0, tbl_pr)
+        existing = tbl_pr.find(wtag("tblBorders"))
+        if existing is not None:
+            tbl_pr.remove(existing)
+        attrs = 'w:val="single" w:sz="4" w:space="0" w:color="000000"'
+        tbl_pr.append(
+            parse_xml(
+                f'<w:tblBorders {nsdecls("w")}>'
+                f"<w:top {attrs}/><w:left {attrs}/>"
+                f"<w:bottom {attrs}/><w:right {attrs}/>"
+                f"<w:insideH {attrs}/><w:insideV {attrs}/>"
+                "</w:tblBorders>"
+            )
+        )
+        for tc in tbl.findall(f".//{wtag('tc')}"):
+            tc_pr = tc.find(wtag("tcPr"))
+            if tc_pr is None:
+                continue
+            tc_borders = tc_pr.find(wtag("tcBorders"))
+            if tc_borders is not None:
+                tc_pr.remove(tc_borders)
+
+    @staticmethod
+    def _ensure_inline_table(table) -> None:
+        tbl_pr = getattr(getattr(table, "_tbl", None), "tblPr", None)
+        if tbl_pr is None:
+            return
+        floating = tbl_pr.find(wtag("tblpPr"))
+        if floating is not None:
+            tbl_pr.remove(floating)
+
+    @staticmethod
+    def _keep_header_with_first_data_row(table, header_row_count: int) -> None:
+        if header_row_count <= 0 or len(table.rows) <= header_row_count:
+            return
+        seen_tcs = set()
+        for r_idx in range(header_row_count):
+            for cell in table.rows[r_idx].cells:
+                if cell._tc in seen_tcs:
+                    continue
+                seen_tcs.add(cell._tc)
+                for para in cell.paragraphs:
+                    p_pr = para._p.find(wtag("pPr"))
+                    if p_pr is None:
+                        p_pr = etree.Element(wtag("pPr"))
+                        para._p.insert(0, p_pr)
+                    if p_pr.find(wtag("keepNext")) is None:
+                        etree.SubElement(p_pr, wtag("keepNext"))
 
     @classmethod
     def _format_single_table(
@@ -236,6 +312,8 @@ class StyleManager:
         col_keys = TableManager._resolve_column_keys(table, code, custom_columns=custom_columns)
         is_kv = TableManager._is_key_value_table(table)
 
+        cls._ensure_inline_table(table)
+        cls._apply_uniform_table_borders(table)
         cls._apply_default_table_cell_margins(table)
         cls._apply_styles_to_table_cells(
             table, header_style, body_style, col_styles, col_keys, is_kv, cell_alignments, table_code=code
@@ -244,7 +322,7 @@ class StyleManager:
         prevent_split = cls._resolve_table_bool_flag(block, block_layout, "prevent_row_split", True)
         repeat_hdr = cls._resolve_table_bool_flag(block, block_layout, "repeat_table_header", True)
         _apply_table_pagination(table, header_row_count=header_cnt, prevent_row_split=prevent_split, repeat_table_header=repeat_hdr)
-        _apply_table_inner_h_border(table, b_cfg.get("inner_h_border_style"))
+        cls._keep_header_with_first_data_row(table, header_cnt)
 
         formula = (block.config or {}).get("column_widths_formula")
         col_count = len(getattr(table, "columns", []) or [])
@@ -292,6 +370,48 @@ class StyleManager:
 
         return detect_schedule_header_count(table, default=4)
 
+    @staticmethod
+    def _collect_col_data_aligns(
+        aligns: dict, col_idx: int, header_cnt: int
+    ) -> list[tuple[int, str]]:
+        suffix = f",{col_idx}"
+        entries = []
+        for key, val in aligns.items():
+            if not val or not isinstance(key, str) or not key.endswith(suffix):
+                continue
+            row_part = key[: -len(suffix)]
+            if not row_part.isdigit():
+                continue
+            row_num = int(row_part)
+            if row_num >= header_cnt:
+                entries.append((row_num, val))
+        entries.sort(key=lambda item: item[0])
+        return entries
+
+    @classmethod
+    def _resolve_overflow_col_align(
+        cls,
+        aligns: dict,
+        col_entries: list[tuple[int, str]],
+        c: int,
+        header_cnt: int,
+    ) -> str | None:
+        max_row = col_entries[-1][0]
+        unique_vals = {val for _, val in col_entries}
+        if len(unique_vals) == 1:
+            uniform = next(iter(unique_vals))
+            if len(col_entries) >= 2:
+                return uniform
+            if max_row == header_cnt and aligns.get(f"-1,{c}") == uniform:
+                return uniform
+            return None
+        if not aligns.get(f"-1,{c}"):
+            return None
+        body_vals = [val for row_i, val in col_entries if row_i < max_row]
+        if len(body_vals) >= 2 and len(set(body_vals)) == 1:
+            return body_vals[0]
+        return None
+
     @classmethod
     def _resolve_cell_align(
         cls,
@@ -307,15 +427,20 @@ class StyleManager:
         direct = aligns.get(f"{r},{c}")
         if direct:
             return direct
-        if r == last_r:
+        if r == last_r and aligns.get(f"-1,{c}"):
             return aligns.get(f"-1,{c}")
-        if not (is_sched and header_cnt <= r < last_r):
+        if r < header_cnt:
             return None
-        for i in range(header_cnt, last_r + 1):
-            val = aligns.get(f"{i},{c}")
-            if val:
-                return val
-        return None
+        if aligns.get(f"*,{c}"):
+            return aligns.get(f"*,{c}")
+        col_entries = cls._collect_col_data_aligns(aligns, c, header_cnt)
+        if not col_entries:
+            return None
+        if is_sched and r < last_r:
+            return col_entries[0][1]
+        if r <= col_entries[-1][0]:
+            return None
+        return cls._resolve_overflow_col_align(aligns, col_entries, c, header_cnt)
 
     @classmethod
     def _apply_styles_to_table_cells(

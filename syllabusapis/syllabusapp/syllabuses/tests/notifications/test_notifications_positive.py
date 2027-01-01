@@ -117,8 +117,26 @@ class NotificationPositiveTestCase(TestCase):
         self.assertEqual(res_unapprove.status_code, status.HTTP_200_OK)
         notif = Notification.objects.filter(recipient=self.user_lec).first()
         self.assertIsNotNone(notif)
-        self.assertIn("Cần bổ sung CLO", notif.message)
+        self.assertEqual(
+            notif.message,
+            f'Đề cương "{self.syllabus.name}" bị hủy phê duyệt, lí do: Cần bổ sung CLO',
+        )
         self.assertEqual(notif.redirect_url, f"/syllabuses/{self.syllabus.id}")
 
         NotifyService.notify_template_lecturers(self.template)
         self.assertEqual(Notification.objects.filter(recipient=self.user_lec).count(), 2)
+
+    @patch("services.realtime.notify_service._redis_client.publish")
+    def test_unapprove_with_long_reason_preserves_full_message(self, _mock_publish):
+        self.client.force_authenticate(user=self.admin_user)
+        long_reason = "Cần cập nhật chuẩn đầu ra " * 30
+        res = self.client.post(
+            f"/syllabuses/{self.syllabus.id}/unapprove/",
+            {"reason": long_reason},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        notif = Notification.objects.filter(recipient=self.user_lec).first()
+        self.assertIsNotNone(notif)
+        self.assertIn("bị hủy phê duyệt, lí do: ", notif.message)
+        self.assertIn(long_reason.strip(), notif.message)

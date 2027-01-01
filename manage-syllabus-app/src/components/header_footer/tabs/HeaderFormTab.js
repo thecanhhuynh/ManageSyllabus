@@ -5,9 +5,10 @@ import {
   DeleteOutlined,
   QuestionCircleOutlined,
 } from "@ant-design/icons";
-import { getMediaUrl } from "../config/headerFooterDefaults";
+import { DEFAULT_DIVIDER_LINE, getMediaUrl } from "../config/headerFooterDefaults";
 import TypographyPopover from "../shared/TypographyPopover";
 import TextLineListCard from "../shared/TextLineListCard";
+import { OptionPillGroup } from "../../common";
 
 const LOGO_ALIGN_OPTIONS = [
   { label: "Trái", value: "LEFT" },
@@ -22,6 +23,22 @@ const HeaderFormTab = ({
   onDeleteLogo,
   uploadingLogo,
 }) => {
+  const updateDividerLine = (key, val) => {
+    setHeader((prev) => ({
+      ...prev,
+      divider_line: {
+        ...DEFAULT_DIVIDER_LINE,
+        ...(prev.divider_line || {}),
+        [key]: val,
+      },
+    }));
+  };
+
+  const dividerLine = {
+    ...DEFAULT_DIVIDER_LINE,
+    ...(header.divider_line || {}),
+  };
+
   const updateAppendixStyle = (key, val) => {
     setHeader((prev) => ({
       ...prev,
@@ -113,25 +130,79 @@ const HeaderFormTab = ({
         onRemoveLine={(idx) => handleRemoveLine("title_lines", idx)}
       />
 
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2.5 pt-3 border-t border-[#e2e8f0]">
+        <div className="flex items-center justify-between">
+          <span className="text-[13px] font-semibold text-[#1f2937]">
+            Đường kẻ ngang dưới tên trường
+          </span>
+          <Switch
+            size="small"
+            aria-label="Hiển thị đường kẻ ngang"
+            checked={Boolean(dividerLine.enabled)}
+            onChange={(checked) => updateDividerLine("enabled", checked)}
+          />
+        </div>
+        {dividerLine.enabled && (
+          <div className="grid grid-cols-3 gap-2.5 bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] p-3">
+            <div>
+              <label className="text-[12px] font-medium text-[#6b7280] block mb-1 whitespace-nowrap">
+                Độ rộng (%)
+              </label>
+              <InputNumber
+                className="w-full rounded-[7px]"
+                min={10}
+                max={100}
+                step={2}
+                value={dividerLine.width_percent ?? 38}
+                onChange={(val) => updateDividerLine("width_percent", val ?? 38)}
+              />
+            </div>
+            <div>
+              <label className="text-[12px] font-medium text-[#6b7280] block mb-1 whitespace-nowrap">
+                Độ dày (pt)
+              </label>
+              <InputNumber
+                className="w-full rounded-[7px]"
+                min={0.25}
+                max={3}
+                step={0.25}
+                value={dividerLine.size_pt ?? 0.5}
+                onChange={(val) => updateDividerLine("size_pt", val ?? 0.5)}
+              />
+            </div>
+            <div>
+              <label className="text-[12px] font-medium text-[#6b7280] block mb-1 whitespace-nowrap">
+                Cách dưới (pt)
+              </label>
+              <InputNumber
+                className="w-full rounded-[7px]"
+                min={0}
+                max={48}
+                step={1}
+                value={dividerLine.space_after_pt ?? 12}
+                onChange={(val) => updateDividerLine("space_after_pt", val ?? 12)}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2 pt-3 border-t border-[#e2e8f0]">
         <div className="flex items-center justify-between">
           <span className="text-[13px] font-semibold text-[#1f2937]">
             Khung số Phụ lục góc trên phải
           </span>
-          <div className="flex items-center gap-2">
-            <span className="text-[12px] text-[#6b7280]">Hiển thị khung</span>
-            <Switch
-              size="small"
-              checked={header.show_appendix_box !== false}
-              onChange={(checked) =>
-                setHeader((prev) => ({
-                  ...prev,
-                  show_appendix_box: checked,
-                  appendix_text: checked ? prev.appendix_text || "" : "",
-                }))
-              }
-            />
-          </div>
+          <Switch
+            size="small"
+            checked={header.show_appendix_box !== false}
+            onChange={(checked) =>
+              setHeader((prev) => ({
+                ...prev,
+                show_appendix_box: checked,
+                appendix_text: checked ? prev.appendix_text || "" : "",
+              }))
+            }
+          />
         </div>
         {header.show_appendix_box !== false && (
           <div className="flex gap-2 items-center">
@@ -230,27 +301,15 @@ const HeaderFormTab = ({
             <label className="text-[12px] font-medium text-[#6b7280] block mb-1">
               Căn lề biểu trưng
             </label>
-            <div className="grid grid-cols-3 gap-2 w-full">
-              {LOGO_ALIGN_OPTIONS.map((opt) => {
-                const isSelected = (header.logo_alignment || "LEFT") === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() =>
-                      setHeader((prev) => ({ ...prev, logo_alignment: opt.value }))
-                    }
-                    className={`py-1.5 text-[13px] rounded-[8px] transition-colors text-center cursor-pointer select-none ${
-                      isSelected
-                        ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                        : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+            <OptionPillGroup
+              columns={3}
+              size="md"
+              options={LOGO_ALIGN_OPTIONS}
+              value={header.logo_alignment || "LEFT"}
+              onChange={(val) =>
+                setHeader((prev) => ({ ...prev, logo_alignment: val }))
+              }
+            />
           </div>
         </div>
       </div>

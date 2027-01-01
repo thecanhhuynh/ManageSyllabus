@@ -1,8 +1,9 @@
 from abc import ABC, abstractmethod
 
 from docx import Document
+from lxml import etree
 
-from handlers.docx_utils import resolve_bullet_prefix
+from handlers.docx_utils import resolve_bullet_prefix, wtag
 from handlers.docx_renderer.table_manager import TableManager
 from syllabuses.models import Syllabus
 
@@ -48,15 +49,35 @@ class BasePostRenderStrategy(ABC):
         return items
 
     @staticmethod
+    def _apply_list_indent(p_el, list_indent_pt: float = 0) -> None:
+        try:
+            indent_val = float(list_indent_pt or 0)
+        except (TypeError, ValueError):
+            return
+        if indent_val <= 0:
+            return
+        p_pr = p_el.find(wtag("pPr"))
+        if p_pr is None:
+            p_pr = etree.Element(wtag("pPr"))
+            p_el.insert(0, p_pr)
+        ind = p_pr.find(wtag("ind"))
+        if ind is None:
+            ind = etree.SubElement(p_pr, wtag("ind"))
+        ind.set(wtag("left"), str(int(round(indent_val * 20))))
+
+    @classmethod
     def _render_bullet_items(
+        cls,
         doc: Document,
         items: list[tuple[str, str]],
         list_bullet: str = "bullet",
         label_bold: bool = True,
+        list_indent_pt: float = 0,
     ) -> list:
         created_paras = []
         for idx, (label, val) in enumerate(items, start=1):
             para = doc.add_paragraph()
+            cls._apply_list_indent(para._p, list_indent_pt)
             prefix = resolve_bullet_prefix(list_bullet, idx)
             if prefix:
                 para.add_run(prefix)

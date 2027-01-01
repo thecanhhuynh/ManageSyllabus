@@ -18,76 +18,60 @@ const extractHexColor = (color) => {
   return String(color).toUpperCase();
 };
 
-const BASE_LINE_SPACING_OPTIONS = [
-  { label: "1.0", value: 1.0 },
-  { label: "1.15", value: 1.15 },
-  { label: "1.5", value: 1.5 },
-  { label: "2.0", value: 2.0 },
-];
-
-const buildLineSpacingOptions = (activeVal, defaultVal) => {
-  const options = [...BASE_LINE_SPACING_OPTIONS];
-  const extras = [defaultVal, activeVal]
-    .map((v) => Number(v))
-    .filter((v) => Number.isFinite(v) && v > 0);
-
-  extras.forEach((num) => {
-    if (options.some((opt) => Math.abs(opt.value - num) < 0.001)) return;
-    const isTemplateDefault =
-      Number.isFinite(Number(defaultVal)) && Math.abs(Number(defaultVal) - num) < 0.001;
-    options.push({
-      label: isTemplateDefault ? `${num} (Mặc định)` : String(num),
-      value: num,
-    });
-  });
-
-  return options.sort((a, b) => a.value - b.value);
-};
-
 export const SpacingControls = ({
   style = {},
   defaultStyle = {},
   onUpdate,
   neutralEmpty = false,
 }) => {
-  const effectiveLineSpacing = neutralEmpty
-    ? (style.line_spacing ?? undefined)
-    : (style.line_spacing || defaultStyle.line_spacing || 1.15);
-  const lineSpacingOptions = buildLineSpacingOptions(
-    effectiveLineSpacing,
-    defaultStyle.line_spacing,
-  );
+  const hasExplicitLineSpacing =
+    style.line_spacing !== undefined && style.line_spacing !== null;
+  const hasAnyInherited =
+    !hasExplicitLineSpacing ||
+    style.space_before_pt === undefined ||
+    style.space_after_pt === undefined;
 
   return (
   <div className="space-y-2 pt-2 border-t border-gray-200 mt-2">
-    <div className="text-xs font-semibold text-gray-700">Khoảng cách:</div>
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-xs font-semibold text-gray-700">Khoảng cách:</span>
+      {hasAnyInherited && (
+        <span className="text-[10px] text-gray-400 italic">Mặc định</span>
+      )}
+    </div>
     <div className="grid grid-cols-3 gap-2">
       <div>
-        <div className="flex items-baseline justify-between mb-1">
-          <label className="text-[11px] text-gray-600 leading-tight">Giãn dòng:</label>
-          {!style.line_spacing && (
-            <span className="text-[9px] text-gray-400 italic leading-tight">(Mặc định)</span>
-          )}
-        </div>
-        <Select
-          className="w-full text-xs"
-          style={{ opacity: style.line_spacing ? 1 : 0.65 }}
-          allowClear={neutralEmpty}
+        <label className="text-[11px] text-gray-600 block mb-1 whitespace-nowrap">
+          Giãn dòng
+        </label>
+        <InputNumber
+          className="w-full text-xs rounded-[7px]"
+          style={{ opacity: hasExplicitLineSpacing ? 1 : 0.65 }}
+          min={0.5}
+          max={4}
+          step={0.05}
           placeholder={neutralEmpty ? "Mặc định" : undefined}
-          value={effectiveLineSpacing}
-          options={lineSpacingOptions}
-          onChange={(val) => onUpdate("line_spacing", val)}
+          value={
+            hasExplicitLineSpacing
+              ? style.line_spacing
+              : neutralEmpty
+                ? null
+                : (defaultStyle.line_spacing || 1.15)
+          }
+          onChange={(val) =>
+            onUpdate(
+              "line_spacing",
+              neutralEmpty ? val : (val ?? (defaultStyle.line_spacing || 1.15)),
+            )
+          }
         />
       </div>
       <div>
-        <div className="flex items-baseline justify-between mb-1">
-          <label className="text-[11px] text-gray-600 leading-tight">Trước (pt):</label>
-          {style.space_before_pt === undefined && (
-            <span className="text-[9px] text-gray-400 italic leading-tight">(Mặc định)</span>
-          )}
-        </div>
+        <label className="text-[11px] text-gray-600 block mb-1 whitespace-nowrap">
+          Trước (pt)
+        </label>
         <InputNumber
-          className="w-full text-xs"
+          className="w-full text-xs rounded-[7px]"
           style={{ opacity: style.space_before_pt !== undefined ? 1 : 0.65 }}
           min={0}
           max={72}
@@ -103,14 +87,11 @@ export const SpacingControls = ({
         />
       </div>
       <div>
-        <div className="flex items-baseline justify-between mb-1">
-          <label className="text-[11px] text-gray-600 leading-tight">Sau (pt):</label>
-          {style.space_after_pt === undefined && (
-            <span className="text-[9px] text-gray-400 italic leading-tight">(Mặc định)</span>
-          )}
-        </div>
+        <label className="text-[11px] text-gray-600 block mb-1 whitespace-nowrap">
+          Sau (pt)
+        </label>
         <InputNumber
-          className="w-full text-xs"
+          className="w-full text-xs rounded-[7px]"
           style={{ opacity: style.space_after_pt !== undefined ? 1 : 0.65 }}
           min={0}
           max={72}
@@ -166,13 +147,13 @@ export const ParagraphLayoutControls = ({
       neutralEmpty={neutralEmpty}
     />
     {showKeepWithNext && (
-      <div className="pt-2 border-t border-gray-200 flex items-start justify-between gap-2">
+      <div className="pt-2.5 border-t border-gray-200 flex items-center justify-between gap-2">
         <div className="flex flex-col">
           <span className="text-xs text-gray-700 font-medium">
-            Giữ tiêu đề đi liền với nội dung bên dưới
+            Giữ tiêu đề liền nội dung
           </span>
           <span className="text-[11px] text-gray-400">
-            Tránh rớt tiêu đề đứng lẻ ở cuối trang khi xuất bản Word
+            Không để tiêu đề đứng lẻ cuối trang
           </span>
         </div>
         <Switch

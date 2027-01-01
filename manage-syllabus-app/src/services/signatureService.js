@@ -19,9 +19,13 @@ class SignatureService {
     return res.data;
   }
 
-  static async approveSyllabus(syllabusId) {
+  static async approveSyllabus(syllabusId, signatureImage = null) {
     if (!syllabusId) return null;
-    const res = await authApis().post(endpoints["syllabus-approve"](syllabusId));
+    const payload = signatureImage ? {signature_image: signatureImage} : {};
+    const res = await authApis().post(
+      endpoints["syllabus-approve"](syllabusId),
+      payload,
+    );
     return res.data;
   }
 

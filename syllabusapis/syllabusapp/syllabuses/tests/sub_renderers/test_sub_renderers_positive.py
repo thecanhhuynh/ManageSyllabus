@@ -358,8 +358,11 @@ class CLOPLOMatrixSubRendererTestCase(TestCase):
         self.assertEqual(matrix_tbl.rows[1].cells[0].text.strip(), "1")
         self.assertEqual(matrix_tbl.rows[2].cells[0].text.strip(), "2")
 
+        self.assertEqual(len(legend_tbl.rows), 5)
+        self.assertEqual(len(legend_tbl.columns), 1)
         self.assertEqual(legend_tbl.rows[0].cells[0].text.strip(), "1: Không đáp ứng")
-        self.assertEqual(legend_tbl.rows[0].cells[1].text.strip(), "4: Đáp ứng nhiều")
+        self.assertEqual(legend_tbl.rows[3].cells[0].text.strip(), "4: Đáp ứng nhiều")
+        self.assertEqual(legend_tbl.rows[4].cells[0].text.strip(), "5: Đáp ứng rất nhiều")
 
         from docx.enum.table import WD_TABLE_ALIGNMENT
 
@@ -572,7 +575,7 @@ class CLOPLOMatrixFormattingTestCase(TestCase):
             for cell in row.cells:
                 tcW = cell._tc.get_or_add_tcPr().find(f"{{{w_ns}}}tcW")
                 self.assertIsNotNone(tcW)
-                self.assertEqual(tcW.attrib.get(f"{{{w_ns}}}w"), "2835")
+                self.assertEqual(tcW.attrib.get(f"{{{w_ns}}}w"), "5670")
 
         p_style = {"alignment": "JUSTIFY"}
         StyleManager._format_paragraphs([title_p], p_style, {})
@@ -1077,11 +1080,11 @@ class MaterialSubRendererIsolationTestCase(TestCase):
         self.assertIn("Giáo trình Cấu trúc dữ liệu", credit_p.text)
         self.assertEqual(other_p.text, "10. Mục kế tiếp cần giữ nguyên")
         texts = [p.text for p in doc.paragraphs]
-        idx = texts.index("5. Học liệu")
+        idx = texts.index("5.\tHọc liệu")
         self.assertEqual(
             texts[idx:idx + 5],
             [
-                "5. Học liệu",
+                "5.\tHọc liệu",
                 "• Giáo trình / Textbooks:",
                 "[1]. Giáo trình Python",
                 "• Tài liệu tham khảo / Other Materials:",

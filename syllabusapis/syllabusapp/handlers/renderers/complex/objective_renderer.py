@@ -1,4 +1,4 @@
-from handlers.docx_utils import ReferenceCode
+from handlers.docx_utils import ReferenceCode, get_or_add_xml, wtag
 from handlers.renderers.base_table_sub_renderer import BaseTableSubRenderer
 
 
@@ -22,3 +22,14 @@ class ObjectiveSubRenderer(BaseTableSubRenderer):
             row.cells[0].text = f"CO{idx}"
             row.cells[1].text = content
             row.cells[2].text = " ".join(plo_names)
+
+    def _post_render(self, table) -> None:
+        prev = table._tbl.getprevious()
+        if prev is not None and prev.tag == wtag("p"):
+            p_pr = get_or_add_xml(prev, "pPr", insert_first=True)
+            get_or_add_xml(p_pr, "keepNext")
+        tbl_pr = getattr(table._tbl, "tblPr", None)
+        if tbl_pr is not None:
+            floating = tbl_pr.find(wtag("tblpPr"))
+            if floating is not None:
+                tbl_pr.remove(floating)

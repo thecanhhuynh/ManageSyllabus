@@ -178,9 +178,26 @@ const HeaderFooterPreview = ({
           </div>
         )}
 
-        <div className="border-t-2 border-black my-2.5 mx-auto w-3/5" />
+        {header.divider_line?.enabled && (
+          <div
+            style={{
+              borderTop: `${Math.max(0.5, Number(header.divider_line.size_pt) || 0.5)}pt solid #${String(header.divider_line.color || "000000").replace(/^#/, "")}`,
+              width: `${Math.min(100, Math.max(10, Number(header.divider_line.width_percent) || 38))}%`,
+              marginTop: `${Number(header.divider_line.space_before_pt ?? 2)}pt`,
+              marginBottom: `${Number(header.divider_line.space_after_pt ?? 12)}pt`,
+              marginLeft: "auto",
+              marginRight: "auto",
+            }}
+          />
+        )}
 
-        <div className="text-center my-2">
+        <div
+          className="text-center"
+          style={{
+            marginTop: header.divider_line?.enabled ? 0 : "12pt",
+            marginBottom: "8pt",
+          }}
+        >
           {(header.title_lines || []).map((line, idx) => (
             <p
               key={line.id || idx}

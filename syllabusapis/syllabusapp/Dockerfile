@@ -13,7 +13,7 @@ COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . /app/
-RUN mkdir -p /app/media
+RUN mkdir -p /app/media && python manage.py collectstatic --noinput
 
 EXPOSE 8000
 

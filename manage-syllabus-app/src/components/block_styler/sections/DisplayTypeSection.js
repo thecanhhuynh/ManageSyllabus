@@ -1,5 +1,6 @@
 import React from "react";
-import { Divider, Radio, Switch } from "antd";
+import { Divider, InputNumber, Radio, Switch } from "antd";
+import { OptionPillGroup } from "../../common";
 
 export const LIST_BULLET_OPTIONS = [
   { value: "bullet", label: "•", title: "Dấu chấm tròn (•)" },
@@ -57,50 +58,38 @@ export const DisplayTypeSection = ({
       <h4 className="text-xs font-bold uppercase text-gray-500 mb-2">Kiểu trình bày</h4>
 
       {isSelectionBlock && (
-        <div className="flex flex-col gap-2">
+        <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] p-3 flex flex-col gap-3">
           <Radio.Group
             value={displayType || "INLINE_TEXT"}
             onChange={(e) => setDisplayType(e.target.value)}
-            className="flex flex-col gap-1.5"
+            className="flex flex-col gap-2"
           >
             <Radio value="INLINE_TEXT">Liệt kê liền dòng (ngăn cách dấu phẩy)</Radio>
-            <Radio value="CHECKBOX_HORIZONTAL">Ô đánh dấu ngang (☒ / ☐)</Radio>
+            <Radio value="CHECKBOX_HORIZONTAL">Ô đánh dấu ngang (x / ☐)</Radio>
             <Radio value="CHECKBOX_GRID_2COL">Ô đánh dấu chia 2 cột</Radio>
           </Radio.Group>
 
           {showCheckboxSymbols && onUpdateAdvanced && (
-            <div className="mt-1 bg-[#f8fafc] p-2.5 rounded-[8px] border border-[#e2e8f0] grid grid-cols-2 gap-3">
+            <div className="pt-2.5 border-t border-[#e2e8f0] grid grid-cols-2 gap-3">
               <div>
-                <span className="text-[11px] font-semibold text-gray-700 block mb-1">
+                <span className="text-[12px] font-medium text-[#374151] block mb-1.5">
                   Ký hiệu đã chọn:
                 </span>
-                <Radio.Group
-                  size="small"
+                <OptionPillGroup
+                  options={CHECKED_SYMBOL_OPTIONS}
                   value={advancedConfig.checked_symbol || "X"}
-                  onChange={(e) => onUpdateAdvanced("checked_symbol", e.target.value)}
-                >
-                  {CHECKED_SYMBOL_OPTIONS.map((opt) => (
-                    <Radio.Button key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </Radio.Button>
-                  ))}
-                </Radio.Group>
+                  onChange={(val) => onUpdateAdvanced("checked_symbol", val)}
+                />
               </div>
               <div>
-                <span className="text-[11px] font-semibold text-gray-700 block mb-1">
+                <span className="text-[12px] font-medium text-[#374151] block mb-1.5">
                   Ký hiệu chưa chọn:
                 </span>
-                <Radio.Group
-                  size="small"
+                <OptionPillGroup
+                  options={UNCHECKED_SYMBOL_OPTIONS}
                   value={advancedConfig.unchecked_symbol || "☐"}
-                  onChange={(e) => onUpdateAdvanced("unchecked_symbol", e.target.value)}
-                >
-                  {UNCHECKED_SYMBOL_OPTIONS.map((opt) => (
-                    <Radio.Button key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </Radio.Button>
-                  ))}
-                </Radio.Group>
+                  onChange={(val) => onUpdateAdvanced("unchecked_symbol", val)}
+                />
               </div>
             </div>
           )}
@@ -165,6 +154,27 @@ export const DisplayTypeSection = ({
               );
             })}
           </div>
+          {onUpdateAdvanced && (
+            <div className="mt-2.5 pt-2.5 border-t border-[#e2e8f0] flex items-center justify-between gap-2">
+              <div className="flex flex-col">
+                <span className="text-[12px] text-[#374151] font-medium">
+                  Thụt lề danh sách (pt):
+                </span>
+                <span className="text-[11px] text-gray-400">
+                  Đẩy các mục danh sách lùi vào so với tiêu đề
+                </span>
+              </div>
+              <InputNumber
+                size="small"
+                min={0}
+                max={120}
+                step={2}
+                value={advancedConfig.list_indent_pt ?? 0}
+                onChange={(val) => onUpdateAdvanced("list_indent_pt", val || 0)}
+                className="w-20 rounded-[7px]"
+              />
+            </div>
+          )}
           {isMaterialBlock && onUpdateAdvanced && (
             <div className="mt-2.5 pt-2 border-t border-[#e2e8f0] flex items-center justify-between">
               <span className="text-[12px] text-[#374151]">

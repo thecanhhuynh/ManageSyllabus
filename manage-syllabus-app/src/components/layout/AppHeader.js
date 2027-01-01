@@ -107,20 +107,12 @@ export const AppHeader = () => {
           className="flex items-center gap-3 transition-opacity hover:opacity-85"
           style={{ textDecoration: "none" }}
         >
-          <div
-            className="flex items-center justify-center shrink-0"
-            style={{
-              width: 42,
-              height: 42,
-              backgroundColor: "#1890ff",
-              borderRadius: 10,
-              color: "#ffffff",
-              fontWeight: 700,
-              fontSize: 22,
-            }}
-          >
-            H
-          </div>
+          <img
+            src="/hcmou-logo.png"
+            alt="Logo HCMOU"
+            className="shrink-0 object-contain"
+            style={{ height: 42, width: "auto" }}
+          />
           <div className="flex flex-col gap-0.5">
             <Text
               strong

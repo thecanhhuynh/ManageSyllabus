@@ -9,7 +9,7 @@ from handlers.docx_renderer.lecturer_manager import resolve_bullet_prefix
 from handlers.docx_renderer.selection_manager import SelectionManager
 from handlers.docx_renderer.style_manager import StyleManager
 from handlers.docx_renderer.table.label_overrider import TableLabelOverrider
-from handlers.docx_renderer.xml_helpers import _apply_paragraph_style, _apply_table_inner_h_border, _apply_table_pagination
+from handlers.docx_renderer.xml_helpers import _apply_paragraph_style, _apply_table_pagination
 from handlers.docx_utils import wtag
 from handlers.header_footer.footer_signature_renderer import FooterSignatureRenderer
 from handlers.header_footer.header_section_renderer import HeaderSectionRenderer
@@ -153,8 +153,8 @@ class HcmouConfigFeaturesTest(TestCase):
 
         self.assertEqual(len(doc.tables), 1)
         row_texts = [c.text for c in doc.tables[0].rows[0].cells]
-        self.assertIn("x   Trực tiếp/FTF", row_texts[0])
-        self.assertIn("☐   Trực tuyến/Online", row_texts[1])
+        self.assertIn("x\tTrực tiếp/FTF", row_texts[0])
+        self.assertIn("☐\tTrực tuyến/Online", row_texts[1])
 
     def test_7b_selection_checkbox_respects_numbering_mode_none(self):
         block = SimpleNamespace(
@@ -215,13 +215,11 @@ class HcmouConfigFeaturesTest(TestCase):
         self.assertTrue(any(t.startswith("c. Phần mềm") for t in texts))
         self.assertTrue(doc.paragraphs[0].runs[0].italic)
 
-    def test_10_matrix_widths_and_inner_h_dashed_border(self):
+    def test_10_matrix_widths(self):
         doc = Document()
         tbl = doc.add_table(rows=2, cols=4)
         CLOPLOMatrixSubRenderer._apply_column_widths(tbl, matrix_column_widths="1.5 2.0")
-        _apply_table_inner_h_border(tbl, "dashed")
 
-        self.assertIn('w:val="dashed"', tbl._tbl.xml)
         self.assertEqual(CLOPLOMatrixSubRenderer._parse_matrix_widths_cm("1.5 2.0", 4), [1.5, 2.0, 2.0, 2.0])
 
     def test_11_intro_text_and_table_header_bold_override(self):
@@ -264,7 +262,6 @@ class HcmouConfigFeaturesTest(TestCase):
                     "numbering_mode": "none",
                     "indent_left": 18,
                     "list_bullet": "alpha_lower",
-                    "inner_h_border_style": "dashed",
                     "table_header_bold": False,
                     "prevent_row_split": True,
                     "repeat_table_header": True,
@@ -272,7 +269,6 @@ class HcmouConfigFeaturesTest(TestCase):
             )
         )
         self.assertIsNotNone(validate_block_config({"numbering_mode": "invalid"}))
-        self.assertIsNotNone(validate_block_config({"inner_h_border_style": "double"}))
         ok, _ = validate_header_footer_config(
             {
                 "header": {"show_appendix_box": False},

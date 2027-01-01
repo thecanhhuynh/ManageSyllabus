@@ -55,6 +55,7 @@ class CreditInlineTextStrategy(CreditRenderStrategy):
         syllabus: Syllabus | None = None,
         label_overrides: dict | None = None,
         list_bullet: str = "bullet",
+        list_indent_pt: float = 0,
     ) -> tuple[list, list]:
         self._clear_previous_elements(new_paras, new_tables)
         data = self._extract_credit_data(sub_section, label_overrides)
@@ -68,6 +69,7 @@ class CreditInlineTextStrategy(CreditRenderStrategy):
         )
 
         para = doc.add_paragraph()
+        self._apply_list_indent(para._p, list_indent_pt)
         prefix = resolve_bullet_prefix(list_bullet, 1)
         if prefix:
             para.add_run(prefix)
@@ -94,6 +96,7 @@ class CreditBulletTextStrategy(CreditRenderStrategy):
         syllabus: Syllabus | None = None,
         label_overrides: dict | None = None,
         list_bullet: str = "bullet",
+        list_indent_pt: float = 0,
     ) -> tuple[list, list]:
         self._clear_previous_elements(new_paras, new_tables)
         data = self._extract_credit_data(sub_section, label_overrides)
@@ -106,7 +109,12 @@ class CreditBulletTextStrategy(CreditRenderStrategy):
         items.extend(
             self._extract_custom_items(custom_columns, syllabus, data["id"], skip_empty=True)
         )
-        return self._render_bullet_items(doc, items, list_bullet=list_bullet), []
+        return (
+            self._render_bullet_items(
+                doc, items, list_bullet=list_bullet, list_indent_pt=list_indent_pt
+            ),
+            [],
+        )
 
 
 class CreditManager:
@@ -145,4 +153,5 @@ class CreditManager:
         }
         if not isinstance(strategy, CreditTableStrategy):
             kwargs["list_bullet"] = cfg.get("list_bullet", "bullet")
+            kwargs["list_indent_pt"] = cfg.get("list_indent_pt") or 0
         return strategy.render(doc, sub_section, new_paras, new_tables, **kwargs)

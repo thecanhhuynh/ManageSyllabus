@@ -9,8 +9,9 @@ import {
 } from "antd";
 import { StatusTag, SuccessAlert, WarningAlert } from "../../components/common";
 import {useEffect, useState, useRef, useContext, useTransition} from "react";
-import {useParams, useSearchParams} from "react-router-dom";
+import {useNavigate, useParams, useSearchParams} from "react-router-dom";
 import {
+  ArrowLeftOutlined,
   CheckCircleOutlined,
   FilePdfOutlined,
   FileWordOutlined,
@@ -32,10 +33,11 @@ import {
 } from "../../utils/apiMessage";
 import {exportSyllabusFile} from "../../utils/exportFileHelper";
 import SignaturePadModal from "../../components/signature/SignaturePadModal";
-import {resolveMediaUrl} from "../../utils/mediaUtils";
+import ApproveSyllabusModal from "../../components/signature/ApproveSyllabusModal";
 
 const SyllabusEdit = () => {
   const [notifyApi, notifyContextHolder] = notification.useNotification();
+  const nav = useNavigate();
   const params = useParams();
   const [searchParams] = useSearchParams();
   const syllabusId = params.syllabusId;
@@ -95,6 +97,15 @@ const SyllabusEdit = () => {
   const isApproverPreview =
     searchParams.get("preview") === "1" ||
     Boolean(isFacultyLeader && !isSelfAuthored && !isAdmin);
+  const rawReturnUrl = searchParams.get("returnUrl");
+  const safeReturnUrl =
+    rawReturnUrl &&
+    rawReturnUrl.startsWith("/") &&
+    !rawReturnUrl.startsWith("//")
+      ? rawReturnUrl
+      : null;
+  const backTargetUrl =
+    safeReturnUrl || (isApproverPreview ? "/approvals" : null);
   const isReadOnly = isApproved || isSubmitted || isApproverPreview;
   const canSignAndSubmit =
     (isSelfAuthored || isAdmin) &&
@@ -168,10 +179,13 @@ const SyllabusEdit = () => {
     }
   };
 
-  const handleApproveSyllabus = async () => {
+  const handleApproveSyllabus = async ({signatureImage = null} = {}) => {
     try {
       setApproving(true);
-      const res = await SignatureService.approveSyllabus(syllabusId);
+      const res = await SignatureService.approveSyllabus(
+        syllabusId,
+        signatureImage,
+      );
       message.success(
         getApiSuccessMessage(res, "Phê duyệt đề cương thành công!"),
       );
@@ -257,7 +271,10 @@ const SyllabusEdit = () => {
   const loadSyllabusDetail = async (id, isSync = false) => {
     try {
       setLoading(true);
-      const res = await authApis().get(endpoints["syllabus-detail"](id));
+      const [res] = await Promise.all([
+        authApis().get(endpoints["syllabus-detail"](id)),
+        useSyllabusStore.getState().fetchSelectionDictionary(isSync),
+      ]);
       if (res.status === 200) {
         const store = useSyllabusStore.getState();
         const serverRevision = res.data.revision || 1;
@@ -472,6 +489,16 @@ const SyllabusEdit = () => {
               </div>
 
               <div className="flex items-center flex-wrap gap-2.5">
+                {backTargetUrl && (
+                  <Button
+                    icon={<ArrowLeftOutlined />}
+                    onClick={() => nav(backTargetUrl)}
+                    className="h-9 px-4 rounded-lg font-medium"
+                  >
+                    Quay lại
+                  </Button>
+                )}
+
                 {canExportDocx && (
                   <>
                     <Button
@@ -598,80 +625,14 @@ const SyllabusEdit = () => {
         </div>
       </div>
 
-        <Modal
-          title={<span>🛡️ Xác nhận Phê duyệt đề cương đào tạo</span>}
+        <ApproveSyllabusModal
           open={approveModalOpen}
           onCancel={() => setApproveModalOpen(false)}
-          onOk={handleApproveSyllabus}
-          okText="Xác nhận phê duyệt"
-          cancelText="Đóng"
+          onConfirm={handleApproveSyllabus}
           confirmLoading={approving}
-        >
-          <div className="py-2" style={{lineHeight: 1.8}}>
-            <div style={{marginBottom: 8}}>
-              <strong>Tên đề cương:</strong> {syllabusData.name}
-            </div>
-            <div style={{marginBottom: 8}}>
-              <strong>Khoa:</strong> {syllabusData.faculty_name} |{" "}
-              <strong>Giảng viên:</strong> {syllabusData.lecturer_name}
-            </div>
-            <div
-              style={{
-                padding: 12,
-                background: "#f8fafc",
-                borderRadius: 8,
-                border: "1px solid #e2e8f0",
-                fontSize: 13,
-                color: "#475569",
-                marginBottom: 12,
-              }}
-            >
-              Khi phê duyệt, đề cương sẽ được ban hành chính thức. Chữ ký cá
-              nhân của Lãnh đạo Khoa ({user?.last_name} {user?.first_name}) sẽ
-              được tự động đóng dấu vào khung chữ ký ở chân trang khi xuất tệp
-              Word.
-            </div>
-            {leaderSignature ? (
-              <div
-                style={{
-                  textAlign: "center",
-                  padding: 12,
-                  border: "1.5px dashed #16a34a",
-                  borderRadius: 8,
-                  background: "#f0fdf4",
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: "#16a34a",
-                    fontWeight: 600,
-                    marginBottom: 4,
-                  }}
-                >
-                  Chữ ký cá nhân của bạn sẽ được sử dụng:
-                </div>
-                <img
-                  src={resolveMediaUrl(leaderSignature)}
-                  alt="Chữ ký lãnh đạo"
-                  style={{
-                    maxHeight: 65,
-                    maxWidth: "100%",
-                    objectFit: "contain",
-                  }}
-                />
-              </div>
-            ) : (
-              <div
-                style={{fontSize: 13, color: "#ea580c", fontStyle: "italic"}}
-              >
-                ⚠️ Bạn chưa thiết lập chữ ký cá nhân trong trang Thông tin cá
-                nhân. Bạn vẫn có thể phê duyệt, nhưng tệp Word xuất ra sẽ để
-                trống phần chữ ký.
-              </div>
-            )}
-          </div>
-        </Modal>
+          syllabusData={syllabusData}
+          leaderSignature={leaderSignature}
+        />
 
         <Modal
           title={

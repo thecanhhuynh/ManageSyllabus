@@ -35,6 +35,9 @@ class ScheduleHeaderBuilder:
     ):
         specs = activity_specs or build_schedule_activity_specs()
         p = doc.add_paragraph()
+        p.paragraph_format.keep_with_next = True
+        p.paragraph_format.space_before = Pt(6)
+        p.paragraph_format.space_after = Pt(3)
         p.add_run(group_title or "Kế hoạch giảng dạy").bold = True
 
         total_cols = 5 + 2 * len(specs)
@@ -61,6 +64,8 @@ class ScheduleHeaderBuilder:
     def sync_activity_headers(table, activity_specs: list[dict]) -> None:
         if len(table.rows) < 2:
             return
+        if len(table.columns) > 2 and "CDR" in (table.cell(0, 2).text or ""):
+            table.cell(0, 2).text = table.cell(0, 2).text.replace("CDR", "CĐR")
         for idx, spec in enumerate(activity_specs):
             col_idx = 3 + 2 * idx
             if col_idx >= len(table.columns):

@@ -24,6 +24,7 @@ class MaterialSubRenderer(BaseSubRenderer):
 
         block_cfg = sub_section.get("_block_config") or {}
         list_bullet = block_cfg.get("list_bullet", "bullet")
+        list_indent_pt = block_cfg.get("list_indent_pt") or 0
         group_italic = bool(block_cfg.get("group_italic", False))
         group_bold = block_cfg.get("group_bold")
         if group_bold is None:
@@ -52,6 +53,7 @@ class MaterialSubRenderer(BaseSubRenderer):
                 group_index=g_idx,
                 group_italic=group_italic,
                 group_bold=bool(group_bold),
+                list_indent_pt=list_indent_pt,
             )
             item_counter += len(items)
 
@@ -173,12 +175,19 @@ class MaterialSubRenderer(BaseSubRenderer):
         group_index: int = 1,
         group_italic: bool = False,
         group_bold: bool = True,
+        list_indent_pt: float = 0,
     ) -> None:
+        from handlers.docx_renderer.blocks.base_post_render_strategy import (
+            BasePostRenderStrategy,
+        )
+
         prefix = resolve_bullet_prefix(list_bullet, group_index)
         suffix = "" if list_bullet in ("alpha_lower", "alpha_upper") else ":"
         p = doc.add_paragraph()
+        BasePostRenderStrategy._apply_list_indent(p._p, list_indent_pt)
         run = p.add_run(f"{prefix}{title}{suffix}")
         run.bold = group_bold
         run.italic = group_italic
         for i, name in enumerate(items, start=start_num):
-            doc.add_paragraph(f"[{i}]. {name}")
+            item_p = doc.add_paragraph(f"[{i}]. {name}")
+            BasePostRenderStrategy._apply_list_indent(item_p._p, list_indent_pt)

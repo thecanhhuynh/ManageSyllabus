@@ -145,8 +145,8 @@ class BlockProcessor:
         title_style, content_style = _extract_styles(block.style_config)
 
         if cfg.get("indent_left") is not None:
-            title_style.setdefault("indent_left", cfg.get("indent_left"))
-            content_style.setdefault("indent_left", cfg.get("indent_left"))
+            title_style["indent_left"] = cfg.get("indent_left")
+            content_style["indent_left"] = cfg.get("indent_left")
 
         xml_rendered = _apply_style_to_xml(
             xml_snippet=xml_rendered,

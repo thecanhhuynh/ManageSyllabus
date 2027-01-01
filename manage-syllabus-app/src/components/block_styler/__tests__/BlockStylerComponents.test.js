@@ -71,7 +71,7 @@ describe('StyleControls & SpacingControls', () => {
     const onUpdate = jest.fn();
     render(<SpacingControls style={{}} defaultStyle={{ space_before_pt: 0 }} onUpdate={onUpdate} />);
     const inputs = screen.getAllByRole('spinbutton');
-    fireEvent.change(inputs[0], { target: { value: '6' } });
+    fireEvent.change(inputs[1], { target: { value: '6' } });
     expect(onUpdate).toHaveBeenCalledWith('space_before_pt', 6);
   });
 });

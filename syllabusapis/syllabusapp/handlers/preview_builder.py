@@ -1,5 +1,4 @@
 import copy
-from docx import Document
 
 from handlers.docx_renderer.block_processor import BlockProcessor
 from handlers.docx_renderer.facade import ShellDocxRenderer
@@ -42,10 +41,9 @@ class PreviewBuilder:
                 "context": {"prev": None, "next": None},
             }
 
-        if sub_position is None and block.template_id:
-            sub_position = cls._resolve_sub_position(block)
-
         temp_block = cls._clone_block_with_style(block, style_config, block_config)
+        if sub_position is None and temp_block.template_id:
+            sub_position = cls._resolve_sub_position(temp_block)
         data_context, sub_sections_map = cls._build_data_context(syllabus, block=temp_block)
         block_layout = dict(getattr(temp_block.template, "block_layout", {}) or {})
         if block_config and block_config.get("label_overrides"):
@@ -54,7 +52,7 @@ class PreviewBuilder:
             overrides[tbl_code] = block_config.get("label_overrides")
             block_layout["label_overrides"] = overrides
 
-        doc = Document()
+        doc = ShellDocxRenderer._create_base_document()
         BlockProcessor._render_block(
             doc,
             temp_block,

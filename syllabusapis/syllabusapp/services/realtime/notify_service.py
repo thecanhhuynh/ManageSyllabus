@@ -53,7 +53,7 @@ class NotifyService:
         objects = [
             Notification(
                 recipient_id=item['recipient_id'],
-                message=str(item.get('message') or '').strip()[:500],
+                message=str(item.get('message') or '').strip()[:4000],
                 redirect_url=str(item.get('redirect_url') or '').strip()[:255],
             )
             for item in items

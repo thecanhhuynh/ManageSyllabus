@@ -26,20 +26,49 @@ def flatten_schedule_items(items: list) -> list[dict]:
     return flat_items
 
 
-def format_schedule_clos(clos) -> str:
+def _resolve_clo_entry(
+    clo, idx: int, lookup: dict[str, int]
+) -> tuple[int | None, str]:
+    if isinstance(clo, dict):
+        clo_id = clo.get("id")
+        if clo_id is not None and str(clo_id) in lookup:
+            num = lookup[str(clo_id)]
+            return num, f"CLO{num}"
+        val = clo.get("position") or clo.get("name") or clo.get("code")
+        if val is not None and str(val).strip():
+            return None, str(val).strip()
+        return None, str(idx + 1)
+    if isinstance(clo, (int, str)):
+        raw = str(clo).strip()
+        if raw in lookup:
+            num = lookup[raw]
+            return num, f"CLO{num}"
+        return None, raw
+    return None, ""
+
+
+def format_schedule_clos(
+    clos, clo_index_map: dict[str, int] | None = None
+) -> str:
     """Chuyển danh sách CLO của một buổi học thành chuỗi hiển thị nhiều dòng."""
     if not clos:
         return ""
     if isinstance(clos, str):
         return clos
-    parts = []
+    lookup = clo_index_map or {}
+    mapped: list[tuple[int, str]] = []
+    unmapped: list[str] = []
     for idx, clo in enumerate(clos):
-        if isinstance(clo, dict):
-            val = clo.get("position") or clo.get("name") or clo.get("id") or (idx + 1)
-            parts.append(str(val))
-        elif isinstance(clo, (int, str)):
-            parts.append(str(clo))
-    return "\n".join(parts)
+        order_num, label = _resolve_clo_entry(clo, idx, lookup)
+        if not label:
+            continue
+        if order_num is not None:
+            if not any(existing_num == order_num for existing_num, _ in mapped):
+                mapped.append((order_num, label))
+        elif label not in unmapped:
+            unmapped.append(label)
+    mapped.sort(key=lambda pair: pair[0])
+    return "\n".join([label for _, label in mapped] + unmapped)
 
 
 def format_schedule_assessments(assessments) -> str:
@@ -118,10 +147,9 @@ def has_schedule_total_row(table, min_rows: int = 2) -> bool:
 
 
 def build_schedule_col_twips(activity_specs: list[dict]) -> list[int]:
-    """Sinh danh sách trọng số độ rộng cột (twips) cho bảng Kế hoạch giảng dạy."""
-    twips = [850, 2600, 900]
+    twips = [800, 2400, 850]
     for spec in activity_specs:
-        act_w = 2000 if spec.get("category") == "offline" else 1800
+        act_w = 1850 if spec.get("category") == "offline" else 1700
         twips.extend([act_w, 650])
-    twips.extend([1300, 1300])
+    twips.extend([1750, 1250])
     return twips

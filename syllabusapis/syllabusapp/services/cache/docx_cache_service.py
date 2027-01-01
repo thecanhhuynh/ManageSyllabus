@@ -11,15 +11,18 @@ DEFAULT_EXPORT_TTL = 900
 DEFAULT_PREVIEW_TTL = 300
 DEFAULT_MAX_DOCX_BYTES = 5 * 1024 * 1024
 DEFAULT_MAX_PDF_BYTES = 10 * 1024 * 1024
+CACHE_VERSION = "v12"
 
 
 class DocxCacheService:
+
+    CACHE_VERSION = CACHE_VERSION
 
     @classmethod
     def _build_format_export_key(cls, fmt: str, syllabus, template) -> str:
         template_sig = cls._build_template_signature(template)
         revision = getattr(syllabus, "revision", 0) or 0
-        return f"{fmt}:export:syl_{syllabus.id}:rev_{revision}:tpl_{template_sig}"
+        return f"{fmt}:{cls.CACHE_VERSION}:export:syl_{syllabus.id}:rev_{revision}:tpl_{template_sig}"
 
     @classmethod
     def build_export_key(cls, syllabus, template) -> str:
@@ -41,7 +44,7 @@ class DocxCacheService:
             "cols": cls._collect_custom_column_ids(template),
         }
         digest = cls._hash_payload(payload)
-        return f"docx:preview:tpl_{template.id}:h_{digest}"
+        return f"docx:{cls.CACHE_VERSION}:preview:tpl_{template.id}:h_{digest}"
 
     @staticmethod
     def _get_typed(key: str, expected_type):
@@ -112,7 +115,7 @@ class DocxCacheService:
             "syl_id": syllabus_id,
         }
         digest = cls._hash_payload(payload)
-        return f"docx:inline:tpl_{block.template_id}:blk_{block.id}:h_{digest}"
+        return f"docx:{cls.CACHE_VERSION}:inline:tpl_{block.template_id}:blk_{block.id}:h_{digest}"
 
     @classmethod
     def get_json(cls, key: str):

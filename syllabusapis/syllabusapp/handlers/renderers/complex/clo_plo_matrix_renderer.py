@@ -95,11 +95,14 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
         return None
 
     def _render_matrix(self, table, groups: list) -> None:
+        from handlers.renderers.complex.clo_renderer import CLOSubRenderer
+
+        ordered_groups = CLOSubRenderer.normalize_ordered_groups(groups)
         plo_col_map = self._extract_plo_columns(table.rows[0].cells)
         clear_table_data_rows(table, keep_rows=1)
 
         clo_counter = 1
-        for group in groups:
+        for group in ordered_groups:
             for c in (group.get("clos") or []):
                 row = table.add_row()
                 self._format_bold_center_cell(row.cells[0], str(clo_counter))
@@ -183,52 +186,77 @@ class CLOPLOMatrixSubRenderer(BaseSubRenderer):
                         for r in cell.paragraphs[0].runs:
                             r.font.name = "Times New Roman"
 
+    LEGEND_LEVELS = (
+        "1: Không đáp ứng",
+        "2: Ít đáp ứng",
+        "3: Đáp ứng trung bình",
+        "4: Đáp ứng nhiều",
+        "5: Đáp ứng rất nhiều",
+    )
+
     @classmethod
     def _ensure_matrix_legend(cls, doc: Document):
         for t in doc.tables:
             if is_legend_table(t):
                 cls._format_legend_table(t)
                 return t
-        legend_items = [
-            ("1: Không đáp ứng", "4: Đáp ứng nhiều"),
-            ("2: Ít đáp ứng", "5: Đáp ứng rất nhiều"),
-            ("3: Đáp ứng trung bình", ""),
-        ]
-        tbl = doc.add_table(rows=len(legend_items), cols=2)
+        tbl = doc.add_table(rows=len(cls.LEGEND_LEVELS), cols=1)
         tbl.style = "Normal Table"
-        for r_idx, (c1, c2) in enumerate(legend_items):
-            row = tbl.rows[r_idx]
-            cls._format_legend_cell(row.cells[0], c1)
-            cls._format_legend_cell(row.cells[1], c2)
+        last_idx = len(cls.LEGEND_LEVELS) - 1
+        for r_idx, label in enumerate(cls.LEGEND_LEVELS):
+            cls._format_legend_cell(tbl.rows[r_idx].cells[0], label, keep_next=(r_idx < last_idx))
         cls._format_legend_table(tbl)
         return tbl
 
     @classmethod
     def _format_legend_table(cls, tbl) -> None:
         tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-        col_width = Cm(5.0)
+        col_count = max(len(tbl.columns), 1)
+        col_dxa = 5670 // col_count
+        col_width = Cm(10.0 / col_count)
         for row in tbl.rows:
+            get_or_add_xml(row._tr.get_or_add_trPr(), "cantSplit")
             for cell in row.cells:
                 cell.width = col_width
-                tcPr = cell._element.get_or_add_tcPr()
-                tcW = get_or_add_xml(tcPr, "tcW")
-                tcW.set(wtag("w"), "2835")
-                tcW.set(wtag("type"), "dxa")
-        tblPr = tbl._tbl.find(wtag("tblPr"))
-        if tblPr is not None:
-            tblW = get_or_add_xml(tblPr, "tblW")
-            tblW.set(wtag("w"), "5670")
-            tblW.set(wtag("type"), "dxa")
+                tc_w = get_or_add_xml(cell._element.get_or_add_tcPr(), "tcW")
+                tc_w.set(wtag("w"), str(col_dxa))
+                tc_w.set(wtag("type"), "dxa")
+        cls._apply_legend_tbl_pr(tbl._tbl.find(wtag("tblPr")))
 
     @staticmethod
-    def _format_legend_cell(cell, text: str) -> None:
+    def _apply_legend_tbl_pr(tbl_pr) -> None:
+        if tbl_pr is None:
+            return
+        from docx.oxml import parse_xml
+        from docx.oxml.ns import nsdecls
+
+        tbl_w = get_or_add_xml(tbl_pr, "tblW")
+        tbl_w.set(wtag("w"), "5670")
+        tbl_w.set(wtag("type"), "dxa")
+        existing_b = tbl_pr.find(wtag("tblBorders"))
+        if existing_b is not None:
+            tbl_pr.remove(existing_b)
+        tbl_pr.append(
+            parse_xml(
+                f'<w:tblBorders {nsdecls("w")}>'
+                '<w:top w:val="nil"/><w:left w:val="nil"/>'
+                '<w:bottom w:val="nil"/><w:right w:val="nil"/>'
+                '<w:insideH w:val="nil"/><w:insideV w:val="nil"/>'
+                "</w:tblBorders>"
+            )
+        )
+
+    @staticmethod
+    def _format_legend_cell(cell, text: str, keep_next: bool = False) -> None:
         cell.text = text
         if not text.strip():
             return
         for p in cell.paragraphs:
             p.paragraph_format.space_before = Pt(0)
-            p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.space_after = Pt(1)
             p.paragraph_format.line_spacing = 1.15
+            if keep_next:
+                p.paragraph_format.keep_with_next = True
             for r in p.runs:
                 r.italic = True
                 r.font.name = "Times New Roman"

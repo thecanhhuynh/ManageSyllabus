@@ -47,7 +47,7 @@ class BaseStructuredBlockRenderer(ABC):
         title_style, content_style = _extract_styles(block.style_config)
         self._propagate_spacing(title_style, content_style)
         if (block.config or {}).get("indent_left") is not None:
-            title_style.setdefault("indent_left", (block.config or {}).get("indent_left"))
+            title_style["indent_left"] = (block.config or {}).get("indent_left")
 
         col_count = self._estimate_col_count(processor, block, resolved_code, custom_columns, prep)
         use_landscape = processor._should_use_landscape(block, resolved_code, col_count=col_count)
@@ -179,6 +179,7 @@ class ReferenceBlockRenderer(BaseStructuredBlockRenderer):
     ) -> tuple[list, list]:
         paras_before, tables_before = len(doc.paragraphs), len(doc.tables)
         prep["_para_start_idx"] = paras_before
+        prep["_table_start_idx"] = tables_before
         for renderer in SubRendererFactory.get_renderers(prep):
             renderer.render(doc, prep, data_context)
 

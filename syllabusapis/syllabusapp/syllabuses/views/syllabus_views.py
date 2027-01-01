@@ -347,6 +347,15 @@ class SyllabusView(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        image_data = request.data.get('signature_image') or request.FILES.get('signature_image')
+        sig_ok, sig_err = SignatureService.save_dean_approval_signature(
+            user=request.user,
+            syllabus=syllabus,
+            image_raw=image_data,
+        )
+        if not sig_ok:
+            return Response({"err_msg": sig_err}, status=status.HTTP_400_BAD_REQUEST)
+
         syllabus.status = Syllabus.Status.APPROVED
         syllabus.approved_by = request.user
         syllabus.approved_date = timezone.now()
@@ -396,10 +405,10 @@ class SyllabusView(viewsets.ModelViewSet):
             status=SyllabusSignature.SignatureStatus.REJECTED,
             comments=reason if reason else "Lãnh đạo Khoa yêu cầu chỉnh sửa lại nội dung."
         )
-        reason_suffix = f": {reason}" if reason else ""
+        reason_suffix = f", lí do: {reason}" if reason else ""
         NotifyService.notify_lecturer_syllabus(
             syllabus,
-            f'Đề cương "{syllabus.name}" bị hủy phê duyệt{reason_suffix}.',
+            f'Đề cương "{syllabus.name}" bị hủy phê duyệt{reason_suffix}',
         )
 
         return Response({
@@ -455,26 +464,7 @@ class ExportSyllabusDocxView(APIView):
 
     @staticmethod
     def _load_full_syllabus(syllabus_id: int):
-        return (
-            Syllabus.objects.select_related(
-                'subject__credit',
-                'faculty',
-                'lecturer__user',
-                'lecturer__faculty',
-                'approved_by',
-                'template',
-            )
-            .prefetch_related(
-                'training_programs',
-                'main_sections__sub_sections__textsubsection',
-                'main_sections__sub_sections__selectionsubsection__attribute_group',
-                'main_sections__sub_sections__selectionsubsection__selected_values__attribute_group',
-                'main_sections__sub_sections__referencesubsection',
-                'main_sections__sub_sections__tablesubsection',
-            )
-            .filter(id=syllabus_id)
-            .first()
-        )
+        return ShellDocxRenderer.load_full_syllabus(syllabus_id)
 
     def _get_or_render_docx_bytes(self, syllabus) -> tuple[bytes, str]:
         cache_key = DocxCacheService.build_export_key(syllabus, getattr(syllabus, 'template', None))
@@ -548,10 +538,4 @@ class ExportSyllabusDocxView(APIView):
     @staticmethod
     def _render_docx(syllabus):
         template = getattr(syllabus, 'template', None)
-        if not template:
-            raise ValueError("Đề cương chưa gắn với đề cương mẫu.")
-        if not template.blocks.filter(is_active=True).exists():
-            from services.template.template_block_sync_service import TemplateBlockSyncService
-            TemplateBlockSyncService.sync_blocks_for_template(template)
-        renderer = ShellDocxRenderer()
-        return renderer.render(template=template, syllabus=syllabus)
+        return ShellDocxRenderer.render_syllabus_docx(template=template, syllabus=syllabus)

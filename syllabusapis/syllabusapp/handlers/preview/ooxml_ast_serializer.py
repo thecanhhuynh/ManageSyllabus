@@ -11,16 +11,27 @@ class OoxmlAstSerializer:
         for child in body_elem:
             tag = etree.QName(child.tag).localname
             if tag == "p":
+                if cls._is_empty_section_break_para(child):
+                    continue
                 elements.append(cls.serialize_paragraph(child))
             elif tag == "tbl":
                 elements.append(cls.serialize_table(child))
         return elements
+
+    @staticmethod
+    def _is_empty_section_break_para(p_elem: etree._Element) -> bool:
+        p_pr = p_elem.find(wtag("pPr"))
+        if p_pr is None or p_pr.find(wtag("sectPr")) is None:
+            return False
+        text = "".join(t.text or "" for t in p_elem.findall(f".//{wtag('t')}")).strip()
+        return text == ""
 
     @classmethod
     def serialize_paragraph(cls, p_elem: etree._Element) -> dict:
         pPr = p_elem.find(wtag("pPr"))
         alignment = cls.extract_alignment(pPr)
         line_spacing, space_before, space_after = cls.extract_spacing(pPr)
+        indent_left = cls.extract_indent_left(pPr)
 
         runs = [cls.serialize_run(r) for r in p_elem.findall(wtag("r"))]
         full_text = "".join(r.get("text", "") for r in runs)
@@ -32,8 +43,21 @@ class OoxmlAstSerializer:
             "line_spacing": line_spacing,
             "space_before_pt": space_before,
             "space_after_pt": space_after,
+            "indent_left_pt": indent_left,
             "runs": runs,
         }
+
+    @staticmethod
+    def extract_indent_left(pPr: etree._Element | None) -> float:
+        if pPr is None:
+            return 0.0
+        ind = pPr.find(wtag("ind"))
+        if ind is None:
+            return 0.0
+        left_val = ind.get(wtag("left"))
+        if left_val and left_val.isdigit():
+            return round(int(left_val) / 20, 1)
+        return 0.0
 
     @staticmethod
     def extract_alignment(pPr: etree._Element | None) -> str:
@@ -77,6 +101,8 @@ class OoxmlAstSerializer:
                 parts.append(child.text or "")
             elif local == "br":
                 parts.append("\n")
+            elif local == "tab":
+                parts.append("\t")
         text = "".join(parts) if parts else "".join(t.text or "" for t in r_elem.findall(wtag("t")))
         rPr = r_elem.find(wtag("rPr"))
         if rPr is None:
@@ -117,6 +143,33 @@ class OoxmlAstSerializer:
             return None
         return rFonts.get(wtag("ascii")) or rFonts.get(wtag("hAnsi")) or rFonts.get(wtag("cs"))
 
+    @staticmethod
+    def _is_borderless_table_elem(tbl_elem: etree._Element) -> bool:
+        tbl_borders = tbl_elem.find(f"{wtag('tblPr')}/{wtag('tblBorders')}")
+        if tbl_borders is None:
+            return False
+        sides = ("top", "left", "bottom", "right")
+        vals = [
+            (tbl_borders.find(wtag(side)).get(wtag("val"), "") if tbl_borders.find(wtag(side)) is not None else "")
+            for side in sides
+        ]
+        return all(v in {"nil", "none"} for v in vals)
+
+    @staticmethod
+    def _is_checkbox_rows(rows: list[dict]) -> bool:
+        prefixes = (
+            "x ", "x\t", "X ", "X\t",
+            "☐ ", "☐\t", "□ ", "□\t",
+            "☑ ", "☑\t", "☒ ", "☒\t",
+            "✓ ", "✓\t", "✔ ", "✔\t",
+        )
+        for row in rows:
+            for cell in row.get("cells") or []:
+                txt = (cell.get("text") or "").strip()
+                if txt.startswith(prefixes):
+                    return True
+        return False
+
     @classmethod
     def serialize_table(cls, tbl_elem: etree._Element) -> dict:
         rows = []
@@ -130,12 +183,15 @@ class OoxmlAstSerializer:
         first_row_texts = [c.get("text", "") for c in rows[0]["cells"]] if rows and rows[0]["cells"] else []
         is_legend = bool(first_row_texts) and is_legend_cell_text(first_row_texts[0])
         is_matrix = is_matrix_header_texts(first_row_texts)
+        is_borderless = is_legend or cls._is_borderless_table_elem(tbl_elem)
+        is_checkbox = is_borderless and not is_legend and cls._is_checkbox_rows(rows)
         jc_el = tbl_elem.find(f".//{wtag('tblPr')}/{wtag('jc')}")
         tbl_alignment = "CENTER" if (is_matrix or is_legend) else (jc_el.get(wtag("val"), "LEFT").upper() if jc_el is not None else "LEFT")
         return {
             "type": "table",
             "rows": rows,
-            "borderless": is_legend,
+            "borderless": is_borderless,
+            "is_checkbox": is_checkbox,
             "is_legend": is_legend,
             "is_matrix": is_matrix,
             "alignment": tbl_alignment,
@@ -206,6 +262,7 @@ class OoxmlAstSerializer:
             "paragraphs": paragraphs,
             "bold": first_run.get("bold", is_header),
             "italic": first_run.get("italic", False),
+            "underline": first_run.get("underline", False),
             "alignment": alignment,
             "font_name": first_run.get("font_name"),
             "font_size_pt": first_run.get("font_size_pt"),

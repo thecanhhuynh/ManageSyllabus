@@ -109,4 +109,61 @@ describe("NotificationBell", () => {
       expect(mockNavigate).toHaveBeenCalledWith("/syllabuses/20");
     });
   }, 15000);
+
+  test("truncates long unapprove reason with ellipsis and opens popup with full reason on click", async () => {
+    const longReason =
+      "Cần bổ sung thêm chuẩn đầu ra CLO3, rà soát lại ma trận CLO-PLO và cập nhật tài liệu tham khảo mới nhất năm 2026.";
+    const unapprovePayload = {
+      count: 1,
+      next: null,
+      previous: null,
+      unread_count: 1,
+      results: [
+        {
+          id: 31,
+          message: `Đề cương "CTDL & GT" bị hủy phê duyệt, lí do: ${longReason}`,
+          redirect_url: "/syllabuses/82",
+          is_read: false,
+          created_at: new Date().toISOString(),
+        },
+      ],
+    };
+    NotificationService.getNotifications
+      .mockResolvedValueOnce(unapprovePayload)
+      .mockResolvedValueOnce(unapprovePayload);
+    NotificationService.markAsRead.mockResolvedValue({
+      id: 31,
+      is_read: true,
+      unread_count: 0,
+    });
+
+    render(
+      <MemoryRouter>
+        <NotificationBell user={{ id: 5, username: "gv01" }} />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(NotificationService.getNotifications).toHaveBeenCalledWith(1, 10);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Thông báo/i }));
+
+    const truncatedNode = await screen.findByText(
+      /Đề cương "CTDL & GT" bị hủy phê duyệt, lí do: .+\.\.\.$/,
+    );
+    expect(truncatedNode).toBeInTheDocument();
+
+    fireEvent.click(truncatedNode);
+
+    await waitFor(() => {
+      expect(NotificationService.markAsRead).toHaveBeenCalledWith(31);
+      expect(screen.getByText("Lí do hủy phê duyệt đề cương")).toBeInTheDocument();
+      expect(screen.getByText(longReason)).toBeInTheDocument();
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Đi tới đề cương" }));
+    expect(mockNavigate).toHaveBeenCalledWith("/syllabuses/82");
+  }, 15000);
 });

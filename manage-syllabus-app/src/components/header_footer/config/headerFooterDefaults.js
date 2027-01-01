@@ -65,6 +65,15 @@ export const DEFAULT_PAGE_NUMBER = {
   hide_on_first_page: false,
 };
 
+export const DEFAULT_DIVIDER_LINE = {
+  enabled: false,
+  width_percent: 38,
+  size_pt: 0.5,
+  space_before_pt: 2,
+  space_after_pt: 12,
+  color: "000000",
+};
+
 export const DEFAULT_CONFIG = {
   header: {
     logo_url: null,
@@ -73,6 +82,7 @@ export const DEFAULT_CONFIG = {
     show_appendix_box: true,
     appendix_text: "Phụ lục 7-Appendix 7",
     appendix_style: { italic: true, font_size_pt: 11, alignment: "RIGHT" },
+    divider_line: { ...DEFAULT_DIVIDER_LINE },
     main_lines: DEFAULT_HEADER_MAIN_LINES,
     title_lines: DEFAULT_TITLE_LINES,
   },
@@ -135,6 +145,14 @@ export const normalizeHeaderConfig = (raw = {}) => {
       ? h.show_appendix_box
       : Boolean(String(appendixText || "").trim());
 
+  const dividerLine = {
+    ...DEFAULT_DIVIDER_LINE,
+    ...(typeof h.divider_line === "object" && h.divider_line ? h.divider_line : {}),
+  };
+  if (typeof h.divider_line !== "object" && h.show_divider_line === true) {
+    dividerLine.enabled = true;
+  }
+
   return {
     logo_url: h.logo_url || null,
     logo_width_pt: Number(h.logo_width_pt) || 80,
@@ -142,6 +160,7 @@ export const normalizeHeaderConfig = (raw = {}) => {
     show_appendix_box: showAppendixBox,
     appendix_text: appendixText,
     appendix_style: h.appendix_style || DEFAULT_CONFIG.header.appendix_style,
+    divider_line: dividerLine,
     main_lines: mainLines,
     title_lines: titleLines,
   };

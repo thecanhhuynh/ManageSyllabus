@@ -17,7 +17,11 @@ const resolveInitialWeights = (formula, percentages, numCols) => {
   return Array(numCols).fill(Number((12 / Math.max(numCols, 1)).toFixed(1)));
 };
 
-export const useTableSelection = (cellAlignments, onCellAlignmentChange) => {
+export const useTableSelection = (
+  cellAlignments,
+  onCellAlignmentChange,
+  totalRows = 0,
+) => {
   const [selectedCells, setSelectedCells] = useState([]);
   const [singlePopoverCell, setSinglePopoverCell] = useState(null);
 
@@ -36,7 +40,13 @@ export const useTableSelection = (cellAlignments, onCellAlignmentChange) => {
   const handleBatchAlign = (align) => {
     if (!onCellAlignmentChange || selectedCells.length === 0) return;
     const next = { ...(cellAlignments || {}) };
-    selectedCells.forEach((key) => { next[key] = align; });
+    selectedCells.forEach((key) => {
+      next[key] = align;
+      const [rowStr, colStr] = String(key).split(",");
+      if (totalRows > 0 && Number(rowStr) === totalRows - 1 && colStr !== undefined) {
+        next[`-1,${colStr}`] = align;
+      }
+    });
     onCellAlignmentChange(next);
   };
 
@@ -59,6 +69,7 @@ export const TableRowsRenderer = ({
   isKeyValue,
   isMatrix,
   isBorderless,
+  isCheckbox,
   isLegend,
   isSchedule,
   cellAlignments,
@@ -99,6 +110,7 @@ export const TableRowsRenderer = ({
                 isKeyValue={isKeyValue}
                 isMatrix={isMatrix}
                 isBorderless={isBorderless}
+                isCheckbox={isCheckbox}
                 isLegend={isLegend}
                 isSchedule={isSchedule}
                 cellAlignments={cellAlignments}
@@ -135,8 +147,9 @@ export const TableRenderer = ({
   onResetColumnLabel = null,
 }) => {
   const tableRef = useRef(null);
+  const totalRows = table?.rows?.length || 0;
   const { selectedCells, setSelectedCells, singlePopoverCell, setSinglePopoverCell, handleCellClick, handleBatchAlign, handleBatchClear } =
-    useTableSelection(cellAlignments, onCellAlignmentChange);
+    useTableSelection(cellAlignments, onCellAlignmentChange, totalRows);
 
   const hasRows = Boolean(table && table.rows);
   const isLegend = Boolean(
@@ -145,6 +158,7 @@ export const TableRenderer = ({
     )
   );
   const isBorderless = Boolean(hasRows && (table.borderless || isLegend));
+  const isCheckbox = Boolean(hasRows && table.is_checkbox);
   const isMatrix = Boolean(
     hasRows && (
       table.is_matrix || (
@@ -181,15 +195,15 @@ export const TableRenderer = ({
   if (!hasRows) return null;
 
   const effectivePercentages = dragPercentages || customPercentages;
-  const minTableWidth = isLegend ? "auto" : isSchedule ? "900px" : getMinTableWidth(isBorderless, isMatrix, numCols);
-  const isFixedLayout = Boolean(effectivePercentages || isKeyValue || isMatrix);
+  const minTableWidth = isLegend ? "auto" : isCheckbox ? "100%" : isSchedule ? "900px" : getMinTableWidth(isBorderless, isMatrix, numCols);
+  const isFixedLayout = Boolean(isCheckbox || effectivePercentages || isKeyValue || isMatrix);
 
   return (
-    <div className={`overflow-x-auto custom-thin-scrollbar ${isBorderless ? "w-auto my-1" : "w-full my-2 pb-1"}`}>
+    <div className={`overflow-x-auto custom-thin-scrollbar ${isBorderless && !isCheckbox ? "w-auto my-1" : "w-full my-2 pb-1"}`}>
       {interactiveCellAlign && selectedCells.length > 1 && (
         <BatchAlignmentBar count={selectedCells.length} onAlign={handleBatchAlign} onClear={handleBatchClear} onDeselect={() => setSelectedCells([])} />
       )}
-      <table ref={tableRef} style={{ width: isBorderless || isMatrix ? "auto" : "100%", minWidth: minTableWidth, borderCollapse: "collapse", tableLayout: isFixedLayout ? "fixed" : "auto", margin: isCenterTable ? "0 auto" : undefined }}>
+      <table ref={tableRef} style={{ width: isCheckbox ? "100%" : (isBorderless || isMatrix ? "auto" : "100%"), minWidth: minTableWidth, borderCollapse: "collapse", tableLayout: isFixedLayout ? "fixed" : "auto", margin: isCenterTable ? "0 auto" : undefined }}>
         <tbody>
           <TableRowsRenderer
             rows={table.rows}
@@ -197,6 +211,7 @@ export const TableRenderer = ({
             isKeyValue={isKeyValue}
             isMatrix={isMatrix}
             isBorderless={isBorderless}
+            isCheckbox={isCheckbox}
             isLegend={isLegend}
             isSchedule={isSchedule}
             cellAlignments={cellAlignments}

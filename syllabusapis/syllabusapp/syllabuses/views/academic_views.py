@@ -60,14 +60,12 @@ from syllabuses.views.base_viewsets import (
     ListOnlyViewSet,
 )
 
-class FacultyView(CachedCatalogMixin, CatalogCrudViewSet):
+class FacultyView(CatalogCrudViewSet):
     queryset = Faculty.objects.all().order_by('id')
     serializer_class = FacultySerializer
     pagination_class = FacultyPagination
     filter_backends = [DjangoFilterBackend]
     filterset_class = FacultyFilter
-    cache_prefix = "catalog:faculties"
-    cache_timeout = 600
 
     def get_permissions(self):
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
@@ -88,37 +86,13 @@ class SubjectView(CatalogCrudViewSet):
     filterset_class = SubjectFilter
 
 
-class MajorView(CachedCatalogMixin, CatalogCrudViewSet):
+class MajorView(CatalogCrudViewSet):
     queryset = Major.objects.select_related('faculty').all().order_by('id')
     serializer_class = MajorSerializer
     pagination_class = MajorPagination
     filter_backends = [DjangoFilterBackend]
     filterset_class = MajorFilter
     permission_classes = [perms.IsAdmin]
-    cache_prefix = "catalog:majors"
-    cache_timeout = 600
-
-    def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
-        if serializer.is_valid():
-            serializer.save()
-            self.invalidate_catalog_cache()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-    def update(self, request, *args, **kwargs):
-        instance = self.get_object()
-        serializer = self.get_serializer(
-            instance,
-            data=request.data,
-            partial=kwargs.get("partial", False)
-        )
-
-        if serializer.is_valid():
-            serializer.save()
-            self.invalidate_catalog_cache()
-            return Response(serializer.data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 class TrainingProgramView(CatalogCrudViewSet):

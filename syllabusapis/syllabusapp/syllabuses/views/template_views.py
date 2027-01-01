@@ -309,9 +309,9 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
 
     @staticmethod
     def _resolve_preview_syllabus(template, syllabus_id):
-        if syllabus_id:
-            return Syllabus.objects.filter(id=syllabus_id).first()
-        return None
+        if not syllabus_id:
+            return None
+        return ShellDocxRenderer.load_full_syllabus(syllabus_id)
 
     @staticmethod
     def _build_preview_docx_response(
@@ -340,8 +340,7 @@ class TemplateSyllabusView(viewsets.ModelViewSet):
             return self._build_preview_docx_response(cached_bytes, template.id, "HIT")
 
         try:
-            renderer = ShellDocxRenderer()
-            rendered_io = renderer.render(
+            rendered_io = ShellDocxRenderer.render_syllabus_docx(
                 template=template,
                 syllabus=syllabus,
                 block_layout_override=block_layout,

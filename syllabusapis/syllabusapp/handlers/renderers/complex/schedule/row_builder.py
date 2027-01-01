@@ -30,8 +30,8 @@ class ScheduleRowBuilder:
         return str(int(num)) if num.is_integer() else str(num)
 
     @staticmethod
-    def format_clos_text(clos) -> str:
-        return format_schedule_clos(clos)
+    def format_clos_text(clos, clo_index_map: dict[str, int] | None = None) -> str:
+        return format_schedule_clos(clos, clo_index_map=clo_index_map)
 
     @staticmethod
     def format_assessments_text(assessments) -> str:
@@ -68,6 +68,7 @@ class ScheduleRowBuilder:
         item: dict,
         activity_specs: list[dict] | None = None,
         material_index_map: dict[str, int] | None = None,
+        clo_index_map: dict[str, int] | None = None,
     ) -> list[float]:
         specs = activity_specs or build_schedule_activity_specs()
         expected_cols = 5 + 2 * len(specs)
@@ -76,7 +77,10 @@ class ScheduleRowBuilder:
         if len(row.cells) > 1:
             row.cells[1].text = (item.get("content") or "").strip()
         if len(row.cells) > 2:
-            row.cells[2].text = cls.format_clos_text(item.get("course_learning_outcomes"))
+            row.cells[2].text = cls.format_clos_text(
+                item.get("course_learning_outcomes"),
+                clo_index_map=clo_index_map,
+            )
 
         hours_list = [0.0] * len(specs)
         if len(row.cells) >= expected_cols:
@@ -119,6 +123,7 @@ class ScheduleRowBuilder:
         items: list,
         activity_specs: list[dict] | None = None,
         material_index_map: dict[str, int] | None = None,
+        clo_index_map: dict[str, int] | None = None,
     ) -> None:
         if not items:
             return
@@ -134,11 +139,21 @@ class ScheduleRowBuilder:
         for item in items:
             row = table.add_row()
             row_hours = cls.fill_session_row(
-                row, item, specs, material_index_map=material_index_map
+                row,
+                item,
+                specs,
+                material_index_map=material_index_map,
+                clo_index_map=clo_index_map,
             )
             for idx, hrs in enumerate(row_hours):
                 totals[idx] += hrs
 
         if total_tr is not None:
+            if len(table.rows) > header_count:
+                from handlers.docx_utils import get_or_add_xml
+                for cell in table.rows[-1].cells:
+                    for para in cell.paragraphs:
+                        p_pr = get_or_add_xml(para._p, "pPr", insert_first=True)
+                        get_or_add_xml(p_pr, "keepNext")
             table._tbl.append(total_tr)
             cls.update_total_row(table.rows[-1], totals)

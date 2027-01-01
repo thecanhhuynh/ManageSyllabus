@@ -2,6 +2,9 @@ import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { DisplayTypeSection, LIST_BULLET_OPTIONS } from "../sections/DisplayTypeSection";
 import { BlockAdvancedOptionsSection } from "../sections/BlockAdvancedOptionsSection";
+import { SpacingControls } from "../controls/StyleControls";
+import FooterFormTab from "../../header_footer/tabs/FooterFormTab";
+import { OptionPillGroup } from "../../common";
 import {
   normalizeHeaderConfig,
   normalizeFooterConfig,
@@ -37,7 +40,7 @@ describe("HCMOU Config Controls (12 items)", () => {
     expect(setDisplayType).toHaveBeenCalledWith("CHECKBOX_GRID_2COL");
   });
 
-  test("BlockAdvancedOptionsSection renders numbering, pagination, header bold, intro and matrix controls", () => {
+  test("BlockAdvancedOptionsSection renders numbering, pagination, header bold, intro and matrix controls without inner border option", () => {
     const onUpdate = jest.fn();
     render(
       <BlockAdvancedOptionsSection
@@ -47,7 +50,6 @@ describe("HCMOU Config Controls (12 items)", () => {
           prevent_row_split: true,
           repeat_table_header: true,
           table_header_bold: null,
-          inner_h_border_style: "solid",
           intro_text: "",
           matrix_column_widths: "",
         }}
@@ -58,18 +60,31 @@ describe("HCMOU Config Controls (12 items)", () => {
     );
 
     expect(screen.getByText(/Đánh số mục:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Không cắt đôi hàng bảng khi sang trang/i)).toBeInTheDocument();
-    expect(screen.getByText(/Tự động lặp lại dòng tiêu đề bảng ở trang mới/i)).toBeInTheDocument();
-    expect(screen.getByText(/In đậm dòng tiêu đề bảng:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Kiểu đường kẻ ngang trong bảng:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Câu dẫn phía trên bảng:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Tỷ lệ độ rộng các cột Ma trận chuẩn đầu ra/i)).toBeInTheDocument();
+    expect(screen.getByText(/Giữ nguyên hàng khi sang trang/i)).toBeInTheDocument();
+    expect(screen.getByText(/Lặp lại tiêu đề bảng ở trang mới/i)).toBeInTheDocument();
+    expect(screen.getByText(/In đậm tiêu đề bảng:/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Đường kẻ ngang bảng:/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Câu dẫn trước bảng:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Độ rộng cột Ma trận CLO–PLO/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Không đánh số"));
+    fireEvent.click(screen.getByText("Không"));
     expect(onUpdate).toHaveBeenCalledWith("numbering_mode", "none");
+  });
 
-    fireEvent.click(screen.getByText("Nét đứt"));
-    expect(onUpdate).toHaveBeenCalledWith("inner_h_border_style", "dashed");
+  test("SpacingControls renders numeric input for line_spacing instead of dropdown", () => {
+    const onUpdate = jest.fn();
+    render(
+      <SpacingControls
+        style={{ line_spacing: 1.15 }}
+        defaultStyle={{ line_spacing: 1.15, space_before_pt: 0, space_after_pt: 6 }}
+        onUpdate={onUpdate}
+      />
+    );
+
+    const spinbuttons = screen.getAllByRole("spinbutton");
+    expect(spinbuttons).toHaveLength(3);
+    fireEvent.change(spinbuttons[0], { target: { value: "1.35" } });
+    expect(onUpdate).toHaveBeenCalledWith("line_spacing", 1.35);
   });
 
   test("headerFooterDefaults normalizes show_appendix_box, signature border and page_number", () => {
@@ -96,5 +111,85 @@ describe("HCMOU Config Controls (12 items)", () => {
     expect(footer.page_number.position).toBe("header");
     expect(footer.page_number.format).toBe("plain");
     expect(footer.page_number.hide_on_first_page).toBe(true);
+  });
+
+  test("normalizeHeaderConfig normalizes divider_line width, size, and spacing", () => {
+    const header = normalizeHeaderConfig({
+      header: {
+        divider_line: {
+          enabled: true,
+          width_percent: 38,
+          size_pt: 0.5,
+          space_after_pt: 12,
+        },
+      },
+    });
+    expect(header.divider_line.enabled).toBe(true);
+    expect(header.divider_line.width_percent).toBe(38);
+    expect(header.divider_line.size_pt).toBe(0.5);
+    expect(header.divider_line.space_after_pt).toBe(12);
+  });
+
+  test("OptionPillGroup toggles selection cleanly", () => {
+    const onSelect = jest.fn();
+    render(
+      <OptionPillGroup
+        columns={2}
+        options={[
+          { value: "plain", label: "Số trang (2)" },
+          { value: "page_of_total", label: "Trang 2 / 5" },
+        ]}
+        value="plain"
+        onChange={onSelect}
+      />
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Trang 2 / 5" }));
+    expect(onSelect).toHaveBeenCalledWith("page_of_total");
+  });
+
+  test("FooterFormTab renders compact page number pills and updates footer config", () => {
+    const setFooter = jest.fn();
+    render(
+      <FooterFormTab
+        footer={{
+          date_line: { text: "TP.HCM, ngày {DD} tháng {MM} năm {YYYY}" },
+          signature_table: { border_style: "none", columns: [] },
+          page_number: {
+            enabled: true,
+            position: "header",
+            alignment: "center",
+            format: "plain",
+            hide_on_first_page: true,
+          },
+        }}
+        setFooter={setFooter}
+      />
+    );
+    expect(screen.getByText("Đầu trang")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText("Số trang (2)")).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByText("Cuối trang"));
+    expect(setFooter).toHaveBeenCalled();
+  });
+
+  test("DisplayTypeSection renders list_indent_pt numeric control when bullet picker is shown", () => {
+    const onUpdateAdvanced = jest.fn();
+    render(
+      <DisplayTypeSection
+        displayType="TEXT"
+        setDisplayType={jest.fn()}
+        listBullet="alpha_lower"
+        setListBullet={jest.fn()}
+        tableCode="lecturer_info"
+        blockType="reference"
+        isDisplayTypeSupported={true}
+        advancedConfig={{ list_indent_pt: 0 }}
+        onUpdateAdvanced={onUpdateAdvanced}
+      />
+    );
+
+    expect(screen.getByText(/Thụt lề danh sách \(pt\):/i)).toBeInTheDocument();
+    const indentInput = screen.getByDisplayValue("0");
+    fireEvent.change(indentInput, { target: { value: "18" } });
+    expect(onUpdateAdvanced).toHaveBeenCalledWith("list_indent_pt", 18);
   });
 });

@@ -48,7 +48,9 @@ def _apply_paragraph_indent(pPr: etree._Element, indent_left) -> None:
     ind = pPr.find(wtag("ind"))
     if ind is None:
         ind = etree.SubElement(pPr, wtag("ind"))
-    ind.set(wtag("left"), str(int(indent_pt * 20)))
+    existing_raw = ind.get(wtag("left"))
+    existing_dxa = int(existing_raw) if existing_raw and existing_raw.isdigit() else 0
+    ind.set(wtag("left"), str(existing_dxa + int(round(indent_pt * 20))))
 
 
 def _apply_paragraph_spacing(pPr: etree._Element, effective: dict) -> None:
@@ -105,37 +107,6 @@ def _apply_table_pagination(
         _toggle_tr_pr_flag(row, "cantSplit", prevent_row_split)
         if idx < header_row_count:
             _toggle_tr_pr_flag(row, "tblHeader", repeat_table_header)
-
-
-def _apply_table_inner_h_border(
-    table,
-    border_style: str | None,
-    color: str = "000000",
-    size: str = "4",
-) -> None:
-    if not border_style:
-        return
-    style_map = {"solid": "single", "single": "single", "dashed": "dashed", "dotted": "dotted"}
-    ooxml_val = style_map.get(str(border_style).strip().lower())
-    if not ooxml_val:
-        return
-    tbl = getattr(table, "_tbl", None)
-    if tbl is None:
-        return
-    tbl_pr = tbl.tblPr
-    if tbl_pr is None:
-        tbl_pr = etree.Element(wtag("tblPr"))
-        tbl.insert(0, tbl_pr)
-    borders = tbl_pr.find(wtag("tblBorders"))
-    if borders is None:
-        borders = etree.SubElement(tbl_pr, wtag("tblBorders"))
-    inner_h = borders.find(wtag("insideH"))
-    if inner_h is None:
-        inner_h = etree.SubElement(borders, wtag("insideH"))
-    inner_h.set(wtag("val"), ooxml_val)
-    inner_h.set(wtag("sz"), size)
-    inner_h.set(wtag("space"), "0")
-    inner_h.set(wtag("color"), color)
 
 
 def _apply_run_style(r: etree._Element, effective: dict) -> None:
@@ -259,6 +230,35 @@ def _override_xml_title_label(xml_string: str, new_name: str) -> str:
         return xml_string
 
 
+NUMBERING_TAB_POS_DXA = 540
+
+
+def _apply_number_tab_stop(p_el: etree._Element, tab_pos_dxa: int = NUMBERING_TAB_POS_DXA) -> None:
+    p_pr = p_el.find(wtag("pPr"))
+    if p_pr is None:
+        p_pr = etree.Element(wtag("pPr"))
+        p_el.insert(0, p_pr)
+    tabs = p_pr.find(wtag("tabs"))
+    if tabs is None:
+        tabs = etree.SubElement(p_pr, wtag("tabs"))
+    tab = etree.SubElement(tabs, wtag("tab"))
+    tab.set(wtag("val"), "left")
+    tab.set(wtag("pos"), str(tab_pos_dxa))
+
+
+def _insert_tab_after_prefix(run_el: etree._Element, prefix: str, rest: str) -> None:
+    t_els = run_el.findall(wtag("t"))
+    if not t_els:
+        return
+    t_els[0].text = prefix
+    for extra in t_els[1:]:
+        run_el.remove(extra)
+    etree.SubElement(run_el, wtag("tab"))
+    rest_t = etree.SubElement(run_el, wtag("t"))
+    rest_t.text = rest
+    rest_t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+
+
 def _prepend_position_to_xml(xml_string: str, position: int | None) -> str:
     if not position or not xml_string:
         return xml_string
@@ -275,9 +275,13 @@ def _prepend_position_to_xml(xml_string: str, position: int | None) -> str:
             if not t_els:
                 continue
             t_text = t_els[0].text or ""
-            if re.match(r"^\d+[\.\)\-]\s+", t_text.strip()):
+            existing = re.match(r"^(\d+[\.\)\-])\s+(.*)$", t_text)
+            if existing:
+                _apply_number_tab_stop(p)
+                _insert_tab_after_prefix(first_run, existing.group(1), existing.group(2))
                 break
-            t_els[0].text = f"{position}. {t_text}"
+            _apply_number_tab_stop(p)
+            _insert_tab_after_prefix(first_run, f"{position}.", t_text)
             break
         return "".join(
             etree.tostring(child, encoding="utf-8").decode("utf-8")

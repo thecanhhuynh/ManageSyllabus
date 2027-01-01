@@ -88,10 +88,13 @@ def _extract_objectives_sub(ref_data, context: dict) -> None:
 def _extract_clos_sub(ref_data, context: dict) -> None:
     if not isinstance(ref_data, list):
         return
+    from handlers.renderers.complex.clo_renderer import CLOSubRenderer
 
+    ordered_groups = CLOSubRenderer.normalize_ordered_groups(ref_data)
+    context["_clo_index_map"] = CLOSubRenderer.build_clo_index_map(ordered_groups)
     clo_list = []
     clo_counter = 1
-    for group in ref_data:
+    for group in ordered_groups:
         for c in (group.get("clos") or []):
             content = (c.get("content") or "").strip()
             plos = c.get("plos") or []
@@ -150,6 +153,7 @@ def _extract_schedule_sub(ref_data, context: dict) -> None:
     if not isinstance(ref_data, list):
         return
 
+    clo_index_map = context.get("_clo_index_map")
     sched_list = []
     for item in _flatten_schedule_items(ref_data):
         session_no = item.get("session_no", 1)
@@ -158,7 +162,10 @@ def _extract_schedule_sub(ref_data, context: dict) -> None:
             "session_no": session_no,
             "week": f"Tuần {session_no}",
             "content": (item.get("content") or "").strip(),
-            "clos": _format_schedule_clos(item.get("course_learning_outcomes")),
+            "clos": _format_schedule_clos(
+                item.get("course_learning_outcomes"),
+                clo_index_map=clo_index_map,
+            ),
             "assessments": _format_schedule_assessments(item.get("assessments")),
             "materials": _format_schedule_materials(item.get("learning_materials")),
             "schedule_group": item.get("schedule_group"),

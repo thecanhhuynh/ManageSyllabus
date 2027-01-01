@@ -45,7 +45,6 @@ VALID_LIST_BULLETS = {
     "alpha_upper",
     "none",
 }
-VALID_INNER_H_BORDERS = {"solid", "dashed", "dotted"}
 
 
 def get_default_block_layout() -> dict:
@@ -218,10 +217,6 @@ def validate_block_config(config) -> Optional[str]:
     if bullet is not None and str(bullet).strip().lower() not in VALID_LIST_BULLETS:
         return f"Kiểu ký tự đầu dòng '{bullet}' không được hỗ trợ."
 
-    border = config.get("inner_h_border_style")
-    if border is not None and str(border).strip().lower() not in VALID_INNER_H_BORDERS:
-        return "Kiểu đường kẻ ngang bên trong bảng chỉ chấp nhận: solid, dashed, dotted."
-
     return _validate_block_config_scalars(config)
 
 
@@ -238,4 +233,22 @@ def _validate_block_config_scalars(config: dict) -> Optional[str]:
                 return "Khoảng thụt lề trái không được nhỏ hơn 0."
         except (TypeError, ValueError):
             return "Khoảng thụt lề trái phải là số hợp lệ."
+
+    list_indent = config.get("list_indent_pt")
+    if list_indent is not None:
+        try:
+            list_indent_val = float(list_indent)
+            if list_indent_val < 0 or list_indent_val > 120:
+                return "Khoảng thụt lề danh sách phải nằm trong khoảng 0 đến 120 pt."
+        except (TypeError, ValueError):
+            return "Khoảng thụt lề danh sách phải là số hợp lệ."
+
+    checkbox_gap = config.get("checkbox_gap_pt")
+    if checkbox_gap is not None:
+        try:
+            gap_val = float(checkbox_gap)
+            if gap_val < 8 or gap_val > 72:
+                return "Khoảng cách sau ô chọn phải nằm trong khoảng 8 đến 72 pt."
+        except (TypeError, ValueError):
+            return "Khoảng cách sau ô chọn phải là số hợp lệ."
     return None

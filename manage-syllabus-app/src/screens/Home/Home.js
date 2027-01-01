@@ -13,6 +13,7 @@ import {authApis, endpoints} from "../../config/Apis";
 import {
   SearchOutlined,
   EditOutlined,
+  EyeOutlined,
   FileWordOutlined,
   FilePdfOutlined,
   CheckCircleOutlined,
@@ -25,7 +26,7 @@ import MySpinner from "../../components/common/LoadingSpinner";
 import LazySelect from "../../components/common/LazySelect";
 import StatusTag from "../../components/common/StatusTag";
 import DashboardHeader from "../../components/common/DashboardHeader";
-import {useNavigate} from "react-router-dom";
+import {useNavigate, useSearchParams} from "react-router-dom";
 import {useAuth} from "../../config/contexts/MyContext";
 import SignatureService from "../../services/signatureService";
 import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
@@ -93,6 +94,7 @@ const Home = () => {
   const [tabCache, setTabCache] = useState({});
 
   const nav = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const fetchSyllabusesPage = async (tabId, pageToLoad = 1) => {
     let url = `${endpoints["syllabuses-programs"](tabId)}?page=${pageToLoad}`;
@@ -191,7 +193,13 @@ const Home = () => {
       if (page === 1) {
         setPrograms(newPrograms);
         if (newPrograms.length > 0) {
-          setActiveTab(newPrograms[0].id.toString());
+          const requestedTab = searchParams.get("tab");
+          const hasRequestedTab =
+            requestedTab &&
+            newPrograms.some((p) => String(p.id) === String(requestedTab));
+          setActiveTab(
+            hasRequestedTab ? String(requestedTab) : newPrograms[0].id.toString(),
+          );
           prefetchPrograms(newPrograms);
         }
         return;
@@ -208,6 +216,63 @@ const Home = () => {
     loadPrograms(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  useEffect(() => {
+    const approveId = searchParams.get("approveId");
+    if (!approveId || !user) return;
+
+    const cachedLists = Object.values(tabCache);
+    if (cachedLists.length === 0) return;
+
+    const findInCache = () => {
+      for (const entry of cachedLists) {
+        const hit = (entry?.items || []).find(
+          (item) => String(item.id) === String(approveId),
+        );
+        if (hit) return hit;
+      }
+      return null;
+    };
+
+    const clearApproveParam = () => {
+      const next = new URLSearchParams(searchParams);
+      next.delete("approveId");
+      setSearchParams(next, {replace: true});
+    };
+
+    const found = findInCache();
+    if (found) {
+      setQuickApproveModal({open: true, item: found, loading: false});
+      clearApproveParam();
+      return;
+    }
+
+    const stillLoading = cachedLists.some((entry) => entry?.loading);
+    if (stillLoading) return;
+
+    authApis()
+      .get(endpoints["syllabus-detail"](approveId))
+      .then((res) => {
+        if (res?.data?.id) {
+          setQuickApproveModal({open: true, item: res.data, loading: false});
+        }
+      })
+      .catch(() => {})
+      .finally(clearApproveParam);
+  }, [searchParams, setSearchParams, tabCache, user]);
+
+  const handlePreviewBeforeQuickApprove = () => {
+    const item = quickApproveModal.item;
+    if (!item?.id) return;
+    const backParams = new URLSearchParams();
+    backParams.set("approveId", String(item.id));
+    if (activeTab) backParams.set("tab", String(activeTab));
+    const returnUrl = `/?${backParams.toString()}`;
+    window.history.replaceState(window.history.state, "", returnUrl);
+    nav(
+      `/syllabuses/${item.id}?preview=1&returnUrl=${encodeURIComponent(returnUrl)}`,
+    );
+  };
 
   const handleTabChange = (key) => {
     setActiveTab(key);
@@ -694,20 +759,17 @@ const Home = () => {
             <strong>{quickApproveModal.item?.lecturer_name}</strong> | Môn:{" "}
             <strong>{quickApproveModal.item?.subject_name}</strong>
           </p>
-          <div
-            style={{
-              background: "#f0fdf4",
-              border: "1px solid #bbf7d0",
-              padding: 12,
-              borderRadius: 8,
-              fontSize: 13,
-              color: "#166534",
-            }}
-          >
-            Chữ ký cá nhân trong hồ sơ của bạn ({user?.last_name}{" "}
-            {user?.first_name}) sẽ được tự động đóng dấu vào khung chữ ký ở chân
-            trang khi xuất tệp Word.
-          </div>
+          {quickApproveModal.item?.id && (
+            <div style={{marginTop: 8}}>
+              <Button
+                icon={<EyeOutlined />}
+                onClick={handlePreviewBeforeQuickApprove}
+                className="rounded-[8px] font-medium text-[#1890ff] border-[#91caff]"
+              >
+                Xem trước nội dung đề cương trước khi duyệt
+              </Button>
+            </div>
+          )}
         </div>
       </Modal>
     </div>

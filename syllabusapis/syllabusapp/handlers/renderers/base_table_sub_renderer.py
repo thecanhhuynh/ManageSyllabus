@@ -26,7 +26,8 @@ class BaseTableSubRenderer(BaseSubRenderer):
     def render(self, doc: Document, sub_section: dict, context: dict) -> None:
         if not sub_section:
             return
-        table = self._find_table(doc)
+        start_idx = int(sub_section.get("_table_start_idx") or 0)
+        table = self._find_table(doc, start_idx=start_idx)
         if not table:
             table = self._create_table(doc)
 
@@ -38,8 +39,8 @@ class BaseTableSubRenderer(BaseSubRenderer):
         self._populate_rows(table, ref_data)
         self._post_render(table)
 
-    def _find_table(self, doc: Document):
-        for table in doc.tables:
+    def _find_table(self, doc: Document, start_idx: int = 0):
+        for table in doc.tables[start_idx:]:
             if len(table.rows) < self.initial_rows:
                 continue
             first_row = " ".join(c.text.strip() for c in table.rows[0].cells).lower()

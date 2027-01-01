@@ -17,6 +17,12 @@ import {
   normalizeFooterConfig,
 } from "./config/headerFooterDefaults";
 import { validateDateLine } from "./config/headerFooterValidator";
+import { OptionPillGroup } from "../common";
+
+const HEADER_FOOTER_TABS = [
+  { value: "header", label: "Đầu trang & Quốc hiệu" },
+  { value: "footer", label: "Chân trang & Chữ ký" },
+];
 
 export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
   const [loading, setLoading] = useState(false);
@@ -174,29 +180,14 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
       <Spin spinning={loading} wrapperClassName="flex-1 overflow-hidden">
         <div className="flex flex-col lg:flex-row gap-6 p-6 bg-[#f8fafc] h-[78vh] max-h-[820px] overflow-hidden">
           <div className="w-full lg:w-[460px] shrink-0 flex flex-col bg-white border border-[#e2e8f0] rounded-[12px] overflow-hidden">
-            <div className="p-4 pb-3 border-b border-[#e2e8f0] flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab("header")}
-                className={`px-4 py-2 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
-                  activeTab === "header"
-                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                }`}
-              >
-                Đầu trang &amp; Quốc hiệu
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("footer")}
-                className={`px-4 py-2 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
-                  activeTab === "footer"
-                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                }`}
-              >
-                Chân trang, Số trang &amp; Chữ ký
-              </button>
+            <div className="p-4 pb-3 border-b border-[#e2e8f0]">
+              <OptionPillGroup
+                columns={2}
+                size="md"
+                options={HEADER_FOOTER_TABS}
+                value={activeTab}
+                onChange={setActiveTab}
+              />
             </div>
 
             <div className="flex-1 overflow-y-auto custom-thin-scrollbar p-4 space-y-4">

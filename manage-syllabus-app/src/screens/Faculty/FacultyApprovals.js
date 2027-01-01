@@ -1,14 +1,7 @@
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, {useEffect, useState, useCallback, useMemo} from "react";
+import {Table, Button, Input, Tooltip, Modal, message, Tag} from "antd";
 import {
-  Table,
-  Button,
-  Input,
-  Tooltip,
-  Modal,
-  message,
-  Tag,
-} from "antd";
-import {
+  EyeOutlined,
   FilePdfOutlined,
   FileWordOutlined,
   SearchOutlined,
@@ -17,17 +10,14 @@ import {
   ClearOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
-import { useNavigate } from "react-router-dom";
-import { DashboardHeader, WarningAlert } from "../../components/common";
-import { useAuth } from "../../config/contexts/MyContext";
-import { authApis, endpoints } from "../../config/Apis";
+import {useNavigate, useSearchParams} from "react-router-dom";
+import {DashboardHeader, WarningAlert} from "../../components/common";
+import {useAuth} from "../../config/contexts/MyContext";
+import {authApis, endpoints} from "../../config/Apis";
 import SignatureService from "../../services/signatureService";
-import {
-  getApiErrorMessage,
-  getApiSuccessMessage,
-} from "../../utils/apiMessage";
-import { exportSyllabusFile } from "../../utils/exportFileHelper";
-import { resolveMediaUrl } from "../../utils/mediaUtils";
+import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
+import {exportSyllabusFile} from "../../utils/exportFileHelper";
+import {resolveMediaUrl} from "../../utils/mediaUtils";
 import MySpinner from "../../components/common/LoadingSpinner";
 import LazySelect from "../../components/common/LazySelect";
 
@@ -42,9 +32,10 @@ const canUserApproveRecord = (record, user) => {
   if (isAdmin) return true;
   const isSelfAuthored = Boolean(
     (record.lecturer_id &&
-      (record.lecturer_id === user?.lecturer?.id || record.lecturer_id === user?.id)) ||
-      (record.lecturer?.id && record.lecturer.id === user?.lecturer?.id) ||
-      (record.lecturer?.user?.id && record.lecturer.user.id === user?.id),
+      (record.lecturer_id === user?.lecturer?.id ||
+        record.lecturer_id === user?.id)) ||
+    (record.lecturer?.id && record.lecturer.id === user?.lecturer?.id) ||
+    (record.lecturer?.user?.id && record.lecturer.user.id === user?.id),
   );
   return !isSelfAuthored;
 };
@@ -57,8 +48,9 @@ const formatDisplayDate = (record) => {
 };
 
 const FacultyApprovals = () => {
-  const { user, isFacultyLeader, homeRoute } = useAuth();
+  const {user, isFacultyLeader, homeRoute} = useAuth();
   const nav = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [loading, setLoading] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -83,7 +75,8 @@ const FacultyApprovals = () => {
     loading: false,
   });
 
-  const facultyName = user?.lecturer?.faculty?.name || "Khoa Công nghệ Thông tin";
+  const facultyName =
+    user?.lecturer?.faculty?.name || "Khoa Công nghệ Thông tin";
 
   const isFilterActive =
     searchText.trim() !== "" ||
@@ -104,7 +97,7 @@ const FacultyApprovals = () => {
     try {
       setLoading(true);
       const res = await authApis().get(endpoints["syllabuses"], {
-        params: { page_size: 1000 },
+        params: {page_size: 1000},
       });
       const list = res.data?.results || res.data || [];
       setSyllabuses(list);
@@ -129,7 +122,10 @@ const FacultyApprovals = () => {
         if (statusFilter === "Approved") return isSyllabusApproved(item);
         if (statusFilter === "Submitted") return isSyllabusSubmitted(item);
         if (statusFilter === "Draft") {
-          return (!item.status || item.status === "Draft") && !isSyllabusApproved(item);
+          return (
+            (!item.status || item.status === "Draft") &&
+            !isSyllabusApproved(item)
+          );
         }
         return true;
       });
@@ -137,19 +133,24 @@ const FacultyApprovals = () => {
 
     if (programFilter !== "ALL") {
       result = result.filter((item) =>
-        (item.training_programs || []).some((tp) => String(tp.id) === String(programFilter)),
+        (item.training_programs || []).some(
+          (tp) => String(tp.id) === String(programFilter),
+        ),
       );
     }
 
     if (subjectFilter !== "ALL") {
       result = result.filter(
-        (item) => String(item.subject?.id || item.subject_id) === String(subjectFilter),
+        (item) =>
+          String(item.subject?.id || item.subject_id) === String(subjectFilter),
       );
     }
 
     if (lecturerFilter !== "ALL") {
       result = result.filter(
-        (item) => String(item.lecturer?.id || item.lecturer_id) === String(lecturerFilter),
+        (item) =>
+          String(item.lecturer?.id || item.lecturer_id) ===
+          String(lecturerFilter),
       );
     }
 
@@ -157,7 +158,11 @@ const FacultyApprovals = () => {
       const q = searchText.toLowerCase().trim();
       result = result.filter((item) => {
         const name = (item.name || "").toLowerCase();
-        const subName = (item.subject?.name || item.subject_name || "").toLowerCase();
+        const subName = (
+          item.subject?.name ||
+          item.subject_name ||
+          ""
+        ).toLowerCase();
         const subCode = (item.subject?.code || "").toLowerCase();
         const lecName =
           `${item.lecturer?.last_name || ""} ${item.lecturer?.first_name || ""}`.toLowerCase();
@@ -176,7 +181,14 @@ const FacultyApprovals = () => {
     }
 
     return result;
-  }, [syllabuses, statusFilter, programFilter, subjectFilter, lecturerFilter, searchText]);
+  }, [
+    syllabuses,
+    statusFilter,
+    programFilter,
+    subjectFilter,
+    lecturerFilter,
+    searchText,
+  ]);
 
   const eligiblePendingRecords = useMemo(
     () =>
@@ -203,15 +215,46 @@ const FacultyApprovals = () => {
     }
   };
 
-  const handleOpenApproveModal = async (record) => {
+  const handleOpenApproveModal = useCallback(async (record) => {
     setSelectedSyllabus(record);
     setApproveModalOpen(true);
     await loadLeaderSignature();
+  }, []);
+
+  useEffect(() => {
+    const approveId = searchParams.get("approveId");
+    if (!approveId || !hasLoaded) return;
+
+    const target = syllabuses.find((s) => String(s.id) === String(approveId));
+    const next = new URLSearchParams(searchParams);
+    next.delete("approveId");
+    setSearchParams(next, {replace: true});
+
+    if (target) {
+      handleOpenApproveModal(target);
+    }
+  }, [
+    searchParams,
+    setSearchParams,
+    syllabuses,
+    hasLoaded,
+    handleOpenApproveModal,
+  ]);
+
+  const handlePreviewBeforeApprove = () => {
+    if (!selectedSyllabus?.id) return;
+    const returnUrl = `/approvals?approveId=${selectedSyllabus.id}`;
+    window.history.replaceState(window.history.state, "", returnUrl);
+    nav(
+      `/syllabuses/${selectedSyllabus.id}?preview=1&returnUrl=${encodeURIComponent(returnUrl)}`,
+    );
   };
 
   const handleOpenBatchApprove = async () => {
     if (batchTargets.length === 0) {
-      message.info("Hiện không có đề cương chờ phê duyệt nào phù hợp để ký duyệt hàng loạt.");
+      message.info(
+        "Hiện không có đề cương chờ phê duyệt nào phù hợp để ký duyệt hàng loạt.",
+      );
       return;
     }
     setBatchModalOpen(true);
@@ -258,7 +301,9 @@ const FacultyApprovals = () => {
         message.success(`Đã ký duyệt thành công ${successCount} đề cương.`);
       }
       if (failCount > 0) {
-        message.warning(`${failCount} đề cương không thể ký duyệt, vui lòng kiểm tra lại.`);
+        message.warning(
+          `${failCount} đề cương không thể ký duyệt, vui lòng kiểm tra lại.`,
+        );
       }
       setBatchModalOpen(false);
       setSelectedRowKeys([]);
@@ -269,31 +314,39 @@ const FacultyApprovals = () => {
   };
 
   const handleOpenUnapprove = (record) => {
-    setUnapproveModal({ open: true, record, reason: "", loading: false });
+    setUnapproveModal({open: true, record, reason: "", loading: false});
   };
 
   const handleConfirmUnapprove = async () => {
-    const { record, reason } = unapproveModal;
+    const {record, reason} = unapproveModal;
     if (!record?.id) return;
     if (!reason.trim()) {
       message.warning("Vui lòng nhập lý do hoặc ghi chú yêu cầu chỉnh sửa!");
       return;
     }
     try {
-      setUnapproveModal((prev) => ({ ...prev, loading: true }));
-      const res = await SignatureService.unapproveSyllabus(record.id, reason.trim());
+      setUnapproveModal((prev) => ({...prev, loading: true}));
+      const res = await SignatureService.unapproveSyllabus(
+        record.id,
+        reason.trim(),
+      );
       message.success(
         getApiSuccessMessage(
           res,
           `Đã chuyển đề cương #${record.id} về Bản nháp để giảng viên chỉnh sửa.`,
         ),
       );
-      setUnapproveModal({ open: false, record: null, reason: "", loading: false });
+      setUnapproveModal({
+        open: false,
+        record: null,
+        reason: "",
+        loading: false,
+      });
       await loadSyllabuses();
     } catch (err) {
       console.error(err);
       message.error(getApiErrorMessage(err, "Lỗi khi gửi yêu cầu chỉnh sửa!"));
-      setUnapproveModal((prev) => ({ ...prev, loading: false }));
+      setUnapproveModal((prev) => ({...prev, loading: false}));
     }
   };
 
@@ -319,10 +372,10 @@ const FacultyApprovals = () => {
   const countDraft = countTotal - countApproved - countSubmitted;
 
   const statusTabs = [
-    { key: "ALL", label: `Tất cả (${countTotal})` },
-    { key: "Submitted", label: `Chờ phê duyệt (${countSubmitted})` },
-    { key: "Approved", label: `Đã phê duyệt (${countApproved})` },
-    { key: "Draft", label: `Bản nháp (${countDraft})` },
+    {key: "ALL", label: `Tất cả (${countTotal})`},
+    {key: "Submitted", label: `Chờ phê duyệt (${countSubmitted})`},
+    {key: "Approved", label: `Đã phê duyệt (${countApproved})`},
+    {key: "Draft", label: `Bản nháp (${countDraft})`},
   ];
 
   const columns = [
@@ -385,7 +438,9 @@ const FacultyApprovals = () => {
       key: "date",
       width: 120,
       render: (_, record) => (
-        <span className="text-[13px] text-[#4b5563]">{formatDisplayDate(record)}</span>
+        <span className="text-[13px] text-[#4b5563]">
+          {formatDisplayDate(record)}
+        </span>
       ),
     },
     {
@@ -432,7 +487,11 @@ const FacultyApprovals = () => {
           <div className="flex items-center gap-2 whitespace-nowrap">
             <Button
               size="small"
-              onClick={() => nav(`/syllabuses/${record.id}?preview=1`)}
+              onClick={() =>
+                nav(
+                  `/syllabuses/${record.id}?preview=1&returnUrl=${encodeURIComponent("/approvals")}`,
+                )
+              }
               className="h-8 px-3 rounded-[8px] font-semibold text-[#1f2937] border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
             >
               Xem trước
@@ -495,7 +554,7 @@ const FacultyApprovals = () => {
                     loading={exportingKey === `${record.id}_pdf`}
                     onClick={() => handleExportFile(record, "pdf")}
                     className="h-8 px-3 rounded-[8px] font-medium"
-                    style={{ color: "#dc2626", borderColor: "#dc2626" }}
+                    style={{color: "#dc2626", borderColor: "#dc2626"}}
                   >
                     PDF
                   </Button>
@@ -525,9 +584,14 @@ const FacultyApprovals = () => {
           Bạn không có quyền truy cập trang này
         </h2>
         <p className="text-[14px] text-[#6b7280] mb-4">
-          Chỉ Lãnh đạo Khoa (Trưởng khoa, Phó trưởng khoa) mới có quyền phê duyệt đề cương.
+          Chỉ Lãnh đạo Khoa (Trưởng khoa, Phó trưởng khoa) mới có quyền phê
+          duyệt đề cương.
         </p>
-        <Button type="primary" onClick={() => nav(homeRoute)} className="h-9 px-4 rounded-[8px]">
+        <Button
+          type="primary"
+          onClick={() => nav(homeRoute)}
+          className="h-9 px-4 rounded-[8px]"
+        >
           Quay về Trang chủ
         </Button>
       </div>
@@ -564,7 +628,7 @@ const FacultyApprovals = () => {
           disabled: batchTargets.length === 0,
           style:
             batchTargets.length > 0
-              ? { backgroundColor: "#16a34a", borderColor: "#16a34a" }
+              ? {backgroundColor: "#16a34a", borderColor: "#16a34a"}
               : undefined,
         }}
       />
@@ -659,7 +723,10 @@ const FacultyApprovals = () => {
               selectedRowKeys,
               onChange: setSelectedRowKeys,
               getCheckboxProps: (record) => ({
-                disabled: !(isSyllabusSubmitted(record) && canUserApproveRecord(record, user)),
+                disabled: !(
+                  isSyllabusSubmitted(record) &&
+                  canUserApproveRecord(record, user)
+                ),
               }),
             }}
             pagination={{
@@ -667,7 +734,7 @@ const FacultyApprovals = () => {
               showTotal: (total) => `Tổng cộng ${total} đề cương`,
               className: "px-4",
             }}
-            scroll={{ x: 960 }}
+            scroll={{x: 960}}
           />
         )}
       </div>
@@ -718,7 +785,8 @@ const FacultyApprovals = () => {
             <div className="text-[13px] text-[#374151]">
               Giảng viên biên soạn:{" "}
               <strong className="text-[#1f2937]">
-                {selectedSyllabus.lecturer?.last_name} {selectedSyllabus.lecturer?.first_name}
+                {selectedSyllabus.lecturer?.last_name}{" "}
+                {selectedSyllabus.lecturer?.first_name}
               </strong>
             </div>
 
@@ -734,7 +802,8 @@ const FacultyApprovals = () => {
                 />
               ) : (
                 <div className="text-[12px] text-[#dc2626]">
-                  Bạn chưa thiết lập chữ ký cá nhân trong Hồ sơ. Hãy vào trang Hồ sơ để vẽ hoặc tải lên chữ ký.
+                  Bạn chưa thiết lập chữ ký cá nhân trong Hồ sơ. Hãy vào trang
+                  Hồ sơ để vẽ hoặc tải lên chữ ký.
                 </div>
               )}
             </div>
@@ -743,6 +812,16 @@ const FacultyApprovals = () => {
               message="Lưu ý"
               description="Sau khi phê duyệt, đề cương sẽ được đóng dấu xác nhận và cho phép xuất tệp Word chính thức kèm chữ ký số của Lãnh đạo khoa."
             />
+
+            <div>
+              <Button
+                icon={<EyeOutlined />}
+                onClick={handlePreviewBeforeApprove}
+                className="rounded-[8px] font-medium text-[#1890ff] border-[#91caff]"
+              >
+                Xem nội dung đề cương
+              </Button>
+            </div>
           </div>
         )}
       </Modal>
@@ -785,7 +864,10 @@ const FacultyApprovals = () => {
           </div>
           <div className="max-h-[180px] overflow-y-auto border border-[#e2e8f0] rounded-[8px] divide-y divide-[#e2e8f0]">
             {batchTargets.map((item) => (
-              <div key={item.id} className="px-3 py-2 text-[13px] flex items-center justify-between gap-2">
+              <div
+                key={item.id}
+                className="px-3 py-2 text-[13px] flex items-center justify-between gap-2"
+              >
                 <span className="font-semibold text-[#1890ff] shrink-0">
                   {item.subject?.code || `#${item.id}`}
                 </span>
@@ -808,7 +890,8 @@ const FacultyApprovals = () => {
               />
             ) : (
               <div className="text-[12px] text-[#dc2626]">
-                Bạn chưa thiết lập chữ ký cá nhân trong Hồ sơ. Hãy vào trang Hồ sơ để vẽ hoặc tải lên chữ ký.
+                Bạn chưa thiết lập chữ ký cá nhân trong Hồ sơ. Hãy vào trang Hồ
+                sơ để vẽ hoặc tải lên chữ ký.
               </div>
             )}
           </div>
@@ -823,13 +906,23 @@ const FacultyApprovals = () => {
         }
         open={unapproveModal.open}
         onCancel={() =>
-          setUnapproveModal({ open: false, record: null, reason: "", loading: false })
+          setUnapproveModal({
+            open: false,
+            record: null,
+            reason: "",
+            loading: false,
+          })
         }
         footer={
           <div className="flex items-center justify-end gap-2 pt-2">
             <Button
               onClick={() =>
-                setUnapproveModal({ open: false, record: null, reason: "", loading: false })
+                setUnapproveModal({
+                  open: false,
+                  record: null,
+                  reason: "",
+                  loading: false,
+                })
               }
               className="h-9 px-4 rounded-[8px] font-medium"
             >
@@ -850,7 +943,10 @@ const FacultyApprovals = () => {
         <div className="py-2 flex flex-col gap-3">
           <div className="text-[13px] text-[#374151]">
             Bạn đang yêu cầu giảng viên chỉnh sửa lại đề cương:{" "}
-            <strong className="text-[#1f2937]">{unapproveModal.record?.name}</strong>.
+            <strong className="text-[#1f2937]">
+              {unapproveModal.record?.name}
+            </strong>
+            .
           </div>
           <div className="text-[13px] text-[#6b7280]">
             Vui lòng nhập lý do hoặc các điểm cần sửa đổi để giảng viên nắm rõ:
@@ -860,7 +956,7 @@ const FacultyApprovals = () => {
             placeholder="Ví dụ: Cần cập nhật lại chuẩn đầu ra học phần (CLO 2.1) và bổ sung giáo trình mới..."
             value={unapproveModal.reason}
             onChange={(e) =>
-              setUnapproveModal((prev) => ({ ...prev, reason: e.target.value }))
+              setUnapproveModal((prev) => ({...prev, reason: e.target.value}))
             }
             className="rounded-[8px]"
           />

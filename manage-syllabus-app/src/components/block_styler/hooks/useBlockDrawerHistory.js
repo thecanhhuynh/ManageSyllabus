@@ -45,13 +45,14 @@ export const areObjectsEqual = (a, b) => {
 const ADVANCED_CONFIG_KEYS = [
   "checked_symbol",
   "unchecked_symbol",
+  "checkbox_gap_pt",
   "numbering_mode",
   "indent_left",
+  "list_indent_pt",
   "prevent_row_split",
   "repeat_table_header",
   "table_header_bold",
   "intro_text",
-  "inner_h_border_style",
   "matrix_column_widths",
   "group_italic",
 ];

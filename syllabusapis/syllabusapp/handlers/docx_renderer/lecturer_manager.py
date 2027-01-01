@@ -83,6 +83,7 @@ class LecturerTextStrategy(LecturerRenderStrategy):
         label_overrides: dict | None = None,
         list_bullet: str = "bullet",
         label_bold: bool = True,
+        list_indent_pt: float = 0,
     ) -> tuple[list, list]:
         self._clear_previous_elements(new_paras, new_tables)
         items = self._extract_lecturer_items(sub_section, label_overrides)
@@ -92,7 +93,11 @@ class LecturerTextStrategy(LecturerRenderStrategy):
         )
         return (
             self._render_bullet_items(
-                doc, items, list_bullet=list_bullet, label_bold=label_bold
+                doc,
+                items,
+                list_bullet=list_bullet,
+                label_bold=label_bold,
+                list_indent_pt=list_indent_pt,
             ),
             [],
         )
@@ -129,6 +134,7 @@ class LecturerManager:
         }
         if isinstance(strategy, LecturerTextStrategy):
             kwargs["list_bullet"] = cfg.get("list_bullet", "bullet")
+            kwargs["list_indent_pt"] = cfg.get("list_indent_pt") or 0
             if isinstance(cfg.get("label_bold"), bool):
                 kwargs["label_bold"] = cfg["label_bold"]
         return strategy.render(doc, sub_section, new_paras, new_tables, **kwargs)

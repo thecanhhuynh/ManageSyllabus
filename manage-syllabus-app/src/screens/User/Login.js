@@ -1,6 +1,6 @@
 import React, {useContext, useState} from "react";
 import {Form, Input, Button, Typography, message, Divider} from "antd";
-import {UserOutlined, LockOutlined, BookOutlined} from "@ant-design/icons";
+import {UserOutlined, LockOutlined} from "@ant-design/icons";
 import {useNavigate, Link, useSearchParams} from "react-router-dom";
 import cookies from "react-cookies";
 import Apis, {
@@ -111,8 +111,13 @@ const Login = () => {
           className="hidden lg:flex lg:col-span-5 flex-col justify-center p-10 text-white"
           style={{background: "#1890ff"}}
         >
-          <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center mb-5">
-            <BookOutlined style={{color: "#ffffff", fontSize: 24}} />
+          <div className="inline-flex items-center justify-center w-fit px-3 py-2 rounded-xl bg-white shadow-xs mb-5">
+            <img
+              src="/hcmou-logo.png"
+              alt="Logo HCMOU"
+              className="object-contain"
+              style={{height: 36, width: "auto"}}
+            />
           </div>
           <h2 className="text-2xl font-bold text-white m-0 mb-3">
             Quản lý Đề cương Môn học
@@ -124,21 +129,12 @@ const Login = () => {
 
         <div className="lg:col-span-7 p-8 sm:p-10">
           <div className="flex flex-col items-center lg:items-start mb-6 text-center lg:text-left">
-            <div
-              className="lg:hidden"
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 12,
-                background: "#1890ff",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                marginBottom: 12,
-              }}
-            >
-              <BookOutlined style={{color: "#ffffff", fontSize: 22}} />
-            </div>
+            <img
+              src="/hcmou-logo.png"
+              alt="Logo HCMOU"
+              className="lg:hidden object-contain mb-3"
+              style={{height: 44, width: "auto"}}
+            />
             <Title
               level={3}
               style={{

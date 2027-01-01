@@ -5,6 +5,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from django_filters.rest_framework import DjangoFilterBackend
+from oauth2_provider.contrib.rest_framework import OAuth2Authentication
 from oauth2_provider.views import TokenView
 from rest_framework import (
     parsers,
@@ -12,6 +13,7 @@ from rest_framework import (
     status,
     viewsets,
 )
+from rest_framework.authentication import BasicAuthentication, SessionAuthentication
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -40,6 +42,7 @@ from syllabuses.core.throttles import AuthIntervalThrottle
 
 class UserView(viewsets.ModelViewSet):
     queryset = User.objects.all()
+    authentication_classes = [OAuth2Authentication, SessionAuthentication, BasicAuthentication]
     pagination_class = UserPaginator
     parser_classes = [parsers.MultiPartParser, parsers.JSONParser]
     filter_backends = [DjangoFilterBackend]
@@ -85,9 +88,7 @@ class UserView(viewsets.ModelViewSet):
     @action(detail=False, methods=['get', 'post', 'delete'], url_path='signature',
             permission_classes=[permissions.IsAuthenticated])
     def user_signature(self, request):
-        lecturer = getattr(request.user, 'lecturer_profile', None)
-        if not lecturer:
-            lecturer, _ = Lecturer.objects.get_or_create(user=request.user)
+        lecturer, _ = Lecturer.objects.get_or_create(user_id=request.user.id)
 
         if request.method == 'GET':
             sig_url = self._build_absolute_sig_url(request, lecturer)
