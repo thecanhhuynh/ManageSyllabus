@@ -40,12 +40,14 @@ class BasePostRenderStrategy(ABC):
             return []
         items = []
         target_id = str(object_id or 1)
+        is_preview = syllabus is None
         for col in custom_columns:
             label = col.get("column_label") or col.get("column_key") or "Tùy biến"
             val = TableManager._resolve_custom_value(col, syllabus, target_id)
-            if skip_empty and not val:
+            if skip_empty and not is_preview and not val:
                 continue
-            items.append((label, str(val) if val is not None else ""))
+            display_val = str(val) if val else ("-" if is_preview else "")
+            items.append((label, display_val))
         return items
 
     @staticmethod

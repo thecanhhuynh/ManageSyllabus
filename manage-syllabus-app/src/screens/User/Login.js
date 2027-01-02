@@ -230,16 +230,10 @@ const Login = () => {
               <Button
                 type="primary"
                 htmlType="submit"
+                size="large"
                 block
                 loading={loading}
-                style={{
-                  fontWeight: 600,
-                  height: 42,
-                  borderRadius: 8,
-                  fontSize: 14,
-                  backgroundColor: "#1677ff",
-                  boxShadow: "none",
-                }}
+                className="font-semibold"
               >
                 Đăng nhập
               </Button>

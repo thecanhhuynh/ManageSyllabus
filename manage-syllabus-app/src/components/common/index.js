@@ -5,4 +5,5 @@ export { default as CloTagSelector } from "./CloTagSelector";
 export { default as StatusTag } from "./StatusTag";
 export { default as DashboardHeader } from "./DashboardHeader";
 export { default as OptionPillGroup } from "./OptionPillGroup";
+export { default as AttributeGroupFormModal } from "./AttributeGroupFormModal";
 export { SuccessAlert, DangerAlert, WarningAlert } from "./alerts";

@@ -7,3 +7,4 @@ export {
   default as CustomColumnField,
   CUSTOM_FIELD_RENDERERS,
 } from "./CustomColumnField";
+export { default as CustomFieldsGrid } from "./CustomFieldsGrid";

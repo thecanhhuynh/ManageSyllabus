@@ -16,6 +16,7 @@ import { getApiErrorMessage } from "../../../utils/apiMessage";
 import TemplateStyleService from "../../../services/templateStyleService";
 import StyleControls, { SpacingControls, ParagraphLayoutControls } from "../controls/StyleControls";
 import TablePaginationControls from "../controls/TablePaginationControls";
+import { OptionPillGroup } from "../../common";
 import {
   BULK_SCOPE_LIST,
   BULK_ACTION_LIST,
@@ -607,25 +608,13 @@ export const BulkSpacingModal = ({
           blockOptions={blockOptions}
         />
 
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          {BULK_ACTION_LIST.map((tab) => {
-            const isSelected = actionMode === tab.value;
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                onClick={() => setActionMode(tab.value)}
-                className={`px-4 py-2 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
-                  isSelected
-                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        <OptionPillGroup
+          size="md"
+          options={BULK_ACTION_LIST}
+          value={actionMode}
+          onChange={setActionMode}
+          className="mb-4"
+        />
 
         {actionMode === "spacing" && (
           <QuickSpacingSection

@@ -46,8 +46,11 @@ class BaseStructuredBlockRenderer(ABC):
         named_styles = (block_layout or {}).get("named_styles", {})
         title_style, content_style = _extract_styles(block.style_config)
         self._propagate_spacing(title_style, content_style)
-        if (block.config or {}).get("indent_left") is not None:
-            title_style["indent_left"] = (block.config or {}).get("indent_left")
+        indent_left = (block.config or {}).get("indent_left")
+        para_content_style = dict(content_style)
+        if indent_left is not None:
+            title_style["indent_left"] = indent_left
+            para_content_style["indent_left"] = indent_left
 
         col_count = self._estimate_col_count(processor, block, resolved_code, custom_columns, prep)
         use_landscape = processor._should_use_landscape(block, resolved_code, col_count=col_count)
@@ -55,7 +58,9 @@ class BaseStructuredBlockRenderer(ABC):
             processor._add_landscape_section(doc)
 
         try:
-            self._render_header(processor, doc, block, sub_position, named_styles, title_style, content_style)
+            self._render_header(
+                processor, doc, block, sub_position, named_styles, title_style, para_content_style
+            )
             label_overrides = (block_layout or {}).get("label_overrides", {})
             new_paras, target_tables = self._render_body(
                 processor=processor,
@@ -77,6 +82,7 @@ class BaseStructuredBlockRenderer(ABC):
                 block=block,
                 block_layout=block_layout,
                 content_style=content_style,
+                para_content_style=para_content_style,
                 named_styles=named_styles,
                 custom_columns=custom_columns,
                 use_landscape=use_landscape,
@@ -114,6 +120,7 @@ class BaseStructuredBlockRenderer(ABC):
         block,
         block_layout,
         content_style,
+        para_content_style,
         named_styles,
         custom_columns,
         use_landscape,
@@ -121,7 +128,7 @@ class BaseStructuredBlockRenderer(ABC):
         target_tables,
     ) -> None:
         if new_paras:
-            StyleManager._format_paragraphs(new_paras, content_style, named_styles)
+            StyleManager._format_paragraphs(new_paras, para_content_style, named_styles)
         if not target_tables:
             return
         StyleManager._format_tables(

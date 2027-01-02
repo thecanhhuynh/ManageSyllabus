@@ -44,10 +44,18 @@ const translateClientError = (err) => {
   return msg;
 };
 
+const isHtmlPayload = (text) => {
+  const lower = text.slice(0, 256).trim().toLowerCase();
+  return lower.startsWith("<!doctype") || lower.startsWith("<html");
+};
+
 export const getApiErrorMessage = (err, fallback = "Đã có lỗi xảy ra, vui lòng thử lại.") => {
   const data = err?.response?.data;
   if (typeof data === "string" && data.trim()) {
-    return data.trim();
+    if (!isHtmlPayload(data)) {
+      return data.trim();
+    }
+    return translateClientError(err) || fallback;
   }
   if (data && typeof data === "object") {
     const direct = flattenErrorValue(

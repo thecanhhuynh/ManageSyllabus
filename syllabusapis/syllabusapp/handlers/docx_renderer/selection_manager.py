@@ -13,8 +13,10 @@ from .xml_helpers import (
     _apply_number_tab_stop,
     _apply_paragraph_style,
     _apply_run_style,
+    _apply_table_indent,
     _apply_table_pagination,
     _extract_styles,
+    _resolve_indent_pt,
 )
 
 CHECKBOX_DISPLAY_TYPES = {"CHECKBOX_HORIZONTAL", "CHECKBOX_GRID_2COL"}
@@ -64,8 +66,9 @@ class SelectionManager:
             **{k: v for k, v in content_style.items() if v is not None},
             "alignment": content_style.get("alignment") or "LEFT",
         }
-        if cfg.get("indent_left") is not None:
-            title_style["indent_left"] = cfg.get("indent_left")
+        indent_pt = _resolve_indent_pt(cfg.get("indent_left"))
+        if indent_pt > 0:
+            title_style["indent_left"] = indent_pt
 
         is_unnumbered = str(cfg.get("numbering_mode") or "auto").strip().lower() == "none"
         effective_pos = None if is_unnumbered else sub_position
@@ -84,11 +87,13 @@ class SelectionManager:
 
         if disp == "CHECKBOX_GRID_2COL":
             cls._render_grid_2col(
-                doc, options, selected_norm, checked_sym, unchecked_sym, effective_content, gap_pt=gap_pt
+                doc, options, selected_norm, checked_sym, unchecked_sym,
+                effective_content, gap_pt=gap_pt, indent_pt=indent_pt,
             )
             return
         cls._render_horizontal(
-            doc, options, selected_norm, checked_sym, unchecked_sym, effective_content, gap_pt=gap_pt
+            doc, options, selected_norm, checked_sym, unchecked_sym,
+            effective_content, gap_pt=gap_pt, indent_pt=indent_pt,
         )
 
     @staticmethod
@@ -262,15 +267,18 @@ class SelectionManager:
         col_count: int,
         column_major: bool = False,
         gap_pt: float = DEFAULT_CHECKBOX_GAP_PT,
+        indent_pt: float = 0.0,
     ) -> None:
         row_count = math.ceil(len(options) / col_count)
         tbl = doc.add_table(rows=row_count, cols=col_count)
         tbl.alignment = WD_TABLE_ALIGNMENT.LEFT
         tbl.autofit = False
 
-        base_dxa = PRINTABLE_CHECKBOX_DXA // col_count
+        indent_dxa = _apply_table_indent(tbl, indent_pt)
+        available_dxa = max(2880, PRINTABLE_CHECKBOX_DXA - indent_dxa)
+        base_dxa = available_dxa // col_count
         dxa_widths = [base_dxa] * col_count
-        dxa_widths[-1] += PRINTABLE_CHECKBOX_DXA - sum(dxa_widths)
+        dxa_widths[-1] += available_dxa - sum(dxa_widths)
         TableWidthCalculator.set_table_grid_and_width(tbl, dxa_widths)
         cls._clear_table_and_cell_borders(tbl)
         _apply_table_pagination(tbl, header_row_count=0, prevent_row_split=True, repeat_table_header=False)
@@ -302,11 +310,12 @@ class SelectionManager:
         unchecked_sym: str,
         content_style: dict,
         gap_pt: float = DEFAULT_CHECKBOX_GAP_PT,
+        indent_pt: float = 0.0,
     ) -> None:
         col_count = min(max(len(options), 1), 4)
         cls._render_checkbox_table(
             doc, options, selected_norm, checked_sym, unchecked_sym,
-            content_style, col_count=col_count, column_major=False, gap_pt=gap_pt,
+            content_style, col_count=col_count, column_major=False, gap_pt=gap_pt, indent_pt=indent_pt,
         )
 
     @classmethod
@@ -319,8 +328,9 @@ class SelectionManager:
         unchecked_sym: str,
         content_style: dict,
         gap_pt: float = DEFAULT_CHECKBOX_GAP_PT,
+        indent_pt: float = 0.0,
     ) -> None:
         cls._render_checkbox_table(
             doc, options, selected_norm, checked_sym, unchecked_sym,
-            content_style, col_count=2, column_major=True, gap_pt=gap_pt,
+            content_style, col_count=2, column_major=True, gap_pt=gap_pt, indent_pt=indent_pt,
         )

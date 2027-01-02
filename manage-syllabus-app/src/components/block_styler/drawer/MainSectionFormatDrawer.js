@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Drawer, Button, message } from "antd";
 import { UndoOutlined, EyeOutlined, FormatPainterOutlined } from "@ant-design/icons";
 import StyleControls from "../controls/StyleControls";
+import { OptionPillGroup } from "../../common";
 
 const areObjectsEqual = (a, b) => {
   if (a === b) return true;
@@ -182,26 +183,13 @@ export const MainSectionFormatDrawer = ({
       }
     >
       <div className="lg:hidden mb-4">
-        <div className="grid grid-cols-3 gap-2 w-full">
-          {MOBILE_VIEW_TABS.map((tab) => {
-            const isSelected = mobileViewTab === tab.value;
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                onClick={() => setMobileViewTab(tab.value)}
-                className={`py-1.5 text-[13px] rounded-[8px] transition-colors text-center cursor-pointer select-none flex items-center justify-center gap-1.5 ${
-                  isSelected
-                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                }`}
-              >
-                {tab.icon && <span className="text-[12px]">{tab.icon}</span>}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <OptionPillGroup
+          columns={3}
+          size="md"
+          options={MOBILE_VIEW_TABS}
+          value={mobileViewTab}
+          onChange={setMobileViewTab}
+        />
       </div>
 
       <div className="flex flex-col lg:grid lg:grid-cols-2 gap-6 lg:h-full min-h-0">

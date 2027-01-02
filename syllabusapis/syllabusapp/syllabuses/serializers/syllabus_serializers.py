@@ -43,6 +43,7 @@ from syllabuses.models import (
     TableSubSection,
     TemplateSyllabus,
     TemplateTableSubSection,
+    TypeAssessment,
     TextSubSection,
     TrainingProgram,
     TrainingProgramSyllabus,
@@ -259,6 +260,23 @@ class ReferenceSubSectionSerializer(BaseSubSectionSerializer):
                 True,
             ),
         }
+
+        if code == 'assessment_method':
+            existing = list(
+                syllabus.assessments.select_related('type_assessment')
+                .prefetch_related('assessment_methods__course_learning_outcomes__plo_association')
+                .all()
+            )
+            if existing:
+                return AssessmentSerializer(existing, many=True, context=self.context).data
+            return [
+                {
+                    'id': None,
+                    'type_assessment': {'id': ta.id, 'name': ta.name},
+                    'assessment_methods': [],
+                }
+                for ta in TypeAssessment.objects.all().order_by('id')
+            ]
 
         strategy = strategy_map.get(code)
         if strategy:

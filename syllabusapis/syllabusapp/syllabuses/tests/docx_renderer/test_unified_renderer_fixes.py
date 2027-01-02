@@ -334,6 +334,7 @@ class UnifiedRendererAndSixFixesTest(TestCase):
         para = next(el for el in res["elements"] if el["type"] == "paragraph")
         tbl = next(el for el in res["elements"] if el["type"] == "table")
         self.assertEqual(para["indent_left_pt"], 20.0)
+        self.assertEqual(tbl["indent_left_pt"], 20.0)
         self.assertNotIn("inner_h_border_style", tbl)
         self.assertFalse(tbl["rows"][0]["cells"][0]["bold"])
 
@@ -487,3 +488,147 @@ class UnifiedRendererAndSixFixesTest(TestCase):
         self.assertIn('w:val="28"', txt_xml)
         self.assertIn('w:line="360"', p_xml)
         self.assertIn('w:val="center"', p_xml)
+
+    def test_indent_left_applies_to_table_checkbox_and_reference_list_content(self):
+        from handlers.docx_renderer.selection_manager import SelectionManager
+
+        table_block = SimpleNamespace(
+            id=401,
+            template_id=None,
+            template=None,
+            code="custom_tbl",
+            name="Bảng đồng bộ",
+            block_type="table",
+            xml_template="",
+            style_config={"title_style": {}, "content_style": {}},
+            config={
+                "code": "custom_tbl",
+                "indent_left": 15,
+                "table_schema": {
+                    "columns": [{"field": "c1", "headerName": "Cột 1"}, {"field": "c2", "headerName": "Cột 2"}],
+                    "rows": [{"c1": "A", "c2": "B"}],
+                },
+            },
+            position=7,
+        )
+        tbl_preview = PreviewBuilder.build(table_block, block_config=table_block.config, sub_position=7)
+        heading_el = next(el for el in tbl_preview["elements"] if el["type"] == "paragraph")
+        table_el = next(el for el in tbl_preview["elements"] if el["type"] == "table")
+        self.assertEqual(heading_el["indent_left_pt"], 15.0)
+        self.assertEqual(table_el["indent_left_pt"], 15.0)
+        self.assertEqual(table_el["rows"][1]["cells"][0]["paragraphs"][0]["indent_left_pt"], 0.0)
+
+        doc = Document()
+        sel_block = SimpleNamespace(
+            code="teaching_methods",
+            name="Phương thức giảng dạy",
+            block_type="selection",
+            sub_section_id=None,
+            config={"code": "teaching_methods", "display_type": "CHECKBOX_HORIZONTAL", "indent_left": 12},
+            style_config={"title_style": {}, "content_style": {}},
+        )
+        SelectionManager.render(
+            doc,
+            sel_block,
+            {},
+            {"teaching_methods": {"selected_values": [{"name_value": "Trực tiếp"}]}},
+            {},
+            sub_position=3,
+        )
+        tbl_ind = doc.tables[0]._tbl.tblPr.find(wtag("tblInd"))
+        self.assertIsNotNone(tbl_ind)
+        self.assertEqual(tbl_ind.get(wtag("w")), "240")
+
+        list_block = SimpleNamespace(
+            id=402,
+            template_id=None,
+            template=None,
+            code="lecturer_info",
+            name="Phụ trách môn học",
+            block_type="reference",
+            xml_template="",
+            style_config={"title_style": {}, "content_style": {}},
+            config={
+                "code": "lecturer_info",
+                "display_type": "TEXT",
+                "list_bullet": "alpha_lower",
+                "indent_left": 10,
+                "list_indent_pt": 12,
+            },
+            position=7,
+        )
+        list_preview = PreviewBuilder.build(list_block, block_config=list_block.config, sub_position=7)
+        list_paras = [el for el in list_preview["elements"] if el["type"] == "paragraph"]
+        self.assertGreaterEqual(len(list_paras), 2)
+        self.assertEqual(list_paras[0]["indent_left_pt"], 10.0)
+        self.assertEqual(list_paras[1]["indent_left_pt"], 22.0)
+
+    def test_selection_sync_strategy_skips_missing_attribute_group(self):
+        from services.template.synchronize_service import SelectionSyncStrategy
+
+        strategy = SelectionSyncStrategy()
+        orphan_sub = SimpleNamespace(
+            code="ORPHAN_SEL",
+            type="selection",
+            name="Mục mồ côi",
+            position=1,
+            templateselectionsubsection=SimpleNamespace(attribute_group_id=999999),
+        )
+        self.assertIsNone(strategy.create(main_sec=None, tpl_sub=orphan_sub))
+
+    def test_credit_and_lecturer_text_mode_render_custom_fields_in_preview(self):
+        credit_block = SimpleNamespace(
+            id=410,
+            template_id=None,
+            template=None,
+            code="credit",
+            name="Số tín chỉ",
+            block_type="reference",
+            xml_template="",
+            style_config={"title_style": {}, "content_style": {}},
+            config={"code": "credit", "display_type": "TEXT", "text_format": "BULLET", "list_bullet": "bullet"},
+            position=6,
+        )
+        credit_preview = PreviewBuilder.build(
+            credit_block,
+            block_config=credit_block.config,
+            custom_columns=[
+                {"column_key": "custom_credit_001", "column_label": "Bài tập lớn", "default_value": ""},
+                {"column_key": "custom_credit_002", "column_label": "Ghi chú", "default_value": "Bắt buộc"},
+            ],
+            sub_position=6,
+        )
+        credit_texts = [
+            "".join(r["text"] for r in el.get("runs", []))
+            for el in credit_preview["elements"]
+            if el["type"] == "paragraph"
+        ]
+        self.assertTrue(any("Bài tập lớn: -" in t for t in credit_texts))
+        self.assertTrue(any("Ghi chú: Bắt buộc" in t for t in credit_texts))
+
+        lec_block = SimpleNamespace(
+            id=411,
+            template_id=None,
+            template=None,
+            code="lecturer_info",
+            name="Phụ trách môn học",
+            block_type="reference",
+            xml_template="",
+            style_config={"title_style": {}, "content_style": {}},
+            config={"code": "lecturer_info", "display_type": "TEXT", "list_bullet": "alpha_lower"},
+            position=7,
+        )
+        lec_preview = PreviewBuilder.build(
+            lec_block,
+            block_config=lec_block.config,
+            custom_columns=[
+                {"column_key": "custom_lecturer_001", "column_label": "Số điện thoại", "default_value": ""},
+            ],
+            sub_position=7,
+        )
+        lec_texts = [
+            "".join(r["text"] for r in el.get("runs", []))
+            for el in lec_preview["elements"]
+            if el["type"] == "paragraph"
+        ]
+        self.assertTrue(any("e." in t and "Số điện thoại: -" in t for t in lec_texts))

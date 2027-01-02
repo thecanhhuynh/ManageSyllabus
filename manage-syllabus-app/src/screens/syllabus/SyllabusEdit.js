@@ -121,12 +121,13 @@ const SyllabusEdit = () => {
     syllabusData?.faculty_id ??
     syllabusData?.faculty;
   const canExportDocx = Boolean(
-    isAdmin ||
-    isSelfAuthored ||
-    (user?.lecturer?.is_leader &&
-      userFacultyId &&
-      syllabusFacultyId &&
-      userFacultyId === syllabusFacultyId),
+    isApproved &&
+      (isAdmin ||
+        isSelfAuthored ||
+        (user?.lecturer?.is_leader &&
+          userFacultyId &&
+          syllabusFacultyId &&
+          userFacultyId === syllabusFacultyId)),
   );
 
   const handleStartSignAndSubmit = async () => {
@@ -493,7 +494,6 @@ const SyllabusEdit = () => {
                   <Button
                     icon={<ArrowLeftOutlined />}
                     onClick={() => nav(backTargetUrl)}
-                    className="h-9 px-4 rounded-lg font-medium"
                   >
                     Quay lại
                   </Button>
@@ -505,16 +505,14 @@ const SyllabusEdit = () => {
                       icon={<FileWordOutlined />}
                       loading={exportingType === "docx"}
                       onClick={() => handleExportFile("docx")}
-                      className="h-9 px-4 rounded-lg font-medium"
                     >
                       Xuất Word
                     </Button>
                     <Button
+                      danger
                       icon={<FilePdfOutlined />}
                       loading={exportingType === "pdf"}
                       onClick={() => handleExportFile("pdf")}
-                      className="h-9 px-4 rounded-lg font-medium"
-                      style={{color: "#dc2626", borderColor: "#dc2626"}}
                     >
                       Xuất PDF
                     </Button>
@@ -528,7 +526,6 @@ const SyllabusEdit = () => {
                     icon={<SaveOutlined />}
                     loading={isSectionSaving}
                     onClick={() => activeFormRef.current?.submit()}
-                    className="h-9 px-4 rounded-lg font-medium"
                   >
                     Lưu thay đổi
                   </Button>
@@ -539,11 +536,7 @@ const SyllabusEdit = () => {
                     <Button
                       type="primary"
                       icon={<SafetyCertificateOutlined />}
-                      style={{
-                        background: "#16a34a",
-                        borderColor: "#16a34a",
-                      }}
-                      className="h-9 px-4 rounded-lg font-medium"
+                      className="ms-btn-success"
                       loading={signing || checkingValidation}
                       onClick={handleStartSignAndSubmit}
                     >
@@ -565,13 +558,7 @@ const SyllabusEdit = () => {
                         type="primary"
                         icon={<CheckCircleOutlined />}
                         disabled={isSelfAuthored && !isAdmin}
-                        className="h-9 px-4 rounded-lg font-medium"
-                        style={{
-                          background:
-                            !isSelfAuthored || isAdmin ? "#16a34a" : undefined,
-                          borderColor:
-                            !isSelfAuthored || isAdmin ? "#16a34a" : undefined,
-                        }}
+                        className="ms-btn-success"
                         loading={approving}
                         onClick={handleOpenApproveModal}
                       >
@@ -585,7 +572,6 @@ const SyllabusEdit = () => {
                   <Button
                     danger
                     loading={unapproving}
-                    className="h-9 px-4 rounded-lg font-medium"
                     onClick={() => setUnapproveModalOpen(true)}
                   >
                     Yêu cầu chỉnh sửa

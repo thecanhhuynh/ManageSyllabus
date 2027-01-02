@@ -337,7 +337,7 @@ const UserManagement = () => {
           <Avatar
             src={record.avatar}
             icon={<UserOutlined />}
-            style={{backgroundColor: "#1677ff"}}
+            style={{backgroundColor: "#1890ff"}}
           />
           <div>
             <div style={{fontWeight: 600, color: "#1f2937"}}>

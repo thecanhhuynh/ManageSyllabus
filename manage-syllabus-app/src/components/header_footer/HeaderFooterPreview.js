@@ -7,6 +7,13 @@ import {
   EditOutlined,
 } from "@ant-design/icons";
 import {getMediaUrl} from "./config/headerFooterDefaults";
+import {OptionPillGroup} from "../common";
+
+const PREVIEW_VIEW_OPTIONS = [
+  {value: "header", label: "Đầu trang", icon: <BankOutlined />},
+  {value: "footer", label: "Chân trang", icon: <EditOutlined />},
+  {value: "all", label: "Toàn bộ trang", icon: <FileTextOutlined />},
+];
 
 const buildInlineStyle = (
   style = {},
@@ -332,30 +339,12 @@ const HeaderFooterPreview = ({
           </Tag>
         </div>
 
-        <div className="flex items-center gap-2">
-          {[
-            {key: "header", label: "Đầu trang", icon: <BankOutlined />},
-            {key: "footer", label: "Chân trang", icon: <EditOutlined />},
-            {key: "all", label: "Toàn bộ trang", icon: <FileTextOutlined />},
-          ].map((tab) => {
-            const isActive = viewMode === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setViewMode(tab.key)}
-                className={`px-3 py-1.5 text-[13px] rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer select-none ${
-                  isActive
-                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <OptionPillGroup
+          size="md"
+          options={PREVIEW_VIEW_OPTIONS}
+          value={viewMode}
+          onChange={setViewMode}
+        />
       </div>
 
       <div className="flex-1 overflow-y-auto pr-1 flex justify-center items-start bg-slate-100/80 p-4 rounded-lg">

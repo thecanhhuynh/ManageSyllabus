@@ -36,13 +36,18 @@ def _apply_paragraph_keep_next(pPr: etree._Element, keep_with_next) -> None:
         pPr.remove(existing)
 
 
-def _apply_paragraph_indent(pPr: etree._Element, indent_left) -> None:
+def _resolve_indent_pt(indent_left) -> float:
     if indent_left is None:
-        return
+        return 0.0
     try:
         indent_pt = float(indent_left)
     except (TypeError, ValueError):
-        return
+        return 0.0
+    return indent_pt if indent_pt > 0 else 0.0
+
+
+def _apply_paragraph_indent(pPr: etree._Element, indent_left) -> None:
+    indent_pt = _resolve_indent_pt(indent_left)
     if indent_pt <= 0:
         return
     ind = pPr.find(wtag("ind"))
@@ -51,6 +56,29 @@ def _apply_paragraph_indent(pPr: etree._Element, indent_left) -> None:
     existing_raw = ind.get(wtag("left"))
     existing_dxa = int(existing_raw) if existing_raw and existing_raw.isdigit() else 0
     ind.set(wtag("left"), str(existing_dxa + int(round(indent_pt * 20))))
+
+
+def _apply_table_indent(table, indent_left) -> int:
+    indent_pt = _resolve_indent_pt(indent_left)
+    if indent_pt <= 0:
+        return 0
+    tbl = getattr(table, "_tbl", None)
+    if tbl is None:
+        return 0
+    tbl_pr = tbl.tblPr
+    if tbl_pr is None:
+        tbl_pr = etree.Element(wtag("tblPr"))
+        tbl.insert(0, tbl_pr)
+    jc = tbl_pr.find(wtag("jc"))
+    if jc is not None and jc.get(wtag("val"), "").lower() in {"center", "right"}:
+        jc.set(wtag("val"), "left")
+    indent_dxa = int(round(indent_pt * 20))
+    tbl_ind = tbl_pr.find(wtag("tblInd"))
+    if tbl_ind is None:
+        tbl_ind = etree.SubElement(tbl_pr, wtag("tblInd"))
+    tbl_ind.set(wtag("w"), str(indent_dxa))
+    tbl_ind.set(wtag("type"), "dxa")
+    return indent_dxa
 
 
 def _apply_paragraph_spacing(pPr: etree._Element, effective: dict) -> None:

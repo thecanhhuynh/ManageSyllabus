@@ -42,6 +42,23 @@ export const areObjectsEqual = (a, b) => {
   return keysA.every((k) => cleanA[k] === cleanB[k]);
 };
 
+const SELECTION_DISPLAY_TYPES = new Set([
+  "INLINE_TEXT",
+  "CHECKBOX_HORIZONTAL",
+  "CHECKBOX_GRID_2COL",
+]);
+
+const STANDARD_DISPLAY_TYPES = new Set(["TABLE", "TEXT"]);
+
+export const resolveNormalizedDisplayType = (block) => {
+  const isSelection = block?.block_type === "selection";
+  const raw = String((block?.config || {}).display_type || "").trim().toUpperCase();
+  if (isSelection) {
+    return SELECTION_DISPLAY_TYPES.has(raw) ? raw : "INLINE_TEXT";
+  }
+  return STANDARD_DISPLAY_TYPES.has(raw) ? raw : "TABLE";
+};
+
 const ADVANCED_CONFIG_KEYS = [
   "checked_symbol",
   "unchecked_symbol",
@@ -174,8 +191,7 @@ export const useBlockDrawerHistory = ({
     const initContent = rawCfg.content_style || (rawCfg.title_style ? {} : rawCfg);
     setTitleStyle(initTitle);
     setContentStyle(initContent);
-    const defaultDisplay = block.block_type === "selection" ? "INLINE_TEXT" : "TABLE";
-    const initDisplay = (block.config || {}).display_type || defaultDisplay;
+    const initDisplay = resolveNormalizedDisplayType(block);
     setDisplayType(initDisplay);
     const initTextFormat = (block.config || {}).text_format || "INLINE";
     setTextFormat(initTextFormat);
@@ -287,8 +303,8 @@ export const useBlockDrawerHistory = ({
     if (!areObjectsEqual(contentStyle, initContent)) return true;
 
     const cfg = block.config || {};
-    const defaultDisp = block.block_type === "selection" ? "INLINE_TEXT" : "TABLE";
-    if (isDisplayTypeSupported && (cfg.display_type || defaultDisp) !== displayType) return true;
+    const initialDisplay = resolveNormalizedDisplayType(block);
+    if (isDisplayTypeSupported && initialDisplay !== displayType) return true;
     if (isDisplayTypeSupported && tableCode === "credit" && (cfg.text_format || "INLINE") !== textFormat) return true;
     if ((isDisplayTypeSupported || tableCode === "learning_material") && (cfg.list_bullet || "bullet") !== listBullet) return true;
     if (!areObjectsEqual(advancedConfig, extractAdvancedConfig(cfg))) return true;

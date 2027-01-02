@@ -259,4 +259,44 @@ describe('useBlockDrawerHistory', () => {
     });
     expect(result.current.displayType).toBe('TABLE');
   });
+
+  test('normalizes legacy TABLE and lowercase display_type on selection blocks without marking dirty', () => {
+    const legacySelection = {
+      id: 301,
+      code: 'language',
+      block_type: 'selection',
+      style_config: {},
+      config: { code: 'language', display_type: 'TABLE' },
+    };
+    const { result, rerender } = renderHook((props) => useBlockDrawerHistory(props), {
+      initialProps: {
+        block: legacySelection,
+        blockLayout: {},
+        customColumns: [],
+        isOpen: true,
+        tableCode: 'language',
+        isDisplayTypeSupported: true,
+      },
+    });
+    expect(result.current.displayType).toBe('INLINE_TEXT');
+    expect(result.current.isDirty).toBe(false);
+
+    const checkboxSelection = {
+      id: 302,
+      code: 'knowledge_components',
+      block_type: 'selection',
+      style_config: {},
+      config: { code: 'knowledge_components', display_type: 'checkbox_grid_2col' },
+    };
+    rerender({
+      block: checkboxSelection,
+      blockLayout: {},
+      customColumns: [],
+      isOpen: true,
+      tableCode: 'knowledge_components',
+      isDisplayTypeSupported: true,
+    });
+    expect(result.current.displayType).toBe('CHECKBOX_GRID_2COL');
+    expect(result.current.isDirty).toBe(false);
+  });
 });

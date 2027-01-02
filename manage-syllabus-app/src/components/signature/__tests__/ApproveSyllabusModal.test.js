@@ -26,9 +26,9 @@ describe("ApproveSyllabusModal", () => {
     expect(
       screen.queryByText(/Khi phê duyệt, đề cương sẽ được ban hành chính thức/i),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("button", {name: /Tự ký/i})).toBeInTheDocument();
+    expect(screen.getByRole("radio", {name: /Tự ký/i})).toBeInTheDocument();
     expect(
-      screen.getByRole("button", {name: /Chữ ký đã lưu/i}),
+      screen.getByRole("radio", {name: /Chữ ký đã lưu/i}),
     ).toBeInTheDocument();
     expect(screen.getByAltText("Chữ ký đã lưu")).toBeInTheDocument();
 
@@ -64,7 +64,7 @@ describe("ApproveSyllabusModal", () => {
         />,
       );
 
-      fireEvent.click(screen.getByRole("button", {name: /Tự ký/i}));
+      fireEvent.click(screen.getByRole("radio", {name: /Tự ký/i}));
       const canvas = screen.getByTestId("approve-signature-canvas");
       fireEvent.mouseDown(canvas, {clientX: 20, clientY: 20});
       fireEvent.mouseMove(canvas, {clientX: 60, clientY: 50});

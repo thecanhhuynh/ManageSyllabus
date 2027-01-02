@@ -704,6 +704,11 @@ const TemplateBuilder = () => {
         onClose={() => setAddSubModalOpen(false)}
         onAdd={handleAddSubSection}
         attributeGroups={attributeGroups}
+        onGroupCreated={(newGroup) =>
+          setAttributeGroups((prev) =>
+            prev.some((item) => item.id === newGroup.id) ? prev : [...prev, newGroup],
+          )
+        }
         existingCodes={sections.flatMap((s) =>
           (s.sub_sections || []).map((sub) => sub.code).filter(Boolean),
         )}

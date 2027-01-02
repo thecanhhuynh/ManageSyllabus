@@ -170,6 +170,16 @@ class OoxmlAstSerializer:
                     return True
         return False
 
+    @staticmethod
+    def extract_table_indent_left(tbl_elem: etree._Element) -> float:
+        tbl_ind = tbl_elem.find(f"{wtag('tblPr')}/{wtag('tblInd')}")
+        if tbl_ind is None:
+            return 0.0
+        raw_w = tbl_ind.get(wtag("w"), "")
+        if raw_w and raw_w.isdigit():
+            return round(int(raw_w) / 20, 1)
+        return 0.0
+
     @classmethod
     def serialize_table(cls, tbl_elem: etree._Element) -> dict:
         rows = []
@@ -187,6 +197,9 @@ class OoxmlAstSerializer:
         is_checkbox = is_borderless and not is_legend and cls._is_checkbox_rows(rows)
         jc_el = tbl_elem.find(f".//{wtag('tblPr')}/{wtag('jc')}")
         tbl_alignment = "CENTER" if (is_matrix or is_legend) else (jc_el.get(wtag("val"), "LEFT").upper() if jc_el is not None else "LEFT")
+        indent_left = cls.extract_table_indent_left(tbl_elem)
+        if indent_left > 0:
+            tbl_alignment = "LEFT"
         return {
             "type": "table",
             "rows": rows,
@@ -195,6 +208,7 @@ class OoxmlAstSerializer:
             "is_legend": is_legend,
             "is_matrix": is_matrix,
             "alignment": tbl_alignment,
+            "indent_left_pt": indent_left,
         }
 
     @staticmethod

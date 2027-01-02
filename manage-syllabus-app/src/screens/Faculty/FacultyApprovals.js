@@ -11,7 +11,7 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import {useNavigate, useSearchParams} from "react-router-dom";
-import {DashboardHeader, WarningAlert} from "../../components/common";
+import {DashboardHeader, OptionPillGroup, WarningAlert} from "../../components/common";
 import {useAuth} from "../../config/contexts/MyContext";
 import {authApis, endpoints} from "../../config/Apis";
 import SignatureService from "../../services/signatureService";
@@ -511,12 +511,8 @@ const FacultyApprovals = () => {
                       size="small"
                       type="primary"
                       disabled={!canApprove}
-                      style={{
-                        backgroundColor: canApprove ? "#16a34a" : undefined,
-                        borderColor: canApprove ? "#16a34a" : undefined,
-                      }}
                       onClick={() => handleOpenApproveModal(record)}
-                      className="h-8 px-3 rounded-[8px] font-semibold"
+                      className="ms-btn-success font-semibold"
                     >
                       Phê duyệt
                     </Button>
@@ -527,7 +523,7 @@ const FacultyApprovals = () => {
                   size="small"
                   danger
                   onClick={() => handleOpenUnapprove(record)}
-                  className="h-8 px-3 rounded-[8px] font-semibold"
+                  className="font-semibold"
                 >
                   Từ chối
                 </Button>
@@ -542,7 +538,6 @@ const FacultyApprovals = () => {
                     icon={<FileWordOutlined />}
                     loading={exportingKey === `${record.id}_docx`}
                     onClick={() => handleExportFile(record, "docx")}
-                    className="h-8 px-3 rounded-[8px] font-medium"
                   >
                     Word
                   </Button>
@@ -550,11 +545,10 @@ const FacultyApprovals = () => {
                 <Tooltip title="Xuất tệp PDF chính thức">
                   <Button
                     size="small"
+                    danger
                     icon={<FilePdfOutlined />}
                     loading={exportingKey === `${record.id}_pdf`}
                     onClick={() => handleExportFile(record, "pdf")}
-                    className="h-8 px-3 rounded-[8px] font-medium"
-                    style={{color: "#dc2626", borderColor: "#dc2626"}}
                   >
                     PDF
                   </Button>
@@ -564,7 +558,6 @@ const FacultyApprovals = () => {
                     size="small"
                     danger
                     onClick={() => handleOpenUnapprove(record)}
-                    className="h-8 px-3 rounded-[8px] font-medium"
                   >
                     Yêu cầu sửa
                   </Button>
@@ -587,11 +580,7 @@ const FacultyApprovals = () => {
           Chỉ Lãnh đạo Khoa (Trưởng khoa, Phó trưởng khoa) mới có quyền phê
           duyệt đề cương.
         </p>
-        <Button
-          type="primary"
-          onClick={() => nav(homeRoute)}
-          className="h-9 px-4 rounded-[8px]"
-        >
+        <Button type="primary" onClick={() => nav(homeRoute)}>
           Quay về Trang chủ
         </Button>
       </div>
@@ -613,10 +602,10 @@ const FacultyApprovals = () => {
         stats={facultyQuickStats}
         extraActions={
           <Button
+            size="large"
             icon={<ReloadOutlined />}
             onClick={loadSyllabuses}
             loading={loading}
-            className="h-10 px-4 rounded-[8px] font-medium"
           >
             Làm mới
           </Button>
@@ -626,34 +615,21 @@ const FacultyApprovals = () => {
           icon: <SafetyCertificateOutlined />,
           onClick: handleOpenBatchApprove,
           disabled: batchTargets.length === 0,
-          style:
-            batchTargets.length > 0
-              ? {backgroundColor: "#16a34a", borderColor: "#16a34a"}
-              : undefined,
+          className: "ms-btn-success",
         }}
       />
 
       <div className="bg-white border border-[#e2e8f0] rounded-[12px] p-4 mb-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {statusTabs.map((tab) => {
-              const isSelected = statusFilter === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.key)}
-                  className={`px-3.5 py-1.5 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
-                    isSelected
-                      ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                      : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          <OptionPillGroup
+            size="md"
+            options={statusTabs.map((tab) => ({
+              value: tab.key,
+              label: tab.label,
+            }))}
+            value={statusFilter}
+            onChange={setStatusFilter}
+          />
 
           {isFilterActive && (
             <Button
@@ -752,22 +728,13 @@ const FacultyApprovals = () => {
         }}
         footer={
           <div className="flex items-center justify-end gap-2 pt-2">
-            <Button
-              onClick={() => setApproveModalOpen(false)}
-              className="h-9 px-4 rounded-[8px] font-medium"
-            >
-              Hủy
-            </Button>
+            <Button onClick={() => setApproveModalOpen(false)}>Hủy</Button>
             <Button
               type="primary"
               loading={actionLoading}
               disabled={!leaderSignature}
-              style={{
-                backgroundColor: leaderSignature ? "#16a34a" : undefined,
-                borderColor: leaderSignature ? "#16a34a" : undefined,
-              }}
               onClick={handleConfirmApprove}
-              className="h-9 px-4 rounded-[8px] font-semibold"
+              className="ms-btn-success font-semibold"
             >
               Ký duyệt &amp; Ban hành
             </Button>
@@ -817,7 +784,7 @@ const FacultyApprovals = () => {
               <Button
                 icon={<EyeOutlined />}
                 onClick={handlePreviewBeforeApprove}
-                className="rounded-[8px] font-medium text-[#1890ff] border-[#91caff]"
+                className="ms-btn-soft"
               >
                 Xem nội dung đề cương
               </Button>
@@ -836,22 +803,13 @@ const FacultyApprovals = () => {
         onCancel={() => setBatchModalOpen(false)}
         footer={
           <div className="flex items-center justify-end gap-2 pt-2">
-            <Button
-              onClick={() => setBatchModalOpen(false)}
-              className="h-9 px-4 rounded-[8px] font-medium"
-            >
-              Hủy
-            </Button>
+            <Button onClick={() => setBatchModalOpen(false)}>Hủy</Button>
             <Button
               type="primary"
               loading={actionLoading}
               disabled={!leaderSignature || batchTargets.length === 0}
-              style={{
-                backgroundColor: leaderSignature ? "#16a34a" : undefined,
-                borderColor: leaderSignature ? "#16a34a" : undefined,
-              }}
               onClick={handleConfirmBatchApprove}
-              className="h-9 px-4 rounded-[8px] font-semibold"
+              className="ms-btn-success font-semibold"
             >
               {`Xác nhận ký duyệt (${batchTargets.length})`}
             </Button>

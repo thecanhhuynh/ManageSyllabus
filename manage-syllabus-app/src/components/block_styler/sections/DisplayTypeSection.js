@@ -27,6 +27,12 @@ const UNCHECKED_SYMBOL_OPTIONS = [
   { value: "□", label: "□" },
 ];
 
+const SELECTION_DISPLAY_TYPES = new Set([
+  "INLINE_TEXT",
+  "CHECKBOX_HORIZONTAL",
+  "CHECKBOX_GRID_2COL",
+]);
+
 export const DisplayTypeSection = ({
   displayType,
   setDisplayType,
@@ -44,9 +50,16 @@ export const DisplayTypeSection = ({
   const isMaterialBlock = tableCode === "learning_material";
   if (!isDisplayTypeSupported && !isSelectionBlock && !isMaterialBlock) return null;
 
+  const normalizedSelectionDisplay = SELECTION_DISPLAY_TYPES.has(
+    String(displayType || "").trim().toUpperCase(),
+  )
+    ? String(displayType).trim().toUpperCase()
+    : "INLINE_TEXT";
+
   const showCheckboxSymbols =
     isSelectionBlock &&
-    (displayType === "CHECKBOX_HORIZONTAL" || displayType === "CHECKBOX_GRID_2COL");
+    (normalizedSelectionDisplay === "CHECKBOX_HORIZONTAL" ||
+      normalizedSelectionDisplay === "CHECKBOX_GRID_2COL");
 
   const showBulletPicker =
     setListBullet &&
@@ -60,7 +73,7 @@ export const DisplayTypeSection = ({
       {isSelectionBlock && (
         <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] p-3 flex flex-col gap-3">
           <Radio.Group
-            value={displayType || "INLINE_TEXT"}
+            value={normalizedSelectionDisplay}
             onChange={(e) => setDisplayType(e.target.value)}
             className="flex flex-col gap-2"
           >
@@ -77,7 +90,7 @@ export const DisplayTypeSection = ({
                 </span>
                 <OptionPillGroup
                   options={CHECKED_SYMBOL_OPTIONS}
-                  value={advancedConfig.checked_symbol || "X"}
+                  value={advancedConfig.checked_symbol || "x"}
                   onChange={(val) => onUpdateAdvanced("checked_symbol", val)}
                 />
               </div>
@@ -134,26 +147,12 @@ export const DisplayTypeSection = ({
           <span className="text-[12px] font-semibold text-[#1f2937] block mb-2">
             Kiểu danh sách đầu dòng:
           </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {LIST_BULLET_OPTIONS.map((opt) => {
-              const isSelected = (listBullet || "bullet") === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  title={opt.title}
-                  onClick={() => setListBullet(opt.value)}
-                  className={`min-w-[38px] px-2.5 py-1 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
-                    isSelected
-                      ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                      : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+          <OptionPillGroup
+            options={LIST_BULLET_OPTIONS}
+            value={listBullet || "bullet"}
+            onChange={setListBullet}
+            itemClassName="min-w-[38px]"
+          />
           {onUpdateAdvanced && (
             <div className="mt-2.5 pt-2.5 border-t border-[#e2e8f0] flex items-center justify-between gap-2">
               <div className="flex flex-col">

@@ -535,7 +535,6 @@ const Home = () => {
                 icon={<EditOutlined />}
                 type="primary"
                 ghost
-                className="rounded-[6px] font-medium"
                 onClick={() => nav(`/syllabuses/${item.id}`)}
               >
                 Chỉnh sửa
@@ -547,65 +546,36 @@ const Home = () => {
                   size="small"
                   type="primary"
                   icon={<CheckCircleOutlined />}
-                  className="rounded-[6px] font-medium"
-                  style={{backgroundColor: "#16a34a", borderColor: "#16a34a"}}
+                  className="ms-btn-success"
                   onClick={() => handleQuickApprove(item)}
                 >
                   Phê duyệt
                 </Button>
               </Tooltip>
             )}
-            {canExport && (
+            {canExport && isApproved && (
               <>
-                <Tooltip
-                  title={
-                    isApproved
-                      ? "Tải xuống tệp Word"
-                      : "Đề cương chưa được phê duyệt"
-                  }
-                >
-                  <span>
-                    <Button
-                      size="small"
-                      icon={<FileWordOutlined />}
-                      disabled={!isApproved}
-                      loading={exportingKey === `${item.id}_docx`}
-                      className="rounded-[6px] font-medium"
-                      style={
-                        isApproved
-                          ? {color: "#16a34a", borderColor: "#16a34a"}
-                          : undefined
-                      }
-                      onClick={() => handleExportFile(item, "docx")}
-                    >
-                      Word
-                    </Button>
-                  </span>
+                <Tooltip title="Tải xuống tệp Word">
+                  <Button
+                    size="small"
+                    icon={<FileWordOutlined />}
+                    loading={exportingKey === `${item.id}_docx`}
+                    className="ms-btn-success-outline"
+                    onClick={() => handleExportFile(item, "docx")}
+                  >
+                    Word
+                  </Button>
                 </Tooltip>
-                <Tooltip
-                  title={
-                    isApproved
-                      ? "Tải xuống tệp PDF"
-                      : "Đề cương chưa được phê duyệt"
-                  }
-                >
-                  <span>
-                    <Button
-                      size="small"
-                      icon={<FilePdfOutlined />}
-                      disabled={!isApproved}
-                      loading={exportingKey === `${item.id}_pdf`}
-                      className="rounded-[6px] font-medium"
-                      style={
-                        isApproved
-                          ? {color: "#dc2626", borderColor: "#dc2626"}
-                          : undefined
-                      }
-                      onClick={() => handleExportFile(item, "pdf")}
-                    >
-                      PDF
-                    </Button>
-                  </span>
+                <Tooltip title="Tải xuống tệp PDF">
+                  <Button
+                    size="small"
+                    danger
+                    icon={<FilePdfOutlined />}
+                    loading={exportingKey === `${item.id}_pdf`}
+                    onClick={() => handleExportFile(item, "pdf")}
+                  >
+                    PDF
+                  </Button>
                 </Tooltip>
               </>
             )}

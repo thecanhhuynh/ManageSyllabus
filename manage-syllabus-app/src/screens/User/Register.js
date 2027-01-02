@@ -102,7 +102,7 @@ const Register = () => {
               width: 52,
               height: 52,
               backgroundColor: "#e6f4ff",
-              color: "#1677ff",
+              color: "#1890ff",
               borderRadius: 14,
               display: "inline-flex",
               alignItems: "center",
@@ -250,16 +250,10 @@ const Register = () => {
               <Button
                 type="primary"
                 htmlType="submit"
+                size="large"
                 block
                 loading={loading}
-                style={{
-                  fontWeight: 600,
-                  height: 42,
-                  borderRadius: 8,
-                  fontSize: 14,
-                  backgroundColor: "#1677ff",
-                  boxShadow: "none",
-                }}
+                className="font-semibold"
               >
                 Đăng ký tài khoản
               </Button>
@@ -272,7 +266,7 @@ const Register = () => {
             <span>Đã có tài khoản?</span>
             <Link
               to="/login"
-              style={{color: "#1677ff", fontWeight: 600}}
+              style={{color: "#1890ff", fontWeight: 600}}
               className="hover:underline"
             >
               Đăng nhập ngay

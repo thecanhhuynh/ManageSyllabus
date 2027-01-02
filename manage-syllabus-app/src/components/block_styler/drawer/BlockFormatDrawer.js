@@ -28,6 +28,7 @@ import PageOrientationSection from "../sections/PageOrientationSection";
 import CustomColumnModal from "../sections/CustomColumnModal";
 import DisplayTypeSection from "../sections/DisplayTypeSection";
 import BlockAdvancedOptionsSection from "../sections/BlockAdvancedOptionsSection";
+import {OptionPillGroup} from "../../common";
 import BlockLivePreviewPane from "./BlockLivePreviewPane";
 import useBlockDrawerHistory from "../hooks/useBlockDrawerHistory";
 
@@ -109,15 +110,19 @@ export const BlockFormatDrawer = ({
     isDisplayTypeSupported,
   });
 
+  const isStructuredReference =
+    block?.block_type === "reference" && tableCode !== "learning_material";
   const isTableBlock =
-    (block?.block_type === "table" ||
-      (block?.block_type === "reference" &&
-        tableCode !== "learning_material")) &&
+    (block?.block_type === "table" || isStructuredReference) &&
     displayType === "TABLE";
+  const isTextCustomFieldSupported =
+    ["credit", "lecturer_info"].includes(tableCode) && displayType === "TEXT";
   const levelOptions = NESTED_TABLE_LEVELS[tableCode] || null;
   const isNested = Boolean(levelOptions);
   const supportsCustomColumn =
-    isTableBlock && tableCode && !UNSUPPORTED_CUSTOM_COLUMN.has(tableCode);
+    Boolean(tableCode) &&
+    !UNSUPPORTED_CUSTOM_COLUMN.has(tableCode) &&
+    (isTableBlock || isTextCustomFieldSupported);
 
   const namedStyles = blockLayout?.named_styles || {};
   const defaultTitleStyle = namedStyles.SYLLABUS_HEADING_2 || {
@@ -418,7 +423,7 @@ export const BlockFormatDrawer = ({
           [block.code]: {
             ...(block.config || {}),
             ...advancedConfig,
-            display_type: displayType,
+            ...(isDisplayTypeSupported ? {display_type: displayType} : {}),
             text_format: textFormat,
             list_bullet: listBullet,
             column_overrides: columnOverrides,
@@ -446,7 +451,7 @@ export const BlockFormatDrawer = ({
       config: {
         ...(block.config || {}),
         ...advancedConfig,
-        display_type: displayType,
+        ...(isDisplayTypeSupported ? {display_type: displayType} : {}),
         text_format: textFormat,
         list_bullet: listBullet,
         column_overrides: columnOverrides,
@@ -624,12 +629,13 @@ export const BlockFormatDrawer = ({
         tableCode={tableCode}
       />
 
-      {isTableBlock && supportsCustomColumn && (
+      {supportsCustomColumn && (
         <CustomColumnSection
           tableCode={tableCode}
           baseColCount={baseCols.length}
           supportsCustomColumn={supportsCustomColumn}
           isNested={isNested}
+          isTextMode={isTextCustomFieldSupported}
           draftCustomColumns={draftCustomColumns}
           onOpenAdd={handleOpenAddColumn}
           onApplyPreset={handleApplyPreset}
@@ -765,26 +771,13 @@ export const BlockFormatDrawer = ({
         </div>
 
         <div className="lg:hidden px-4 pt-3 bg-[#f8fafc]">
-          <div className="grid grid-cols-2 gap-2 w-full">
-            {MOBILE_VIEW_TABS.map((tab) => {
-              const isSelected = mobileViewTab === tab.value;
-              return (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => setMobileViewTab(tab.value)}
-                  className={`py-1.5 text-[13px] rounded-[8px] transition-colors text-center cursor-pointer select-none flex items-center justify-center gap-1.5 ${
-                    isSelected
-                      ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                      : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                  }`}
-                >
-                  {tab.icon && <span className="text-[12px]">{tab.icon}</span>}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <OptionPillGroup
+            columns={2}
+            size="md"
+            options={MOBILE_VIEW_TABS}
+            value={mobileViewTab}
+            onChange={setMobileViewTab}
+          />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 h-[76vh] max-h-[800px] overflow-hidden bg-[#f8fafc]">
@@ -833,6 +826,7 @@ export const BlockFormatDrawer = ({
         open={isColModalOpen}
         editingColumn={editingColumn}
         levelOptions={levelOptions}
+        isTextMode={isTextCustomFieldSupported}
         onCancel={() => setIsColModalOpen(false)}
         onSubmit={handleColumnFormSubmit}
       />

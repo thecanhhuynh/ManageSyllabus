@@ -7,6 +7,7 @@ import {
 } from "@ant-design/icons";
 import SignatureService from "../../services/signatureService";
 import {resolveMediaUrl} from "../../utils/mediaUtils";
+import {OptionPillGroup} from "../common";
 
 const PEN_OPTIONS = [
   {value: "#002b80", label: "Xanh"},
@@ -14,8 +15,8 @@ const PEN_OPTIONS = [
 ];
 
 const MODE_OPTIONS = [
-  {key: "draw", label: "Tự ký", icon: <EditOutlined />},
-  {key: "saved", label: "Chữ ký đã lưu", icon: <UserOutlined />},
+  {value: "draw", label: "Tự ký", icon: <EditOutlined />},
+  {value: "saved", label: "Chữ ký đã lưu", icon: <UserOutlined />},
 ];
 
 const getPointerCoords = (canvas, event) => {
@@ -66,20 +67,11 @@ const DrawSignaturePane = ({
     <div className="flex items-center justify-between gap-2 mb-2">
       <div className="flex items-center gap-2">
         <span className="text-[12px] text-[#6b7280]">Màu mực:</span>
-        {PEN_OPTIONS.map((opt) => (
-          <button
-            key={opt.value}
-            type="button"
-            onClick={() => onPenColorChange(opt.value)}
-            className={`px-2.5 py-0.5 text-[12px] rounded-[6px] cursor-pointer ${
-              penColor === opt.value
-                ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                : "bg-white text-[#374151] border border-[#e2e8f0]"
-            }`}
-          >
-            {opt.label}
-          </button>
-        ))}
+        <OptionPillGroup
+          options={PEN_OPTIONS}
+          value={penColor}
+          onChange={onPenColorChange}
+        />
       </div>
       <Button
         size="small"
@@ -223,26 +215,14 @@ const ApproveSyllabusModal = ({
           <strong>Giảng viên:</strong> {syllabusData?.lecturer_name}
         </div>
 
-        <div className="grid grid-cols-2 gap-2 mb-3">
-          {MODE_OPTIONS.map((opt) => {
-            const isSelected = signMode === opt.key;
-            return (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setSignMode(opt.key)}
-                className={`py-2 px-3 text-[13px] rounded-[8px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                  isSelected
-                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                    : "bg-white text-[#374151] font-medium border border-[#d1d5db] hover:border-[#1890ff] hover:text-[#1890ff]"
-                }`}
-              >
-                {opt.icon}
-                <span>{opt.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <OptionPillGroup
+          columns={2}
+          size="md"
+          options={MODE_OPTIONS}
+          value={signMode}
+          onChange={setSignMode}
+          className="mb-3"
+        />
 
         {signMode === "draw" ? (
           <DrawSignaturePane

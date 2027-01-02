@@ -1,6 +1,7 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { DisplayTypeSection, LIST_BULLET_OPTIONS } from "../sections/DisplayTypeSection";
+import { CustomColumnSection } from "../sections/CustomColumnSection";
 import { BlockAdvancedOptionsSection } from "../sections/BlockAdvancedOptionsSection";
 import { SpacingControls } from "../controls/StyleControls";
 import FooterFormTab from "../../header_footer/tabs/FooterFormTab";
@@ -191,5 +192,44 @@ describe("HCMOU Config Controls (12 items)", () => {
     const indentInput = screen.getByDisplayValue("0");
     fireEvent.change(indentInput, { target: { value: "18" } });
     expect(onUpdateAdvanced).toHaveBeenCalledWith("list_indent_pt", 18);
+  });
+
+  test("DisplayTypeSection checks INLINE_TEXT radio for legacy TABLE selection value", () => {
+    render(
+      <DisplayTypeSection
+        displayType="TABLE"
+        setDisplayType={jest.fn()}
+        tableCode="language"
+        blockType="selection"
+        isDisplayTypeSupported={true}
+        advancedConfig={{}}
+        onUpdateAdvanced={jest.fn()}
+      />
+    );
+
+    const inlineRadio = screen.getByDisplayValue("INLINE_TEXT");
+    expect(inlineRadio.checked).toBe(true);
+  });
+
+  test("CustomColumnSection renders text-mode labels for lecturer_info and credit", () => {
+    const onOpenAdd = jest.fn();
+    render(
+      <CustomColumnSection
+        tableCode="lecturer_info"
+        baseColCount={4}
+        supportsCustomColumn={true}
+        isNested={false}
+        isTextMode={true}
+        draftCustomColumns={[]}
+        onOpenAdd={onOpenAdd}
+        onEditColumn={jest.fn()}
+        onDeleteColumn={jest.fn()}
+      />
+    );
+
+    expect(screen.getByText("Dòng thông tin bổ sung")).toBeInTheDocument();
+    expect(screen.getByText(/Chưa có dòng thông tin bổ sung nào\./i)).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/Thêm dòng mới/i).closest("button"));
+    expect(onOpenAdd).toHaveBeenCalledTimes(1);
   });
 });

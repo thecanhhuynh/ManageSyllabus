@@ -10,9 +10,11 @@ from .xml_helpers import (
     _apply_number_tab_stop,
     _apply_paragraph_style,
     _apply_run_style,
+    _apply_table_indent,
     _apply_table_pagination,
     _extract_styles,
     _insert_tab_after_prefix,
+    _resolve_indent_pt,
 )
 from .table_manager import TableManager
 
@@ -108,6 +110,7 @@ class StyleManager:
             return
 
         cell_style = dict(style)
+        cell_style.pop("indent_left", None)
 
         cell_style["space_before_pt"] = 0
         cell_style["space_after_pt"] = 0
@@ -189,6 +192,7 @@ class StyleManager:
         _apply_table_pagination(table, header_row_count=1, prevent_row_split=prevent_split, repeat_table_header=repeat_hdr)
         from handlers.renderers.complex.clo_plo_matrix_renderer import CLOPLOMatrixSubRenderer
         CLOPLOMatrixSubRenderer._apply_column_widths(table, matrix_column_widths=b_cfg.get("matrix_column_widths"))
+        _apply_table_indent(table, b_cfg.get("indent_left"))
 
     @staticmethod
     def _apply_legend_content_style(table, content_style: dict | None) -> None:
@@ -263,6 +267,30 @@ class StyleManager:
                     if p_pr.find(wtag("keepNext")) is None:
                         etree.SubElement(p_pr, wtag("keepNext"))
 
+    @staticmethod
+    def _adjust_printable_width_for_indent(
+        printable_width: int | None,
+        indent_pt: float,
+        is_landscape: bool | None,
+        code: str,
+        col_count: int,
+    ) -> int | None:
+        if indent_pt <= 0:
+            return printable_width
+        from .table.width_calculator import TableWidthCalculator
+        use_landscape = (
+            is_landscape
+            if is_landscape is not None
+            else (code == TEACHING_SESSIONS_CODE or col_count >= 10)
+        )
+        base_width = printable_width or int(
+            TableWidthCalculator.PRINTABLE_LANDSCAPE_TABLE_WIDTH
+            if use_landscape
+            else TableWidthCalculator.PRINTABLE_TABLE_WIDTH
+        )
+        indent_emu = int(round(indent_pt * 12700))
+        return max(2 * 914400, base_width - indent_emu)
+
     @classmethod
     def _format_single_table(
         cls,
@@ -282,14 +310,17 @@ class StyleManager:
 
         from handlers.docx_utils import is_legend_table
 
+        b_cfg = getattr(block, "config", None) or {}
+        indent_pt = _resolve_indent_pt(b_cfg.get("indent_left"))
+
         if is_legend_table(table):
             from handlers.renderers.complex.clo_plo_matrix_renderer import CLOPLOMatrixSubRenderer
             CLOPLOMatrixSubRenderer._format_legend_table(table)
             cls._apply_legend_content_style(table, content_style)
+            _apply_table_indent(table, indent_pt)
             return
 
         named_styles = (block_layout or {}).get("named_styles", {})
-        b_cfg = getattr(block, "config", None) or {}
         header_style = dict(named_styles.get("SYLLABUS_TABLE_HEADER", {}))
         for k in ("font_name", "font_size_pt", "color", "line_spacing", "italic", "underline"):
             if content_style.get(k) is not None:
@@ -323,14 +354,19 @@ class StyleManager:
         repeat_hdr = cls._resolve_table_bool_flag(block, block_layout, "repeat_table_header", True)
         _apply_table_pagination(table, header_row_count=header_cnt, prevent_row_split=prevent_split, repeat_table_header=repeat_hdr)
         cls._keep_header_with_first_data_row(table, header_cnt)
+        _apply_table_indent(table, indent_pt)
 
         formula = (block.config or {}).get("column_widths_formula")
         col_count = len(getattr(table, "columns", []) or [])
+        effective_printable = cls._adjust_printable_width_for_indent(
+            printable_width, indent_pt, is_landscape, code, col_count
+        )
         should_fit = bool(
             formula
             or code == TEACHING_SESSIONS_CODE
             or custom_columns
             or col_count >= 8
+            or indent_pt > 0
         )
         if should_fit and not is_kv:
             TableManager._apply_column_width(
@@ -339,7 +375,7 @@ class StyleManager:
                 table_code=code,
                 block_config=block.config,
                 is_landscape=is_landscape,
-                printable_width=printable_width,
+                printable_width=effective_printable,
             )
 
     @classmethod

@@ -220,4 +220,31 @@ describe("BlockInlinePreview 2-tier client LRU cache", () => {
     expect(screen.getByLabelText("Chưa chọn")).toHaveTextContent("□");
     expect(screen.getByText("Học tập kết hợp")).toBeInTheDocument();
   });
+
+  test("applies paddingLeft on indented table preview wrapper", () => {
+    const initialData = {
+      elements: [
+        {
+          type: "table",
+          borderless: false,
+          indent_left_pt: 15,
+          rows: [
+            { is_header: true, cells: [{ text: "Cột 1", bold: true }] },
+            { cells: [{ text: "Giá trị mẫu" }] },
+          ],
+        },
+      ],
+    };
+
+    render(
+      <BlockInlinePreview
+        templateId={1}
+        blockId={50}
+        initialData={initialData}
+      />,
+    );
+
+    const tableEl = screen.getByText("Giá trị mẫu").closest("table");
+    expect(tableEl.parentElement).toHaveStyle({ paddingLeft: "15pt" });
+  });
 });

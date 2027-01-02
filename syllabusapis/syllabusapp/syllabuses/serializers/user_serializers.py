@@ -1,4 +1,5 @@
 from .academic_serializers import FacultySerializer
+from .validators import normalize_and_validate_unique
 from django.db import transaction
 from rest_framework import serializers
 from syllabuses.models import (
@@ -85,7 +86,8 @@ class UserSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             'password': {
                 'write_only': True,
-            }
+            },
+            'username': {'validators': []},
         }
 
     def validate_password(self, value):
@@ -95,9 +97,12 @@ class UserSerializer(serializers.ModelSerializer):
 
     def validate_username(self, value):
         import re
-        if not re.match(r'^[a-zA-Z0-9_]{3,30}$', value):
+        cleaned = (value or '').strip()
+        if not re.match(r'^[a-zA-Z0-9_]{3,30}$', cleaned):
             raise serializers.ValidationError("Tên đăng nhập chỉ được chứa chữ cái, chữ số và dấu gạch dưới (3-30 ký tự).")
-        return value
+        return normalize_and_validate_unique(
+            User, "username", cleaned, "Tên đăng nhập", instance=self.instance
+        )
 
     def validate_email(self, value):
         if not value:

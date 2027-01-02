@@ -46,7 +46,6 @@ const DocxPreviewModal = ({
               icon={<ReloadOutlined />}
               onClick={() => onRenderDocx && onRenderDocx({ force: true })}
               loading={actionLoading}
-              className="h-9 px-4 rounded-[8px] font-medium text-[#1f2937]"
             >
               Làm mới bản xem trước
             </Button>
@@ -55,11 +54,7 @@ const DocxPreviewModal = ({
               icon={<DownloadOutlined />}
               onClick={onDownloadDocx}
               disabled={!previewUrl}
-              style={{
-                backgroundColor: previewUrl ? "#16a34a" : undefined,
-                borderColor: previewUrl ? "#16a34a" : undefined,
-              }}
-              className="h-9 px-4 rounded-[8px] font-semibold"
+              className="ms-btn-success font-semibold"
             >
               Tải xuống tệp Word
             </Button>
@@ -80,7 +75,6 @@ const DocxPreviewModal = ({
                 icon={<EyeOutlined />}
                 onClick={() => onRenderDocx && onRenderDocx()}
                 loading={actionLoading}
-                className="h-9 px-4 rounded-[8px] font-medium"
               >
                 Tạo bản xem trước ngay
               </Button>

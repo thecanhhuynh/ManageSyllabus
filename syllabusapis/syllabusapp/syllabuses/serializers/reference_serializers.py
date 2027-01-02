@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from .validators import normalize_and_validate_unique
 from syllabuses.models import (
     Assessment,
     CloPloAssociation,
@@ -39,6 +40,15 @@ class ProgrammeLearningOutcomeSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProgrammeLearningOutcome
         fields = ['id', 'name', 'description']
+
+    def validate_name(self, value):
+        return normalize_and_validate_unique(
+            ProgrammeLearningOutcome,
+            "name",
+            value,
+            "Chuẩn đầu ra CTĐT (PLO)",
+            instance=self.instance,
+        )
 
 
 class CourseObjectiveSerializer(serializers.ModelSerializer):

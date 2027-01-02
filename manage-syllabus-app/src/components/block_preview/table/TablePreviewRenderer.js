@@ -174,7 +174,10 @@ export const TableRenderer = ({
       table.rows?.[0]?.cells?.[0]?.text?.toLowerCase()?.includes("tuần/buổi")
     )
   );
-  const isCenterTable = isMatrix || isLegend || (table?.alignment || "").toLowerCase() === "center";
+  const indentLeftPt = Number(table?.indent_left_pt || 0);
+  const isCenterTable =
+    indentLeftPt <= 0 &&
+    (isMatrix || isLegend || (table?.alignment || "").toLowerCase() === "center");
   const numCols = hasRows
     ? Math.max(...(table.rows || []).map((r) => (r.cells || []).reduce((acc, c) => acc + (c.colspan || 1), 0)), 1)
     : 1;
@@ -199,7 +202,14 @@ export const TableRenderer = ({
   const isFixedLayout = Boolean(isCheckbox || effectivePercentages || isKeyValue || isMatrix);
 
   return (
-    <div className={`overflow-x-auto custom-thin-scrollbar ${isBorderless && !isCheckbox ? "w-auto my-1" : "w-full my-2 pb-1"}`}>
+    <div
+      className={`overflow-x-auto custom-thin-scrollbar ${isBorderless && !isCheckbox ? "w-auto my-1" : "w-full my-2 pb-1"}`}
+      style={
+        indentLeftPt > 0
+          ? { paddingLeft: `${indentLeftPt}pt`, boxSizing: "border-box" }
+          : undefined
+      }
+    >
       {interactiveCellAlign && selectedCells.length > 1 && (
         <BatchAlignmentBar count={selectedCells.length} onAlign={handleBatchAlign} onClear={handleBatchClear} onDeselect={() => setSelectedCells([])} />
       )}

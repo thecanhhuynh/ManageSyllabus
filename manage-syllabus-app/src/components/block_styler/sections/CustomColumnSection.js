@@ -14,6 +14,7 @@ const CustomColumnItem = ({
   tableCode,
   baseColCount,
   isNested,
+  isTextMode = false,
   onEdit,
   onDelete,
 }) => {
@@ -72,11 +73,17 @@ const CustomColumnItem = ({
           />
         </Tooltip>
         <Popconfirm
-          title={col.is_draft ? "Xóa cột chưa lưu?" : "Xóa cột đã lưu?"}
+          title={
+            col.is_draft
+              ? (isTextMode ? "Xóa dòng chưa lưu?" : "Xóa cột chưa lưu?")
+              : (isTextMode ? "Xóa dòng đã lưu?" : "Xóa cột đã lưu?")
+          }
           description={
             col.is_draft
-              ? "Cột chưa lưu này sẽ bị gỡ khỏi danh sách."
-              : "Cột này sẽ được ẩn khỏi tất cả các bảng dùng biểu mẫu này."
+              ? (isTextMode ? "Dòng chưa lưu này sẽ bị gỡ khỏi danh sách." : "Cột chưa lưu này sẽ bị gỡ khỏi danh sách.")
+              : (isTextMode
+                  ? "Dòng thông tin này sẽ được ẩn khỏi tất cả đề cương dùng biểu mẫu này."
+                  : "Cột này sẽ được ẩn khỏi tất cả các bảng dùng biểu mẫu này.")
           }
           onConfirm={() => onDelete(col)}
           okText="Xóa"
@@ -94,6 +101,7 @@ export const CustomColumnSection = ({
   baseColCount,
   supportsCustomColumn,
   isNested,
+  isTextMode = false,
   draftCustomColumns = [],
   onOpenAdd,
   onApplyPreset,
@@ -102,19 +110,26 @@ export const CustomColumnSection = ({
 }) => {
   if (!supportsCustomColumn) return null;
   const isScheduleTable = tableCode === "teaching_sessions";
+  const sectionTitle = isTextMode ? "Dòng thông tin bổ sung" : "Cột trong bảng";
+  const addButtonLabel = isTextMode ? "Thêm dòng mới" : "Thêm cột tùy biến";
+  const emptyText = isTextMode
+    ? "Chưa có dòng thông tin bổ sung nào."
+    : "Chưa có cột tùy biến nào.";
 
   return (
     <div>
       <Divider className="my-3" />
       <div className="flex items-center justify-between mb-2">
-        <h4 className="text-xs font-bold uppercase text-gray-500 m-0">Cột trong bảng</h4>
+        <h4 className="text-xs font-bold uppercase text-gray-500 m-0">
+          {sectionTitle}
+        </h4>
         <Button
           type="dashed"
           size="small"
           icon={<PlusOutlined />}
           onClick={onOpenAdd}
         >
-          Thêm cột tùy biến
+          {addButtonLabel}
         </Button>
       </div>
 
@@ -149,7 +164,7 @@ export const CustomColumnSection = ({
       )}
 
       {draftCustomColumns.length === 0 && (
-        <p className="text-xs text-gray-400 italic">Chưa có cột tùy biến nào.</p>
+        <p className="text-xs text-gray-400 italic">{emptyText}</p>
       )}
 
       {draftCustomColumns.length > 0 && (
@@ -162,6 +177,7 @@ export const CustomColumnSection = ({
               tableCode={tableCode}
               baseColCount={baseColCount}
               isNested={isNested}
+              isTextMode={isTextMode}
               onEdit={onEditColumn}
               onDelete={onDeleteColumn}
             />

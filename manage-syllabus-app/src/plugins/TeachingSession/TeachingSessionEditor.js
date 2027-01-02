@@ -13,6 +13,7 @@ import {
 } from "antd";
 import {PlusOutlined, DeleteOutlined, SearchOutlined} from "@ant-design/icons";
 import TeachingActivityService from "../../services/teachingActivityService";
+import {getApiErrorMessage} from "../../utils/apiMessage";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
 import {
   useCustomColumns,
@@ -78,7 +79,8 @@ const resolveActivityMeta = (typeName) => {
   };
 };
 
-const normalizeName = (val) => String(val || "").trim().toLowerCase();
+const normalizeName = (val) =>
+  String(val || "").trim().replace(/\s+/g, " ").toLowerCase();
 
 const getActivityName = (act) =>
   String(act?.name || act?.activity_type?.name || "").trim();
@@ -825,13 +827,20 @@ const TeachingSessionEditor = ({item, readOnly = false}) => {
     const existingIds = new Set(
       (referenceData || []).map((g) => Number(g?.schedule_group?.id)),
     );
+    const existingNames = new Set(
+      (referenceData || []).map((g) => normalizeName(g?.schedule_group?.name)),
+    );
 
     if (selectedExistingGroupId) {
       const picked = availableScheduleGroups.find(
         (g) => Number(g.id) === Number(selectedExistingGroupId),
       );
-      if (!picked || existingIds.has(Number(picked.id))) {
-        message.warning("Nhóm lớp học này đã tồn tại trong đề cương.");
+      if (
+        !picked ||
+        existingIds.has(Number(picked.id)) ||
+        existingNames.has(normalizeName(picked.name))
+      ) {
+        message.warning("Lớp học này đã tồn tại trong đề cương.");
         return;
       }
       const nextData = [
@@ -845,9 +854,25 @@ const TeachingSessionEditor = ({item, readOnly = false}) => {
       return;
     }
 
-    const trimmedName = newGroupName.trim();
+    const trimmedName = newGroupName.trim().replace(/\s+/g, " ");
     if (!trimmedName) {
       message.warning("Vui lòng chọn nhóm có sẵn hoặc nhập tên lớp học mới.");
+      return;
+    }
+
+    const normalizedNewName = normalizeName(trimmedName);
+    if (existingNames.has(normalizedNewName)) {
+      message.warning(`Lớp học "${trimmedName}" đã tồn tại trong đề cương.`);
+      return;
+    }
+
+    const existingCatalog = availableScheduleGroups.find(
+      (g) => normalizeName(g?.name) === normalizedNewName,
+    );
+    if (existingCatalog) {
+      message.warning(
+        `Lớp học "${existingCatalog.name}" đã có trong danh sách lớp có sẵn. Vui lòng chọn từ danh sách phía trên.`,
+      );
       return;
     }
 
@@ -864,7 +889,7 @@ const TeachingSessionEditor = ({item, readOnly = false}) => {
       message.success(`Đã tạo và thêm nhóm "${created.name}"`);
     } catch (err) {
       console.error(err);
-      message.error("Không thể tạo nhóm lớp học mới!");
+      message.error(getApiErrorMessage(err, "Không thể tạo nhóm lớp học mới!"));
     } finally {
       setAddingGroup(false);
     }
@@ -1040,12 +1065,16 @@ const TeachingSessionEditor = ({item, readOnly = false}) => {
                 if (val) setNewGroupName("");
               }}
               options={availableScheduleGroups
-                .filter(
-                  (g) =>
-                    !(referenceData || []).some(
-                      (rg) => Number(rg?.schedule_group?.id) === Number(g.id),
-                    ),
-                )
+                .filter((g, idx, arr) => {
+                  const norm = normalizeName(g?.name);
+                  const alreadyInSyllabus = (referenceData || []).some(
+                    (rg) =>
+                      Number(rg?.schedule_group?.id) === Number(g.id) ||
+                      normalizeName(rg?.schedule_group?.name) === norm,
+                  );
+                  if (alreadyInSyllabus) return false;
+                  return arr.findIndex((x) => normalizeName(x?.name) === norm) === idx;
+                })
                 .map((g) => ({label: g.name, value: g.id}))}
             />
           </div>
