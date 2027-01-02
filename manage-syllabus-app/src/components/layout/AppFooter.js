@@ -15,20 +15,12 @@ export const AppFooter = () => (
   >
     <div className="max-w-[1600px] mx-auto w-full flex flex-col md:flex-row items-center justify-between gap-3">
       <div className="flex items-center gap-2.5">
-        <div
-          className="flex items-center justify-center shrink-0"
-          style={{
-            width: 28,
-            height: 28,
-            backgroundColor: "#1890ff",
-            borderRadius: 7,
-            color: "#ffffff",
-            fontWeight: 700,
-            fontSize: 14,
-          }}
-        >
-          H
-        </div>
+        <img
+          src="/hcmou-logo.png"
+          alt="Logo HCMOU"
+          className="shrink-0 object-contain"
+          style={{ height: 28, width: "auto" }}
+        />
         <div className="flex flex-col text-left">
           <Text strong style={{ color: "#1f2937", fontSize: 13, lineHeight: 1.25 }}>
             ManageSyllabus

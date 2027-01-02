@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { message } from "antd";
 import useHistoryStack from "../../../hooks/useHistoryStack";
 import {
   DEFAULT_COLUMN_WIDTH_FORMULAS,
@@ -43,6 +42,48 @@ export const areObjectsEqual = (a, b) => {
   return keysA.every((k) => cleanA[k] === cleanB[k]);
 };
 
+const SELECTION_DISPLAY_TYPES = new Set([
+  "INLINE_TEXT",
+  "CHECKBOX_HORIZONTAL",
+  "CHECKBOX_GRID_2COL",
+]);
+
+const STANDARD_DISPLAY_TYPES = new Set(["TABLE", "TEXT"]);
+
+export const resolveNormalizedDisplayType = (block) => {
+  const isSelection = block?.block_type === "selection";
+  const raw = String((block?.config || {}).display_type || "").trim().toUpperCase();
+  if (isSelection) {
+    return SELECTION_DISPLAY_TYPES.has(raw) ? raw : "INLINE_TEXT";
+  }
+  return STANDARD_DISPLAY_TYPES.has(raw) ? raw : "TABLE";
+};
+
+const ADVANCED_CONFIG_KEYS = [
+  "checked_symbol",
+  "unchecked_symbol",
+  "checkbox_gap_pt",
+  "numbering_mode",
+  "indent_left",
+  "list_indent_pt",
+  "prevent_row_split",
+  "repeat_table_header",
+  "table_header_bold",
+  "intro_text",
+  "matrix_column_widths",
+  "group_italic",
+];
+
+const extractAdvancedConfig = (cfg = {}) => {
+  const result = {};
+  ADVANCED_CONFIG_KEYS.forEach((key) => {
+    if (cfg[key] !== undefined) {
+      result[key] = cfg[key];
+    }
+  });
+  return result;
+};
+
 export const useBlockDrawerHistory = ({
   block,
   blockLayout,
@@ -63,6 +104,7 @@ export const useBlockDrawerHistory = ({
   const [draftCustomColumns, setDraftCustomColumns] = useState([]);
   const [draftActivityTypes, setDraftActivityTypes] = useState([]);
   const [pageOrientation, setPageOrientation] = useState("auto");
+  const [advancedConfig, setAdvancedConfig] = useState({});
 
   const { pushSnapshot, undo, redo, reset, canUndo, canRedo } = useHistoryStack(40);
   const isRestoringRef = useRef(false);
@@ -82,6 +124,7 @@ export const useBlockDrawerHistory = ({
     draftCustomColumns: [...draftCustomColumns],
     draftActivityTypes: draftActivityTypes.map((a) => ({ ...a })),
     pageOrientation,
+    advancedConfig: { ...advancedConfig },
   }), [
     titleStyle,
     contentStyle,
@@ -95,6 +138,7 @@ export const useBlockDrawerHistory = ({
     draftCustomColumns,
     draftActivityTypes,
     pageOrientation,
+    advancedConfig,
   ]);
 
   const applySnapshot = useCallback((snap) => {
@@ -112,6 +156,7 @@ export const useBlockDrawerHistory = ({
     setDraftCustomColumns(snap.draftCustomColumns || []);
     setDraftActivityTypes(snap.draftActivityTypes || []);
     setPageOrientation(snap.pageOrientation || "auto");
+    setAdvancedConfig(snap.advancedConfig || {});
     setTimeout(() => {
       isRestoringRef.current = false;
     }, 50);
@@ -122,7 +167,6 @@ export const useBlockDrawerHistory = ({
     const prev = undo(current);
     if (!prev) return;
     applySnapshot(prev);
-    message.info("Đã hoàn tác 1 bước");
   }, [getCurrentSnapshot, undo, applySnapshot]);
 
   const handleRedo = useCallback(() => {
@@ -130,7 +174,6 @@ export const useBlockDrawerHistory = ({
     const next = redo(current);
     if (!next) return;
     applySnapshot(next);
-    message.info("Đã làm lại 1 bước");
   }, [getCurrentSnapshot, redo, applySnapshot]);
 
   useEffect(() => {
@@ -148,12 +191,14 @@ export const useBlockDrawerHistory = ({
     const initContent = rawCfg.content_style || (rawCfg.title_style ? {} : rawCfg);
     setTitleStyle(initTitle);
     setContentStyle(initContent);
-    const initDisplay = (block.config || {}).display_type || "TABLE";
+    const initDisplay = resolveNormalizedDisplayType(block);
     setDisplayType(initDisplay);
     const initTextFormat = (block.config || {}).text_format || "INLINE";
     setTextFormat(initTextFormat);
     const initListBullet = (block.config || {}).list_bullet || "bullet";
     setListBullet(initListBullet);
+    const initAdvanced = extractAdvancedConfig(block.config || {});
+    setAdvancedConfig(initAdvanced);
     const initColOverrides = (block.config || {}).column_overrides || {};
     setColumnOverrides(initColOverrides);
     const resolvedCode = (block.config || {}).table_code || (block.config || {}).code || block.code?.toLowerCase();
@@ -201,6 +246,7 @@ export const useBlockDrawerHistory = ({
       draftCustomColumns: [...filtered],
       draftActivityTypes: initActivities.map((a) => ({ ...a })),
       pageOrientation: initOrientation,
+      advancedConfig: { ...initAdvanced },
     });
     isInitializedRef.current = true;
   }, [isOpen, block, blockLayout, customColumns, reset]);
@@ -224,6 +270,7 @@ export const useBlockDrawerHistory = ({
     draftCustomColumns,
     draftActivityTypes,
     pageOrientation,
+    advancedConfig,
     getCurrentSnapshot,
     pushSnapshot,
   ]);
@@ -256,9 +303,11 @@ export const useBlockDrawerHistory = ({
     if (!areObjectsEqual(contentStyle, initContent)) return true;
 
     const cfg = block.config || {};
-    if (isDisplayTypeSupported && (cfg.display_type || "TABLE") !== displayType) return true;
+    const initialDisplay = resolveNormalizedDisplayType(block);
+    if (isDisplayTypeSupported && initialDisplay !== displayType) return true;
     if (isDisplayTypeSupported && tableCode === "credit" && (cfg.text_format || "INLINE") !== textFormat) return true;
-    if (isDisplayTypeSupported && (cfg.list_bullet || "bullet") !== listBullet) return true;
+    if ((isDisplayTypeSupported || tableCode === "learning_material") && (cfg.list_bullet || "bullet") !== listBullet) return true;
+    if (!areObjectsEqual(advancedConfig, extractAdvancedConfig(cfg))) return true;
     const resolvedCode = cfg.table_code || cfg.code || block.code?.toLowerCase();
     const initialActs = resolveInitialActivities(cfg, resolvedCode);
     if (!areActivityListsEqual(draftActivityTypes, initialActs)) return true;
@@ -301,6 +350,7 @@ export const useBlockDrawerHistory = ({
     draftCustomColumns,
     draftActivityTypes,
     pageOrientation,
+    advancedConfig,
     customColumns,
     isDisplayTypeSupported,
     tableCode,
@@ -331,6 +381,8 @@ export const useBlockDrawerHistory = ({
     setDraftActivityTypes,
     pageOrientation,
     setPageOrientation,
+    advancedConfig,
+    setAdvancedConfig,
     handleUndo,
     handleRedo,
     canUndo,

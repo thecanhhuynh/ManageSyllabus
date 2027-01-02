@@ -1,13 +1,9 @@
 from syllabuses.models import Syllabus
 
 from .table import (
-    COMPACT_COL_THRESHOLD,
-    CREDIT_NUMERIC_COLUMN_TYPES,
-    NESTED_TABLES,
     PRINTABLE_LANDSCAPE_TABLE_WIDTH,
     PRINTABLE_TABLE_WIDTH,
     SCHEDULE_TABLE_CODES as APPEND_ALL_TABLES,
-    ULTRA_COMPACT_COL_THRESHOLD,
     CreditColumnStrategy,
     HorizontalColumnStrategy,
     KeyValueColumnStrategy,
@@ -72,14 +68,14 @@ class TableManager:
         if table_code in APPEND_ALL_TABLES:
             for tbl in tables:
                 cls._append_custom_columns_to_tables(
-                    [tbl], custom_columns, template_id=block.template_id,
+                    [tbl], custom_columns,
                     syllabus=syllabus, object_ids=object_ids, target_table_index=0,
                     table_code=table_code, block_config=block_cfg,
                 )
             return
 
         cls._append_custom_columns_to_tables(
-            tables, custom_columns, template_id=block.template_id,
+            tables, custom_columns,
             syllabus=syllabus, object_ids=object_ids,
             target_table_index=target_table_index, table_code=table_code,
             block_config=block_cfg,
@@ -90,7 +86,6 @@ class TableManager:
         cls,
         tables: list,
         custom_columns: list[dict] | None,
-        template_id: int | None = None,
         syllabus: Syllabus | None = None,
         object_ids: list[str] | None = None,
         target_table_index: int = 0,

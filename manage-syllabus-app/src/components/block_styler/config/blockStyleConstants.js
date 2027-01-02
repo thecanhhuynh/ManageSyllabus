@@ -120,7 +120,6 @@ export const TABLE_DEFAULT_COLUMNS = {
   credit: ["Tổng số/Total", "Lý thuyết/Theory", "Thực hành/Practice", "Số giờ tự học/Self-study"],
   requirement_subject: ["STT/No.", "Môn học điều kiện/Requirements", "Mã môn học/Code"],
   objective_outcomes: OBJECTIVE_OUTCOMES_DEFAULT_LABELS,
-  objectives_and_outcomes: OBJECTIVE_OUTCOMES_DEFAULT_LABELS,
   course_learning_outcomes: ["Mục tiêu (CO)", "CĐR môn học (CLO)", "Nội dung/Content"],
   assessment_method: ASSESSMENT_METHOD_DEFAULT_LABELS,
   assessment_methods: ASSESSMENT_METHOD_DEFAULT_LABELS,
@@ -146,7 +145,6 @@ export const DEFAULT_COLUMN_LABELS = {
     { key: "col_code", defaultLabel: "Mã môn học/Code" },
   ],
   objective_outcomes: OBJECTIVE_OUTCOMES_COLUMNS,
-  objectives_and_outcomes: OBJECTIVE_OUTCOMES_COLUMNS,
   course_learning_outcomes: [
     { key: "col_co", defaultLabel: "Mục tiêu (CO)" },
     { key: "col_clo", defaultLabel: "CĐR môn học (CLO)" },
@@ -171,10 +169,10 @@ export const FONT_OPTIONS = [
 ];
 
 export const ALIGN_OPTIONS = [
-  { label: "LEFT (Trái)", value: "LEFT" },
-  { label: "CENTER (Giữa)", value: "CENTER" },
-  { label: "RIGHT (Phải)", value: "RIGHT" },
-  { label: "JUSTIFY (Đều)", value: "JUSTIFY" },
+  { label: "Căn trái", value: "LEFT" },
+  { label: "Căn giữa", value: "CENTER" },
+  { label: "Căn phải", value: "RIGHT" },
+  { label: "Căn đều 2 bên", value: "JUSTIFY" },
 ];
 
 export const NESTED_TABLE_LEVELS = {
@@ -197,6 +195,35 @@ export const SCHEDULE_PRESETS = [
   { label: "Hạn nộp bài", column_type: "date", default_value: "" },
 ];
 
+export const COLUMN_TYPE_META = {
+  text: { value: "text", label: "Văn bản", isNumeric: false },
+  int: { value: "int", label: "Số nguyên", isNumeric: true },
+  float: { value: "float", label: "Số thập phân", isNumeric: true },
+  decimal: { value: "decimal", label: "Số thập phân", isNumeric: true },
+  boolean: { value: "boolean", label: "Có / Không", isNumeric: false },
+  date: { value: "date", label: "Ngày tháng", isNumeric: false },
+};
+
+export const COLUMN_TYPE_LABELS = {
+  text: COLUMN_TYPE_META.text.label,
+  int: COLUMN_TYPE_META.int.label,
+  float: COLUMN_TYPE_META.float.label,
+  decimal: COLUMN_TYPE_META.decimal.label,
+  boolean: COLUMN_TYPE_META.boolean.label,
+  date: COLUMN_TYPE_META.date.label,
+};
+
+export const COLUMN_TYPE_OPTIONS = [
+  { label: COLUMN_TYPE_META.text.label, value: "text" },
+  { label: COLUMN_TYPE_META.int.label, value: "int" },
+  { label: COLUMN_TYPE_META.float.label, value: "float" },
+  { label: COLUMN_TYPE_META.boolean.label, value: "boolean" },
+  { label: COLUMN_TYPE_META.date.label, value: "date" },
+];
+
+export const getColumnTypeLabel = (columnType) =>
+  COLUMN_TYPE_LABELS[String(columnType || "text").toLowerCase()] || COLUMN_TYPE_META.text.label;
+
 export const ADMINISTRATIVE_COLORS = [
   { label: "Đen (mặc định)", colors: ["#000000"] },
   { label: "Đỏ (nhấn mạnh)", colors: ["#C00000", "#FF0000"] },
@@ -212,7 +239,6 @@ export const DEFAULT_COLUMN_WIDTH_FORMULAS = {
   credit: "3 3 3 3",
   requirement_subject: "1.5 7.5 3",
   objective_outcomes: "2 7.5 2.5",
-  objectives_and_outcomes: "2 7.5 2.5",
   course_learning_outcomes: "2 2.5 7.5",
   assessment_method: "2.9 3 2.6 2.3 1.2",
   assessment_methods: "2.9 3 2.6 2.3 1.2",

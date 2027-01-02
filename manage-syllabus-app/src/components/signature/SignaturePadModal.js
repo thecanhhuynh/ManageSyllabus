@@ -16,6 +16,12 @@ import {
 } from "@ant-design/icons";
 import SignatureService from "../../services/signatureService";
 import {resolveMediaUrl} from "../../utils/mediaUtils";
+import {OptionPillGroup} from "../common";
+
+const PEN_COLOR_OPTIONS = [
+  {value: "#002b80", label: "Xanh mực"},
+  {value: "#000000", label: "Đen"},
+];
 
 const SignaturePadModal = ({
   visible,
@@ -119,7 +125,7 @@ const SignaturePadModal = ({
       file.type === "image/jpeg" ||
       file.type === "image/jpg";
     if (!isImage) {
-      message.error("Vui lòng chọn tệp ảnh định dạng PNG hoặc JPG!");
+      message.error("Vui lòng chọn tệp hình ảnh hợp lệ!");
       return;
     }
     const isLt2M = file.size / 1024 / 1024 <= 2;
@@ -204,7 +210,7 @@ const SignaturePadModal = ({
                 Nhấp chuột hoặc kéo thả ảnh chữ ký vào đây
               </p>
               <p className="text-[12px] text-[#6b7280] m-0">
-                Hỗ trợ PNG, JPG tối đa 2MB (tự động tách nền và xén viền)
+                Hỗ trợ tệp hình ảnh tối đa 2MB (tự động tách nền và xén viền)
               </p>
             </Upload.Dragger>
           ) : (
@@ -212,7 +218,7 @@ const SignaturePadModal = ({
               <div className="p-4 border border-dashed border-[#16a34a] rounded-[10px] bg-[#f0fdf4] mb-3">
                 <img
                   src={uploadedImage}
-                  alt="Signature Preview"
+                  alt="Xem trước chữ ký"
                   className="max-h-[130px] max-w-full object-contain mx-auto"
                 />
               </div>
@@ -253,7 +259,7 @@ const SignaturePadModal = ({
             <div className="p-4 border border-dashed border-[#16a34a] rounded-[10px] bg-[#f0fdf4]">
               <img
                 src={resolveMediaUrl(savedProfileSig)}
-                alt="Profile Sig"
+                alt="Chữ ký cá nhân"
                 onError={() => setProfileImgError(true)}
                 className="max-h-[120px] max-w-full object-contain mx-auto"
               />
@@ -263,7 +269,7 @@ const SignaturePadModal = ({
             </div>
           ) : (
             <div className="text-[#6b7280] text-[13px] py-6 bg-[#f8fafc] rounded-[10px] border border-[#e2e8f0]">
-              Bạn chưa lưu chữ ký mẫu trong hồ sơ cá nhân. Vui lòng vẽ hoặc tải ảnh ở hai tab bên cạnh.
+              Bạn chưa lưu chữ ký mẫu trong hồ sơ cá nhân. Vui lòng vẽ hoặc tải ảnh ở hai mục bên cạnh.
             </div>
           )}
         </div>
@@ -275,26 +281,11 @@ const SignaturePadModal = ({
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <div className="flex items-center gap-2">
             <span className="text-[12px] font-medium text-[#6b7280]">Màu mực:</span>
-            {[
-              {value: "#002b80", label: "Xanh mực"},
-              {value: "#000000", label: "Đen"},
-            ].map((opt) => {
-              const isSelected = penColor === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setPenColor(opt.value)}
-                  className={`px-3 py-1 text-[12px] rounded-[6px] transition-colors cursor-pointer select-none ${
-                    isSelected
-                      ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                      : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
+            <OptionPillGroup
+              options={PEN_COLOR_OPTIONS}
+              value={penColor}
+              onChange={setPenColor}
+            />
           </div>
           <Button
             size="small"
@@ -356,26 +347,17 @@ const SignaturePadModal = ({
         </div>
       }
     >
-      <div className="flex flex-wrap items-center gap-2 mt-3 mb-4">
-        {tabOptions.map((tab) => {
-          const isSelected = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={`px-3.5 py-1.5 text-[13px] rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer select-none ${
-                isSelected
-                  ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                  : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-              }`}
-            >
-              {tab.icon}
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <OptionPillGroup
+        size="md"
+        options={tabOptions.map((tab) => ({
+          value: tab.key,
+          label: tab.label,
+          icon: tab.icon,
+        }))}
+        value={activeTab}
+        onChange={setActiveTab}
+        className="mt-3 mb-4"
+      />
 
       {renderActiveContent()}
 

@@ -23,17 +23,19 @@ class TableWidthCalculator:
 
     @staticmethod
     def build_dynamic_schedule_maps(block_config: dict | None = None):
+        from handlers.renderers.complex.schedule.schedule_helpers import (
+            build_schedule_col_twips,
+        )
+
         raw_acts = resolve_template_schedule_activities(block_config=block_config)
         specs = build_schedule_activity_specs(raw_acts)
-        weights = [850, 2600, 900]
+        weights = build_schedule_col_twips(specs)
         key_map = {"col_session": 0, "col_content": 1, "col_clo": 2}
         coords = {"col_session": (0, 0), "col_content": (0, 1), "col_clo": (0, 2)}
 
         for idx, spec in enumerate(specs):
             act_col = 3 + 2 * idx
             hrs_col = 4 + 2 * idx
-            act_w = 2000 if spec.get("category") == "offline" else 1800
-            weights.extend([act_w, 650])
             key_map[spec["act_key"]] = act_col
             key_map[spec["hrs_key"]] = hrs_col
             coords[spec["act_key"]] = (2, act_col)
@@ -41,7 +43,6 @@ class TableWidthCalculator:
 
         assess_col = 3 + 2 * len(specs)
         mat_col = 4 + 2 * len(specs)
-        weights.extend([1300, 1300])
         key_map["col_assessment"] = assess_col
         key_map["col_material"] = mat_col
         coords["col_assessment"] = (0, assess_col)

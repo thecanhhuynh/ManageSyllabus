@@ -7,6 +7,13 @@ import {
   EditOutlined,
 } from "@ant-design/icons";
 import {getMediaUrl} from "./config/headerFooterDefaults";
+import {OptionPillGroup} from "../common";
+
+const PREVIEW_VIEW_OPTIONS = [
+  {value: "header", label: "Đầu trang", icon: <BankOutlined />},
+  {value: "footer", label: "Chân trang", icon: <EditOutlined />},
+  {value: "all", label: "Toàn bộ trang", icon: <FileTextOutlined />},
+];
 
 const buildInlineStyle = (
   style = {},
@@ -101,7 +108,7 @@ const HeaderFooterPreview = ({
     const logoElement = header.logo_url ? (
       <img
         src={getMediaUrl(header.logo_url)}
-        alt="Logo"
+        alt="Biểu trưng"
         style={{
           width: `${logoWidthPt}pt`,
           maxWidth: 160,
@@ -113,7 +120,7 @@ const HeaderFooterPreview = ({
 
     return (
       <div className="w-full">
-        {header.appendix_text && (
+        {header.show_appendix_box !== false && header.appendix_text && (
           <div className="flex justify-end mb-2">
             <div
               className="border border-black px-2.5 py-0.5 inline-block text-right"
@@ -178,9 +185,26 @@ const HeaderFooterPreview = ({
           </div>
         )}
 
-        <div className="border-t-2 border-black my-2.5 mx-auto w-3/5" />
+        {header.divider_line?.enabled && (
+          <div
+            style={{
+              borderTop: `${Math.max(0.5, Number(header.divider_line.size_pt) || 0.5)}pt solid #${String(header.divider_line.color || "000000").replace(/^#/, "")}`,
+              width: `${Math.min(100, Math.max(10, Number(header.divider_line.width_percent) || 38))}%`,
+              marginTop: `${Number(header.divider_line.space_before_pt ?? 2)}pt`,
+              marginBottom: `${Number(header.divider_line.space_after_pt ?? 12)}pt`,
+              marginLeft: "auto",
+              marginRight: "auto",
+            }}
+          />
+        )}
 
-        <div className="text-center my-2">
+        <div
+          className="text-center"
+          style={{
+            marginTop: header.divider_line?.enabled ? 0 : "12pt",
+            marginBottom: "8pt",
+          }}
+        >
           {(header.title_lines || []).map((line, idx) => (
             <p
               key={line.id || idx}
@@ -197,6 +221,14 @@ const HeaderFooterPreview = ({
   const renderFooterContent = () => {
     const dateLine = footer.date_line || {};
     const columns = footer.signature_table?.columns || [];
+    const borderStyle =
+      footer.signature_table?.border_style || footer.signature_border_style || "dashed";
+    const cellBorder =
+      borderStyle === "none"
+        ? "1px solid transparent"
+        : borderStyle === "solid"
+          ? "1px solid #000000"
+          : "1px dashed #cbd5e1";
     const formattedDate = formatPreviewDate(dateLine.text);
 
     return (
@@ -224,9 +256,7 @@ const HeaderFooterPreview = ({
                     onClick={() => onSelectColIdx && onSelectColIdx(idx)}
                     style={{
                       textAlign: "center",
-                      border: isFocused
-                        ? "2px solid #3b82f6"
-                        : "1px dashed #cbd5e1",
+                      border: isFocused ? "2px solid #3b82f6" : cellBorder,
                       backgroundColor: isFocused ? "#f8fafc" : "transparent",
                       padding: "8px 6px",
                       verticalAlign: "top",
@@ -304,35 +334,17 @@ const HeaderFooterPreview = ({
             {viewMode === "all"
               ? "Mẫu A4 toàn trang"
               : viewMode === "header"
-                ? "Khung Header"
-                : "Khung Footer"}
+                ? "Phần đầu trang"
+                : "Phần chân trang"}
           </Tag>
         </div>
 
-        <div className="flex items-center gap-2">
-          {[
-            {key: "header", label: "Header", icon: <BankOutlined />},
-            {key: "footer", label: "Footer", icon: <EditOutlined />},
-            {key: "all", label: "Toàn bộ trang", icon: <FileTextOutlined />},
-          ].map((tab) => {
-            const isActive = viewMode === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setViewMode(tab.key)}
-                className={`px-3 py-1.5 text-[13px] rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer select-none ${
-                  isActive
-                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <OptionPillGroup
+          size="md"
+          options={PREVIEW_VIEW_OPTIONS}
+          value={viewMode}
+          onChange={setViewMode}
+        />
       </div>
 
       <div className="flex-1 overflow-y-auto pr-1 flex justify-center items-start bg-slate-100/80 p-4 rounded-lg">
@@ -343,6 +355,19 @@ const HeaderFooterPreview = ({
               : "h-auto"
           }`}
         >
+          {showHeader && footer?.page_number?.enabled !== false && footer?.page_number?.position === "header" && (
+            <div
+              className="text-[11px] text-gray-500 mb-2"
+              style={{
+                textAlign: footer.page_number.alignment || "center",
+                fontFamily: "Times New Roman, serif",
+              }}
+            >
+              {footer.page_number.format === "plain" ? "2" : "Trang 2 / 5"}
+              {footer.page_number.hide_on_first_page ? " (ẩn trang 1)" : ""}
+            </div>
+          )}
+
           {showHeader && renderHeaderContent()}
 
           {showBody && (
@@ -358,6 +383,19 @@ const HeaderFooterPreview = ({
           )}
 
           {showFooter && renderFooterContent()}
+
+          {showFooter && footer?.page_number?.enabled !== false && (footer?.page_number?.position || "footer") === "footer" && (
+            <div
+              className="text-[11px] text-gray-500 mt-4 pt-2 border-t border-dashed border-gray-200"
+              style={{
+                textAlign: footer.page_number?.alignment || "center",
+                fontFamily: "Times New Roman, serif",
+              }}
+            >
+              {footer.page_number?.format === "plain" ? "2" : "Trang 2 / 5"}
+              {footer.page_number?.hide_on_first_page ? " (ẩn trang 1)" : ""}
+            </div>
+          )}
         </div>
       </div>
     </div>

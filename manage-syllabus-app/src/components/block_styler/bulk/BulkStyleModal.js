@@ -3,7 +3,6 @@ import {
   Modal,
   Form,
   Radio,
-  Select,
   Checkbox,
   Button,
   Tag,
@@ -16,19 +15,15 @@ import BlockService from "../../../services/blockService";
 import { getApiErrorMessage } from "../../../utils/apiMessage";
 import TemplateStyleService from "../../../services/templateStyleService";
 import StyleControls, { SpacingControls, ParagraphLayoutControls } from "../controls/StyleControls";
-
-const BLOCK_TYPE_OPTIONS = [
-  { value: "text", label: "Text" },
-  { value: "selection", label: "Selection" },
-  { value: "reference", label: "Reference" },
-  { value: "table", label: "Table" },
-];
-
-const ACTION_MODE_TABS = [
-  { value: "custom", label: "Định dạng chi tiết (2 cột)" },
-  { value: "spacing", label: "Khoảng cách hàng loạt (Spacing)" },
-  { value: "reset", label: "Đặt lại mặc định (Reset)" },
-];
+import TablePaginationControls from "../controls/TablePaginationControls";
+import { OptionPillGroup } from "../../common";
+import {
+  BULK_SCOPE_LIST,
+  BULK_ACTION_LIST,
+  resolveScopeStrategy,
+  resolveActionStrategy,
+  filterBlocksByScope,
+} from "./strategies";
 
 const ALIGN_LABEL_MAP = {
   LEFT: "Căn trái",
@@ -52,7 +47,7 @@ const formatStyleSummary = (style, overwrite = true) => {
   if (parts.length > 0) return parts.join(" • ");
   return overwrite
     ? "Áp dụng theo mặc định (đưa các thuộc tính về mặc định)"
-    : "Chưa chọn thuộc tính — chỉnh bên dưới để áp dụng hàng loạt";
+    : "Chưa chọn thuộc tính — chỉnh bên dưới để áp dụng đồng loạt";
 };
 
 const SPACING_PRESETS = [
@@ -64,33 +59,7 @@ const SPACING_PRESETS = [
 const TYPOGRAPHY_KEYS = ["font_name", "font_size_pt", "bold", "italic", "underline", "color"];
 const PARAGRAPH_KEYS = ["alignment", "line_spacing", "space_before_pt", "space_after_pt"];
 const SPACING_KEYS = ["line_spacing", "space_before_pt", "space_after_pt"];
-const BOOLEAN_STYLE_KEYS = new Set(["bold", "italic", "underline"]);
-
-const getBlocksInScope = (blocks = [], mainSections = [], scope = "all", scopeValue = null) => {
-  const activeBlocks = (blocks || []).filter((b) => b && b.is_active !== false);
-  if (scope === "main_section" && scopeValue) {
-    const ms = (mainSections || []).find((m) => String(m.id) === String(scopeValue));
-    if (!ms) return [];
-    const subCodes = new Set((ms.sub_sections || []).map((s) => s.code));
-    return activeBlocks.filter(
-      (b) =>
-        subCodes.has(b.code) ||
-        subCodes.has(b.config?.code) ||
-        subCodes.has(b.config?.table_code),
-    );
-  }
-  if (scope === "block_type" && scopeValue) {
-    return activeBlocks.filter((b) => b.block_type === scopeValue);
-  }
-  if (scope === "selected") {
-    if (!Array.isArray(scopeValue) || scopeValue.length === 0) return [];
-    const idSet = new Set(scopeValue.map((v) => String(v)));
-    return activeBlocks.filter(
-      (b) => idSet.has(String(b.id)) || idSet.has(String(b.code)),
-    );
-  }
-  return activeBlocks;
-};
+const BOOLEAN_STYLE_KEYS = new Set(["bold", "italic", "underline", "keep_with_next"]);
 
 const resolveRestoredConfig = (entry) => {
   if (!entry || typeof entry !== "object") return null;
@@ -172,74 +141,55 @@ const validateBulkInputs = ({
   overwrite,
 }) => {
   if (!templateId) return false;
-  if (scope === "selected" && (!Array.isArray(scopeValue) || scopeValue.length === 0)) {
-    message.warning("Vui lòng chọn ít nhất một tiểu mục.");
-    return false;
-  }
-  if (scope !== "all" && scope !== "selected" && !scopeValue) {
-    message.warning("Vui lòng chọn giá trị cho phạm vi.");
+  const scopeErr = resolveScopeStrategy(scope).validate(scopeValue);
+  if (scopeErr) {
+    message.warning(scopeErr);
     return false;
   }
   if (!applyTitle && !applyContent) {
     message.warning("Vui lòng chọn ít nhất Tiêu đề hoặc Nội dung.");
     return false;
   }
-  if (actionMode === "reset") {
-    return true;
-  }
-  if (actionMode === "spacing") {
-    if (Object.keys(spacingStyle).length === 0) {
-      message.warning("Vui lòng nhập ít nhất một thông số khoảng cách.");
-      return false;
-    }
-    return true;
-  }
-  if (overwrite) {
-    return true;
-  }
-  const hasTitle = applyTitle && Object.keys(titleStyle).length > 0;
-  const hasContent = applyContent && Object.keys(contentStyle).length > 0;
-  if (!hasTitle && !hasContent) {
-    message.warning("Vui lòng chỉnh ít nhất một thuộc tính định dạng trước khi thực hiện.");
+  const actionErr = resolveActionStrategy(actionMode).validate({
+    applyTitle,
+    applyContent,
+    titleStyle,
+    contentStyle,
+    spacingStyle,
+    overwrite,
+  });
+  if (actionErr) {
+    message.warning(actionErr);
     return false;
   }
   return true;
 };
 
-const ScopeSelector = ({ scope, scopeValue, onScopeChange, onValueChange, mainSectionOptions, blockOptions }) => (
-  <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] px-4 py-3 mb-4">
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <span className="text-[13px] font-semibold text-[#1f2937] shrink-0">
-        1. Phạm vi áp dụng:
-      </span>
-      <Radio.Group value={scope} onChange={onScopeChange} className="flex flex-wrap gap-y-1">
-        <Radio value="all">Tất cả tiểu mục</Radio>
-        <Radio value="main_section">Theo Phần lớn</Radio>
-        <Radio value="block_type">Theo loại block</Radio>
-        <Radio value="selected">Chọn tiểu mục</Radio>
-      </Radio.Group>
+const ScopeSelector = ({ scope, scopeValue, onScopeChange, onValueChange, mainSectionOptions, blockOptions }) => {
+  const scopeStrategy = resolveScopeStrategy(scope);
+  return (
+    <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] px-4 py-3 mb-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="text-[13px] font-semibold text-[#1f2937] shrink-0">
+          1. Phạm vi áp dụng:
+        </span>
+        <Radio.Group value={scope} onChange={onScopeChange} className="flex flex-wrap gap-y-1">
+          {BULK_SCOPE_LIST.map((item) => (
+            <Radio key={item.value} value={item.value}>
+              {item.label}
+            </Radio>
+          ))}
+        </Radio.Group>
+      </div>
+      {scopeStrategy.renderPicker({
+        scopeValue,
+        onValueChange,
+        mainSectionOptions,
+        blockOptions,
+      })}
     </div>
-    {scope === "main_section" && (
-      <Select className="w-full mt-2.5" value={scopeValue} onChange={onValueChange} options={mainSectionOptions} placeholder="Chọn phần lớn..." />
-    )}
-    {scope === "block_type" && (
-      <Select className="w-full mt-2.5" value={scopeValue} onChange={onValueChange} options={BLOCK_TYPE_OPTIONS} placeholder="Chọn loại block..." />
-    )}
-    {scope === "selected" && (
-      <Select
-        mode="multiple"
-        allowClear
-        showSearch
-        optionFilterProp="label"
-        className="w-full mt-2.5"
-        value={Array.isArray(scopeValue) ? scopeValue : []}
-        onChange={onValueChange}
-        options={blockOptions}
-        placeholder="Chọn một hoặc nhiều tiểu mục..."
-      />
-    )}
-  </div>
-);
+  );
+};
 
 const StyleColumnCard = ({ title, checked, onCheck, style, baseStyle, onChange, onReset, overwrite }) => {
   const count = countActiveStyleProps(style);
@@ -307,7 +257,7 @@ const QuickSpacingSection = ({
   <div className="border border-[#e2e8f0] bg-white rounded-[10px] p-4 flex flex-col gap-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="text-[14px] font-bold text-[#1890ff]">
-        Cấu hình khoảng cách hàng loạt (Spacing)
+        Giãn cách toàn văn bản
       </span>
       {Object.keys(spacingStyle).length > 0 && (
         <Button type="link" size="small" className="px-1 h-auto text-[12px]" icon={<UndoOutlined />} onClick={onResetSpacing}>
@@ -334,9 +284,9 @@ const QuickSpacingSection = ({
       onUpdate={onChangeSpacing}
     />
     <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-[#e2e8f0]">
-      <Checkbox checked={applyTitle} onChange={(e) => setApplyTitle(e.target.checked)}>Áp dụng cho Tiêu đề (Title)</Checkbox>
-      <Checkbox checked={applyContent} onChange={(e) => setApplyContent(e.target.checked)}>Áp dụng cho Nội dung (Content)</Checkbox>
-      <Checkbox checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)}>Ghi đè cấu hình hiện tại</Checkbox>
+      <Checkbox checked={applyTitle} onChange={(e) => setApplyTitle(e.target.checked)}>Áp dụng cho Tiêu đề mục con</Checkbox>
+      <Checkbox checked={applyContent} onChange={(e) => setApplyContent(e.target.checked)}>Áp dụng cho Nội dung</Checkbox>
+      <Checkbox checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)}>Ghi đè định dạng hiện có</Checkbox>
     </div>
   </div>
 );
@@ -346,7 +296,7 @@ const PreviewAffectedBox = ({ previewData }) => {
   return (
     <div className="mt-4 p-3.5 bg-[#f0f9ff] border border-[#bae6fd] rounded-[10px] max-h-48 overflow-y-auto">
       <div className="font-semibold text-[13px] mb-2 text-[#0369a1]">
-        Sẽ áp dụng cho {previewData.updated_count} tiểu mục:
+        Sẽ áp dụng cho {previewData.updated_count} mục con:
       </div>
       <ul className="text-[12px] space-y-1 m-0 pl-4">
         {(previewData.affected_blocks || []).map((b) => (
@@ -380,6 +330,10 @@ export const BulkSpacingModal = ({
   const [contentStyle, setContentStyle] = useState({});
   const [paragraphStyle, setParagraphStyle] = useState({});
   const [spacingStyle, setSpacingStyle] = useState({});
+  const [tableOptions, setTableOptions] = useState({
+    prevent_row_split: true,
+    repeat_table_header: true,
+  });
   const [overwrite, setOverwrite] = useState(true);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [applyLoading, setApplyLoading] = useState(false);
@@ -443,7 +397,7 @@ export const BulkSpacingModal = ({
   };
 
   const scopedBlocks = useMemo(
-    () => getBlocksInScope(effectiveBlocks, mainSections, scope, scopeValue),
+    () => filterBlocksByScope(effectiveBlocks, mainSections, scope, scopeValue),
     [effectiveBlocks, mainSections, scope, scopeValue],
   );
 
@@ -498,49 +452,28 @@ export const BulkSpacingModal = ({
   const handleScopeChange = (e) => {
     const nextScope = e.target.value;
     setScope(nextScope);
-    setScopeValue(nextScope === "selected" ? [] : null);
+    setScopeValue(resolveScopeStrategy(nextScope).defaultValue);
     setPreviewData(null);
   };
 
-  const buildPayload = (dryRun) => {
-    if (actionMode === "reset") {
-      return { scope, scope_value: scopeValue, reset_default: true, reset_title: applyTitle, reset_content: applyContent, dry_run: dryRun };
-    }
-    if (actionMode === "spacing") {
-      if (applyTitle && applyContent) {
-        return { scope, scope_value: scopeValue, spacing: spacingStyle, overwrite, dry_run: dryRun };
-      }
-      return {
+  const activeActionStrategy = resolveActionStrategy(actionMode);
+
+  const buildPayload = (dryRun) =>
+    activeActionStrategy.buildPayload(
+      {
         scope,
-        scope_value: scopeValue,
-        title_style: applyTitle ? spacingStyle : {},
-        content_style: applyContent ? spacingStyle : {},
+        scopeValue,
+        applyTitle,
+        applyContent,
+        titleStyle,
+        contentStyle,
+        paragraphStyle,
+        spacingStyle,
+        tableOptions,
         overwrite,
-        dry_run: dryRun,
-      };
-    }
-    const buildSectionPayload = (sectionStyle) => {
-      const merged = { ...sectionStyle, ...paragraphStyle };
-      if (!overwrite) return merged;
-      return {
-        bold: Boolean(merged.bold),
-        italic: Boolean(merged.italic),
-        underline: Boolean(merged.underline),
-        ...merged,
-      };
-    };
-    return {
-      scope,
-      scope_value: scopeValue,
-      title_style: applyTitle ? buildSectionPayload(titleStyle) : {},
-      content_style: applyContent ? buildSectionPayload(contentStyle) : {},
-      apply_title: applyTitle,
-      apply_content: applyContent,
-      overwrite,
-      replace_section: overwrite,
-      dry_run: dryRun,
-    };
-  };
+      },
+      dryRun,
+    );
 
   const handleDryRun = async () => {
     if (
@@ -562,7 +495,7 @@ export const BulkSpacingModal = ({
       setPreviewLoading(true);
       const res = await BlockService.bulkSpacing(templateId, buildPayload(true));
       setPreviewData(res);
-      if (res?.updated_count === 0) message.info("Không có tiểu mục nào khớp với phạm vi đã chọn.");
+      if (res?.updated_count === 0) message.info("Không có mục con nào khớp với phạm vi đã chọn.");
     } catch (err) {
       message.error(getApiErrorMessage(err, "Không thể xem trước."));
     } finally {
@@ -602,12 +535,7 @@ export const BulkSpacingModal = ({
         spacingStyle: beforeCommon.spacingStyle,
       };
       const res = await BlockService.bulkSpacing(templateId, buildPayload(false));
-      const successMap = {
-        reset: `Đã đưa ${res?.updated_count ?? 0} tiểu mục về định dạng mặc định.`,
-        spacing: `Đã cập nhật khoảng cách cho ${res?.updated_count ?? 0} tiểu mục.`,
-        custom: `Đã áp dụng định dạng hàng loạt cho ${res?.updated_count ?? 0} tiểu mục.`,
-      };
-      message.success(successMap[actionMode]);
+      message.success(activeActionStrategy.formatSuccess(res?.updated_count ?? 0));
       if (onApplied) onApplied(res, undoEntry);
       onClose();
     } catch (err) {
@@ -621,7 +549,7 @@ export const BulkSpacingModal = ({
     <Modal
       title={
         <span className="text-[18px] font-bold text-[#1f2937]">
-          Định dạng &amp; Khoảng cách hàng loạt (Bulk Style)
+          Định dạng đồng loạt toàn mẫu
         </span>
       }
       open={open}
@@ -635,7 +563,7 @@ export const BulkSpacingModal = ({
             onClick={handleResetForm}
             className="h-9 px-3.5 rounded-[8px] font-medium text-[#6b7280]"
           >
-            Xóa chọn trên form
+            Xóa lựa chọn
           </Button>
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={onClose} className="h-9 px-4 rounded-[8px] font-medium">
@@ -646,16 +574,16 @@ export const BulkSpacingModal = ({
               loading={previewLoading}
               className="h-9 px-4 rounded-[8px] font-medium"
             >
-              Xem trước số block ảnh hưởng
+              Xem trước các mục sẽ áp dụng
             </Button>
             <Button
               type="primary"
-              danger={actionMode === "reset"}
+              danger={activeActionStrategy.isDanger}
               onClick={handleApply}
               loading={applyLoading}
               className="h-9 px-4 rounded-[8px] font-medium"
             >
-              {actionMode === "reset" ? "Khôi phục mặc định" : "Áp dụng hàng loạt"}
+              {activeActionStrategy.submitLabel}
             </Button>
           </div>
         </div>
@@ -667,7 +595,7 @@ export const BulkSpacingModal = ({
           type="info"
           showIcon
           className="mb-3 rounded-[8px]"
-          title="Đã hoàn tác cấu hình trước đó lên form (chưa áp dụng vào dữ liệu hiện tại). Bấm «Áp dụng hàng loạt» nếu muốn lưu."
+          title="Đã khôi phục thiết lập trước đó (chưa áp dụng). Bấm «Áp dụng đồng loạt» nếu muốn lưu."
         />
       )}
       <Form layout="vertical">
@@ -680,25 +608,13 @@ export const BulkSpacingModal = ({
           blockOptions={blockOptions}
         />
 
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          {ACTION_MODE_TABS.map((tab) => {
-            const isSelected = actionMode === tab.value;
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                onClick={() => setActionMode(tab.value)}
-                className={`px-4 py-2 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
-                  isSelected
-                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        <OptionPillGroup
+          size="md"
+          options={BULK_ACTION_LIST}
+          value={actionMode}
+          onChange={setActionMode}
+          className="mb-4"
+        />
 
         {actionMode === "spacing" && (
           <QuickSpacingSection
@@ -721,14 +637,14 @@ export const BulkSpacingModal = ({
             <Alert
               type="info"
               showIcon
-              title="Xóa các định dạng riêng của tiểu mục để trở về mặc định chung của Template (có thể Hoàn tác 1 bước)."
+              title="Xóa các định dạng riêng của từng mục con để trở về phông chữ và bố cục chung của mẫu (có thể hoàn tác)."
             />
             <div className="flex flex-wrap items-center gap-6">
               <Checkbox checked={applyTitle} onChange={(e) => setApplyTitle(e.target.checked)}>
-                Khôi phục Tiêu đề (Title) về mặc định
+                Khôi phục Tiêu đề mục con về mặc định
               </Checkbox>
               <Checkbox checked={applyContent} onChange={(e) => setApplyContent(e.target.checked)}>
-                Khôi phục Nội dung (Content) về mặc định
+                Khôi phục Nội dung về mặc định
               </Checkbox>
             </div>
           </div>
@@ -738,7 +654,7 @@ export const BulkSpacingModal = ({
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <StyleColumnCard
-                title="Tiêu đề (Title Style)"
+                title="Tiêu đề mục con"
                 checked={applyTitle}
                 onCheck={setApplyTitle}
                 style={titleStyle}
@@ -748,7 +664,7 @@ export const BulkSpacingModal = ({
                 onReset={() => setTitleStyle({})}
               />
               <StyleColumnCard
-                title="Nội dung (Content Style)"
+                title="Nội dung trình bày"
                 checked={applyContent}
                 onCheck={setApplyContent}
                 style={contentStyle}
@@ -763,7 +679,7 @@ export const BulkSpacingModal = ({
               <div className="px-4 py-2.5 border-b border-[#e2e8f0] flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-[13px] text-[#1890ff]">
-                    Căn lề &amp; Khoảng cách (Dùng chung cho cả Tiêu đề &amp; Nội dung)
+                    Căn lề &amp; Giãn cách đoạn (dùng chung)
                   </span>
                   {Object.keys(paragraphStyle).length > 0 && (
                     <Tag color="blue" className="m-0 text-[11px] rounded-[6px]">
@@ -788,11 +704,25 @@ export const BulkSpacingModal = ({
                   style={paragraphStyle}
                   defaultStyle={dbContentBaseStyle}
                   onUpdate={(key, val) => setParagraphStyle((prev) => updateStyleKey(prev, key, val))}
+                  showKeepWithNext
                 />
+                <div className="mt-3 pt-3 border-t border-[#e2e8f0]">
+                  <TablePaginationControls
+                    layout="grid"
+                    preventRowSplit={tableOptions.prevent_row_split}
+                    repeatTableHeader={tableOptions.repeat_table_header}
+                    onChangePreventRowSplit={(checked) =>
+                      setTableOptions((prev) => ({ ...prev, prevent_row_split: checked }))
+                    }
+                    onChangeRepeatTableHeader={(checked) =>
+                      setTableOptions((prev) => ({ ...prev, repeat_table_header: checked }))
+                    }
+                  />
+                </div>
               </div>
             </div>
             <Checkbox checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)}>
-              Ghi đè toàn bộ cấu hình hiện tại theo đúng thiết lập trên modal (kể cả giá trị mặc định)
+              Ghi đè toàn bộ định dạng hiện tại theo thiết lập trong hộp thoại này (kể cả giá trị mặc định)
             </Checkbox>
           </div>
         )}

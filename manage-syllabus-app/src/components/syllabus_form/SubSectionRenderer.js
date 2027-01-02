@@ -12,14 +12,14 @@ export const SubSectionRenderer = ({ item, basePath, readOnly = false }) => {
   if (!TargetComponent) {
     return (
       <WarningAlert
-        message="Cấu hình Component không hợp lệ"
+        message="Cấu hình mục nhập liệu không hợp lệ"
         description={
           <Space direction="vertical" size={0}>
             <Text>
-              Type: <Text code>{item.type}</Text>
+              Loại mục: <Text code>{item.type}</Text>
             </Text>
             <Text>
-              Code: <Text code>{item.code}</Text>
+              Mã mục: <Text code>{item.code}</Text>
             </Text>
           </Space>
         }

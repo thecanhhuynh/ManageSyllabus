@@ -1,19 +1,18 @@
 from xml.sax.saxutils import escape
 from django.db import transaction
-from handlers.activity_utils import TEACHING_SESSIONS_CODE
+from handlers.docx_utils import ReferenceCode
 from syllabuses.models import TemplateBlock, TemplateSubSection, TemplateSyllabus
 
 REFERENCE_CLASS_MAP = {
-    "credit": "CreditSubRenderer",
-    "lecturer_info": "LecturerSubRenderer",
-    "requirement_subject": "RequirementSubRenderer",
-    "objective_outcomes": "ObjectiveSubRenderer",
-    "objectives_and_outcomes": "ObjectiveSubRenderer",
-    "course_learning_outcomes": "CLOSubRenderer",
-    "clo_plo_matrix": "CLOPLOMatrixSubRenderer",
-    "learning_material": "MaterialSubRenderer",
-    "assessment_method": "AssessmentSubRenderer",
-    TEACHING_SESSIONS_CODE: "ScheduleSubRenderer",
+    ReferenceCode.CREDIT: "CreditSubRenderer",
+    ReferenceCode.LECTURER_INFO: "LecturerSubRenderer",
+    ReferenceCode.REQUIREMENT_SUBJECT: "RequirementSubRenderer",
+    ReferenceCode.OBJECTIVE_OUTCOMES: "ObjectiveSubRenderer",
+    ReferenceCode.COURSE_LEARNING_OUTCOMES: "CLOSubRenderer",
+    ReferenceCode.CLO_PLO_MATRIX: "CLOPLOMatrixSubRenderer",
+    ReferenceCode.LEARNING_MATERIAL: "MaterialSubRenderer",
+    ReferenceCode.ASSESSMENT_METHOD: "AssessmentSubRenderer",
+    ReferenceCode.TEACHING_SESSIONS: "ScheduleSubRenderer",
 }
 
 

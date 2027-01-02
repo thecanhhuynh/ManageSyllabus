@@ -6,8 +6,9 @@ import { getApiErrorMessage } from "../../utils/apiMessage";
 import { createLruCache } from "../../utils/lruCache";
 import ParagraphRenderer from "./ParagraphRenderer";
 import TableRenderer from "./table/TablePreviewRenderer";
+import { parseCheckboxText, renderCheckbox } from "./table/TablePreviewHelpers";
 
-export { ParagraphRenderer, TableRenderer };
+export { ParagraphRenderer, TableRenderer, parseCheckboxText, renderCheckbox };
 
 const INLINE_PREVIEW_CACHE = createLruCache(50);
 
@@ -135,7 +136,7 @@ const BlockInlinePreview = ({
   if (!blockId || !templateId) {
     return (
       <div className="text-gray-400 text-center py-4 text-sm">
-        Chưa chọn block để xem trước.
+        Chưa chọn mục con để xem trước.
       </div>
     );
   }

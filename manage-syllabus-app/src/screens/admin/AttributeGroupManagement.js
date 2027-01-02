@@ -2,9 +2,6 @@ import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Button,
   Modal,
-  Form,
-  Input,
-  Tag,
   message,
   Popconfirm,
   Spin,
@@ -14,12 +11,16 @@ import {
   PlusOutlined,
   ArrowLeftOutlined,
   SearchOutlined,
+  ExclamationCircleFilled,
 } from "@ant-design/icons";
 import { authApis, endpoints } from "../../config/Apis";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../config/contexts/MyContext";
 import { useSyllabusStore } from "../../store/useSyllabusStore";
 import CleanInput from "../../components/common/CleanInput";
+import AttributeGroupFormModal from "../../components/common/AttributeGroupFormModal";
+import OptionPillGroup from "../../components/common/OptionPillGroup";
+import AcademicCatalogPanel from "../../components/admin/AcademicCatalogPanel";
 import { cleanWhitespace } from "../../utils/stringUtils";
 import { getApiErrorMessage, getApiSuccessMessage } from "../../utils/apiMessage";
 
@@ -27,18 +28,21 @@ const AttributeGroupManagement = () => {
   const { isSpecialist, homeRoute } = useAuth();
   const location = useLocation();
   const nav = useNavigate();
-  const [form] = Form.useForm();
 
+  const [activeCatalogTab, setActiveCatalogTab] = useState("selection_groups");
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [selectedGroupId, setSelectedGroupId] = useState(null);
 
   const [groupModal, setGroupModal] = useState({ open: false, record: null });
-  const [savingGroup, setSavingGroup] = useState(false);
-  const [draftValueInput, setDraftValueInput] = useState("");
-  const [draftValues, setDraftValues] = useState([]);
-  const [draftValuesError, setDraftValuesError] = useState("");
+  const [deleteModal, setDeleteModal] = useState({
+    open: false,
+    group: null,
+    usage: null,
+    loadingUsage: false,
+    deleting: false,
+  });
 
   const [newValueName, setNewValueName] = useState("");
   const [addingValue, setAddingValue] = useState(false);
@@ -114,85 +118,55 @@ const AttributeGroupManagement = () => {
 
   const handleOpenGroupModal = (record = null) => {
     setGroupModal({ open: true, record });
-    setDraftValueInput("");
-    setDraftValues([]);
-    setDraftValuesError("");
-    if (record) {
-      form.setFieldsValue({ name: record.name });
-      return;
-    }
-    form.resetFields();
   };
 
-  const handleAddDraftValue = () => {
-    const cleaned = cleanWhitespace(draftValueInput);
-    if (!cleaned) return;
-    const isDuplicate = draftValues.some(
-      (item) => item.toLowerCase() === cleaned.toLowerCase(),
-    );
-    if (isDuplicate) {
-      message.warning(`Giá trị "${cleaned}" đã có trong danh sách!`);
-      return;
-    }
-    setDraftValues((prev) => [...prev, cleaned]);
-    setDraftValueInput("");
-    setDraftValuesError("");
+  const handleGroupSaved = async (savedGroup) => {
+    const preferredId = savedGroup?.id || groupModal.record?.id || null;
+    setGroupModal({ open: false, record: null });
+    await loadGroups(preferredId);
   };
 
-  const handleRemoveDraftValue = (targetVal) => {
-    setDraftValues((prev) => prev.filter((item) => item !== targetVal));
-  };
-
-  const handleSaveGroup = async () => {
+  const handleOpenDeleteGroupModal = async (group) => {
+    if (!group?.id) return;
+    setDeleteModal({
+      open: true,
+      group,
+      usage: null,
+      loadingUsage: true,
+      deleting: false,
+    });
     try {
-      const values = await form.validateFields();
-      const name = cleanWhitespace(values.name);
+      const res = await authApis().get(endpoints["attribute-group-usage"](group.id));
+      setDeleteModal((prev) => ({
+        ...prev,
+        usage: res.data || null,
+        loadingUsage: false,
+      }));
+    } catch {
+      setDeleteModal((prev) => ({ ...prev, loadingUsage: false }));
+    }
+  };
 
-      if (groupModal.record) {
-        setSavingGroup(true);
-        await authApis().patch(
-          endpoints["attribute-group-detail"](groupModal.record.id),
-          { name },
-        );
-        message.success("Cập nhật tên nhóm danh mục thành công!");
-        useSyllabusStore.getState().invalidateSelectionDictionary();
-        setGroupModal({ open: false, record: null });
-        await loadGroups(groupModal.record.id);
-        return;
-      }
-
-      if (draftValues.length === 0) {
-        setDraftValuesError("Vui lòng thêm ít nhất 1 giá trị cho nhóm danh mục!");
-        return;
-      }
-
-      setSavingGroup(true);
-      const res = await authApis().post(endpoints["attribute-groups"], {
-        name,
-        values: draftValues,
+  const handleConfirmDeleteGroup = async () => {
+    const groupId = deleteModal.group?.id;
+    if (!groupId) return;
+    setDeleteModal((prev) => ({ ...prev, deleting: true }));
+    try {
+      await authApis().delete(endpoints["attribute-group-detail"](groupId));
+      message.success("Đã xóa nhóm danh mục và đồng bộ các đề cương liên quan!");
+      useSyllabusStore.getState().invalidateSelectionDictionary();
+      setDeleteModal({
+        open: false,
+        group: null,
+        usage: null,
+        loadingUsage: false,
+        deleting: false,
       });
-      message.success("Tạo nhóm danh mục mới thành công!");
-      useSyllabusStore.getState().invalidateSelectionDictionary();
-      setGroupModal({ open: false, record: null });
-      await loadGroups(res?.data?.id || null);
-    } catch (err) {
-      if (err?.errorFields) return;
-      console.error(err);
-      message.error(getApiErrorMessage(err, "Lỗi khi lưu nhóm danh mục!"));
-    } finally {
-      setSavingGroup(false);
-    }
-  };
-
-  const handleDeleteGroup = async (id) => {
-    try {
-      await authApis().delete(endpoints["attribute-group-detail"](id));
-      message.success("Đã xóa nhóm danh mục!");
-      useSyllabusStore.getState().invalidateSelectionDictionary();
       await loadGroups();
     } catch (err) {
       console.error(err);
       message.error(getApiErrorMessage(err, "Lỗi khi xóa nhóm danh mục!"));
+      setDeleteModal((prev) => ({ ...prev, deleting: false }));
     }
   };
 
@@ -305,24 +279,41 @@ const AttributeGroupManagement = () => {
           )}
           <div>
             <h1 className="text-[22px] font-bold text-[#1f2937] m-0 leading-tight">
-              Quản lý Danh mục Lựa chọn
+              Quản lý Danh mục Hệ thống
             </h1>
             <p className="text-[13px] text-[#6b7280] mt-1 mb-0">
-              Cấu hình các nhóm danh mục dropdown và giá trị tùy chọn dùng trong biểu mẫu đề cương
+              Thiết lập các nhóm danh mục lựa chọn và danh mục học thuật dùng chung toàn hệ thống
             </p>
           </div>
         </div>
 
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={() => handleOpenGroupModal(null)}
-          className="h-9 px-4 rounded-[8px] font-semibold"
-        >
-          Tạo nhóm mới
-        </Button>
+        {activeCatalogTab === "selection_groups" && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => handleOpenGroupModal(null)}
+            className="font-semibold"
+          >
+            Tạo nhóm mới
+          </Button>
+        )}
       </div>
 
+      <div className="mb-4">
+        <OptionPillGroup
+          size="md"
+          value={activeCatalogTab}
+          onChange={setActiveCatalogTab}
+          options={[
+            { value: "selection_groups", label: "Danh mục lựa chọn" },
+            { value: "academic_catalogs", label: "Danh mục học thuật" },
+          ]}
+        />
+      </div>
+
+      {activeCatalogTab === "academic_catalogs" ? (
+        <AcademicCatalogPanel />
+      ) : (
       <Spin spinning={loading}>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-[20px] items-start">
           <div className="lg:col-span-5 bg-white border border-[#e2e8f0] rounded-[12px] p-4 flex flex-col gap-3">
@@ -427,7 +418,7 @@ const AttributeGroupManagement = () => {
                       </h2>
                     </div>
                     <p className="text-[12px] text-[#6b7280] mt-1 mb-0">
-                      Các giá trị này sẽ xuất hiện trong ô Dropdown khi giảng viên soạn đề cương
+                      Các giá trị này sẽ xuất hiện trong danh sách lựa chọn khi giảng viên soạn đề cương
                     </p>
                   </div>
 
@@ -438,18 +429,12 @@ const AttributeGroupManagement = () => {
                     >
                       Đổi tên
                     </Button>
-                    <Popconfirm
-                      title="Xóa nhóm danh mục này?"
-                      description="Các tiểu mục đề cương đang dùng nhóm này có thể bị ảnh hưởng."
-                      onConfirm={() => handleDeleteGroup(selectedGroup.id)}
-                      okText="Xóa"
-                      cancelText="Hủy"
-                      okButtonProps={{ danger: true }}
+                    <Button
+                      danger
+                      onClick={() => handleOpenDeleteGroupModal(selectedGroup)}
                     >
-                      <Button danger className="h-9 px-3.5 rounded-[8px] font-medium">
-                        Xóa nhóm
-                      </Button>
-                    </Popconfirm>
+                      Xóa nhóm
+                    </Button>
                   </div>
                 </div>
 
@@ -508,41 +493,42 @@ const AttributeGroupManagement = () => {
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0 text-[12px]">
+                          <div className="flex items-center gap-1 shrink-0">
                             {isEditing ? (
                               <>
-                                <button
-                                  type="button"
+                                <Button
+                                  type="text"
+                                  size="small"
                                   onClick={() => handleUpdateValue(item.id)}
-                                  className="bg-transparent border-0 p-1 text-[#16a34a] font-semibold cursor-pointer hover:underline"
+                                  className="text-[#16a34a] font-semibold"
                                 >
                                   Lưu
-                                </button>
-                                <span className="text-[#cbd5e1]">·</span>
-                                <button
-                                  type="button"
+                                </Button>
+                                <Button
+                                  type="text"
+                                  size="small"
                                   onClick={() => {
                                     setEditingValueId(null);
                                     setEditValueName("");
                                   }}
-                                  className="bg-transparent border-0 p-1 text-[#6b7280] font-medium cursor-pointer hover:text-[#1f2937]"
+                                  className="text-[#6b7280]"
                                 >
                                   Hủy
-                                </button>
+                                </Button>
                               </>
                             ) : (
                               <>
-                                <button
-                                  type="button"
+                                <Button
+                                  type="text"
+                                  size="small"
                                   onClick={() => {
                                     setEditingValueId(item.id);
                                     setEditValueName(item.name_value);
                                   }}
-                                  className="bg-transparent border-0 p-1 text-[#1890ff] font-semibold cursor-pointer hover:text-[#096dd9]"
+                                  className="text-[#1890ff] font-semibold"
                                 >
                                   Sửa
-                                </button>
-                                <span className="text-[#cbd5e1]">·</span>
+                                </Button>
                                 <Popconfirm
                                   title="Xóa giá trị này?"
                                   onConfirm={() => handleDeleteValue(item.id)}
@@ -550,12 +536,9 @@ const AttributeGroupManagement = () => {
                                   cancelText="Hủy"
                                   okButtonProps={{ danger: true }}
                                 >
-                                  <button
-                                    type="button"
-                                    className="bg-transparent border-0 p-1 text-[#ef4444] font-medium cursor-pointer hover:text-[#dc2626]"
-                                  >
+                                  <Button type="text" size="small" danger>
                                     Xóa
-                                  </button>
+                                  </Button>
                                 </Popconfirm>
                               </>
                             )}
@@ -567,128 +550,88 @@ const AttributeGroupManagement = () => {
                 )}
 
                 <div className="text-[12px] text-[#9ca3af] pt-1">
-                  Mọi thay đổi được đồng bộ trực tiếp tới các mục Selection trong Template Builder và Đề cương.
+                  Mọi thay đổi được đồng bộ trực tiếp tới các mục lựa chọn trong Thiết kế biểu mẫu và Đề cương môn học.
                 </div>
               </>
             )}
           </div>
         </div>
       </Spin>
+      )}
+
+      <AttributeGroupFormModal
+        open={groupModal.open}
+        record={groupModal.record}
+        onCancel={() => setGroupModal({ open: false, record: null })}
+        onSuccess={handleGroupSaved}
+      />
 
       <Modal
+        open={deleteModal.open}
         title={
-          <span className="text-[18px] font-bold text-[#1f2937]">
-            {groupModal.record ? "Đổi tên nhóm danh mục" : "Tạo nhóm danh mục mới"}
+          <span className="inline-flex items-center gap-2 text-[#1f2937]">
+            <ExclamationCircleFilled className="text-[#ef4444]" />
+            <span>Xác nhận xóa nhóm danh mục</span>
           </span>
         }
-        open={groupModal.open}
-        onCancel={() => setGroupModal({ open: false, record: null })}
-        destroyOnHidden
-        footer={
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <Button
-              onClick={() => setGroupModal({ open: false, record: null })}
-              className="h-9 px-4 rounded-[8px] font-medium"
-            >
-              Hủy
-            </Button>
-            <Button
-              type="primary"
-              loading={savingGroup}
-              onClick={handleSaveGroup}
-              className="h-9 px-4 rounded-[8px] font-semibold"
-            >
-              {groupModal.record ? "Lưu thay đổi" : "Tạo nhóm"}
-            </Button>
-          </div>
+        onCancel={() =>
+          setDeleteModal({
+            open: false,
+            group: null,
+            usage: null,
+            loadingUsage: false,
+            deleting: false,
+          })
         }
+        okText="Xóa nhóm & Đồng bộ"
+        cancelText="Hủy"
+        okButtonProps={{
+          danger: true,
+          loading: deleteModal.deleting,
+          disabled: deleteModal.loadingUsage,
+        }}
+        onOk={handleConfirmDeleteGroup}
+        destroyOnHidden
       >
-        <Form form={form} layout="vertical" className="mt-4">
-          <Form.Item
-            name="name"
-            label={
-              <span className="text-[13px] font-semibold text-[#1f2937]">
-                Tên nhóm danh mục
-              </span>
-            }
-            rules={[{ required: true, message: "Vui lòng nhập tên nhóm danh mục!" }]}
-          >
-            <CleanInput
-              placeholder="VD: Hình thức giảng dạy, Thành phần kiến thức..."
-              className="h-10 rounded-[8px]"
-            />
-          </Form.Item>
-
-          {!groupModal.record && (
-            <div className="mb-2">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[13px] font-semibold text-[#1f2937]">
-                  <span className="text-[#ef4444] mr-1">*</span>
-                  Giá trị danh mục
-                </span>
-                <span className="text-[12px] text-[#6b7280]">
-                  Đã thêm {draftValues.length} giá trị
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 mb-3">
-                <Input
-                  value={draftValueInput}
-                  onChange={(e) => setDraftValueInput(e.target.value)}
-                  onPressEnter={(e) => {
-                    e.preventDefault();
-                    handleAddDraftValue();
-                  }}
-                  placeholder="Nhập giá trị (VD: Trực tiếp (Face-to-face))..."
-                  className="h-10 rounded-[8px] flex-1"
-                />
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={handleAddDraftValue}
-                  className="h-10 px-4 rounded-[8px] font-medium shrink-0"
-                >
-                  Thêm
-                </Button>
-              </div>
-
-              <div
-                className="min-h-[104px] max-h-[180px] overflow-y-auto rounded-[8px] p-3 bg-[#f8fafc]"
-                style={{
-                  border: draftValuesError
-                    ? "1px solid #ef4444"
-                    : "1px solid #e2e8f0",
-                }}
-              >
-                {draftValues.length === 0 ? (
-                  <div className="h-[78px] flex items-center justify-center text-center text-[12px] text-[#9ca3af] px-2">
-                    Chưa có giá trị nào. Nhập giá trị ở ô trên và bấm «Thêm» hoặc nhấn Enter.
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {draftValues.map((val) => (
-                      <Tag
-                        key={val}
-                        closable
-                        onClose={() => handleRemoveDraftValue(val)}
-                        className="m-0 px-2.5 py-1 rounded-[6px] text-[13px] font-medium bg-[#eff6ff] text-[#1890ff] flex items-center gap-1"
-                        style={{ border: "1px solid #93c5fd" }}
-                      >
-                        {val}
-                      </Tag>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {draftValuesError && (
-                <div className="text-[12px] text-[#ef4444] mt-1.5">
-                  {draftValuesError}
+        <Spin spinning={deleteModal.loadingUsage}>
+          <div className="py-2 flex flex-col gap-3 text-[13px] text-[#374151]">
+            <p className="m-0">
+              Bạn có chắc chắn muốn xóa nhóm danh mục{" "}
+              <strong className="text-[#1f2937]">{deleteModal.group?.name}</strong>?
+            </p>
+            {deleteModal.usage &&
+            (deleteModal.usage.template_count > 0 || deleteModal.usage.syllabus_count > 0) ? (
+              <div className="rounded-[8px] border border-[#fecaca] bg-[#fef2f2] p-3 text-[#991b1b] flex flex-col gap-1.5">
+                <div className="font-semibold">
+                  Cảnh báo ảnh hưởng đồng bộ:
                 </div>
-              )}
-            </div>
-          )}
-        </Form>
+                <div>
+                  Nhóm này đang được sử dụng trong{" "}
+                  <strong>{deleteModal.usage.template_count} đề cương mẫu</strong> và{" "}
+                  <strong>{deleteModal.usage.syllabus_count} đề cương môn học</strong>.
+                </div>
+                {Array.isArray(deleteModal.usage.template_names) &&
+                  deleteModal.usage.template_names.length > 0 && (
+                    <div className="text-[12px]">
+                      Biểu mẫu ảnh hưởng:{" "}
+                      <strong>{deleteModal.usage.template_names.join(", ")}</strong>
+                    </div>
+                  )}
+                <div className="text-[12px]">
+                  Khi xác nhận xóa, các mục lựa chọn sử dụng nhóm này sẽ bị{" "}
+                  <strong>xóa đồng bộ khỏi cả đề cương mẫu lẫn đề cương thật</strong> và
+                  không thể hoàn tác.
+                </div>
+              </div>
+            ) : (
+              !deleteModal.loadingUsage && (
+                <div className="rounded-[8px] border border-[#e2e8f0] bg-[#f8fafc] p-3 text-[#4b5563] text-[12px]">
+                  Nhóm danh mục này hiện chưa được sử dụng trong đề cương mẫu hoặc đề cương môn học nào.
+                </div>
+              )
+            )}
+          </div>
+        </Spin>
       </Modal>
     </div>
   );

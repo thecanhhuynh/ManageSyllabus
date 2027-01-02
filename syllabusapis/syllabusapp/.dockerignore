@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+*.log
+.venv/
+venv/
+db.sqlite3
+perf_sse_tokens.json
+.pytest_cache/
+.git/

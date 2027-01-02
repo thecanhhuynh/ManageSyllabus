@@ -237,3 +237,6 @@ graphify-out/
 # Documentation
 docs/
 .agents/
+
+# Local MySQL dump containing real data
+infra/mysql/init/*.sql

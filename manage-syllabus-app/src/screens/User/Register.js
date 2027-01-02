@@ -19,13 +19,13 @@ const Register = () => {
     }
 
     if (!values.email || !values.email.trim()) {
-      message.error("Vui lòng nhập địa chỉ email!");
+      message.error("Vui lòng nhập địa chỉ thư điện tử!");
       return false;
     }
 
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailPattern.test(values.email.trim())) {
-      message.error("Định dạng email không hợp lệ!");
+      message.error("Định dạng thư điện tử không hợp lệ!");
       return false;
     }
 
@@ -102,7 +102,7 @@ const Register = () => {
               width: 52,
               height: 52,
               backgroundColor: "#e6f4ff",
-              color: "#1677ff",
+              color: "#1890ff",
               borderRadius: 14,
               display: "inline-flex",
               alignItems: "center",
@@ -185,16 +185,16 @@ const Register = () => {
             </Form.Item>
 
             <Form.Item
-              label={<span style={{fontSize: 13, fontWeight: 600}}>Email</span>}
+              label={<span style={{fontSize: 13, fontWeight: 600}}>Thư điện tử</span>}
               name="email"
               rules={[
-                {required: true, message: "Vui lòng nhập email"},
-                {type: "email", message: "Email không hợp lệ"},
+                {required: true, message: "Vui lòng nhập địa chỉ thư điện tử"},
+                {type: "email", message: "Địa chỉ thư điện tử không hợp lệ"},
               ]}
             >
               <Input
                 prefix={<MailOutlined style={{color: "#9ca3af", marginRight: 6}} />}
-                placeholder="an.nv@university.edu.vn"
+                placeholder="nguyenvanan@ou.edu.vn"
                 style={{borderRadius: 8, fontSize: 14}}
               />
             </Form.Item>
@@ -250,16 +250,10 @@ const Register = () => {
               <Button
                 type="primary"
                 htmlType="submit"
+                size="large"
                 block
                 loading={loading}
-                style={{
-                  fontWeight: 600,
-                  height: 42,
-                  borderRadius: 8,
-                  fontSize: 14,
-                  backgroundColor: "#1677ff",
-                  boxShadow: "none",
-                }}
+                className="font-semibold"
               >
                 Đăng ký tài khoản
               </Button>
@@ -272,7 +266,7 @@ const Register = () => {
             <span>Đã có tài khoản?</span>
             <Link
               to="/login"
-              style={{color: "#1677ff", fontWeight: 600}}
+              style={{color: "#1890ff", fontWeight: 600}}
               className="hover:underline"
             >
               Đăng nhập ngay

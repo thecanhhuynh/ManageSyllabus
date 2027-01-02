@@ -1,12 +1,13 @@
 """Xác thực OAuth2 có Redis cache (TTL <= 60s) để giảm tải MySQL khi tải đồng thời cao."""
 import hashlib
-import logging
 import time
 
 from django.core.cache import cache
 from oauth2_provider.contrib.rest_framework import OAuth2Authentication
 
-logger = logging.getLogger(__name__)
+from services.cache.fail_safe_cache_proxy import FailSafeCacheProxy
+
+_token_cache = FailSafeCacheProxy(label="TokenAuthCacheService")
 
 DEFAULT_TOKEN_CACHE_TTL = 60
 
@@ -24,13 +25,8 @@ class TokenAuthCacheService:
         """Đọc User đã xác thực từ Redis (0 câu SQL MySQL khi hit, tự từ chối nếu hết hạn)."""
         if not raw_token:
             return None
-        try:
-            cached = cache.get(cls._build_key(raw_token))
-        except Exception as err:
-            logger.warning("TokenAuthCacheService get failed: %s", err)
-            return None
-
-        if not isinstance(cached, dict):
+        cached = _token_cache.get_typed(cls._build_key(raw_token), dict)
+        if not cached:
             return None
         if not cached.get("is_active"):
             return None
@@ -48,10 +44,7 @@ class TokenAuthCacheService:
             return
         ttl = min(DEFAULT_TOKEN_CACHE_TTL, remaining)
         payload = cls._serialize_user(user, expires_dt.timestamp())
-        try:
-            cache.set(cls._build_key(raw_token), payload, timeout=ttl)
-        except Exception as err:
-            logger.warning("TokenAuthCacheService set failed: %s", err)
+        _token_cache.set(cls._build_key(raw_token), payload, timeout=ttl)
 
     @classmethod
     def resolve_token_user(cls, raw_token: str):

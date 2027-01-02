@@ -17,6 +17,12 @@ import {
   normalizeFooterConfig,
 } from "./config/headerFooterDefaults";
 import { validateDateLine } from "./config/headerFooterValidator";
+import { OptionPillGroup } from "../common";
+
+const HEADER_FOOTER_TABS = [
+  { value: "header", label: "Đầu trang & Quốc hiệu" },
+  { value: "footer", label: "Chân trang & Chữ ký" },
+];
 
 export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
   const [loading, setLoading] = useState(false);
@@ -90,7 +96,7 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
   const handleUploadLogo = async (file) => {
     const isImage = file.type.startsWith("image/");
     if (!isImage) {
-      message.error("Chỉ chấp nhận tệp hình ảnh (PNG, JPG, WEBP)!");
+      message.error("Chỉ chấp nhận tệp hình ảnh hợp lệ!");
       return false;
     }
     const isLt5M = file.size / 1024 / 1024 <= 5;
@@ -104,10 +110,10 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
       const res = await HeaderFooterService.uploadLogo(templateId, file);
       if (res?.logo_url) {
         setHeader((prev) => ({ ...prev, logo_url: res.logo_url }));
-        message.success("Tải lên logo thành công!");
+        message.success("Tải lên biểu trưng thành công!");
       }
     } catch (err) {
-      message.error(getApiErrorMessage(err, "Tải lên logo thất bại"));
+      message.error(getApiErrorMessage(err, "Tải lên biểu trưng thất bại"));
     } finally {
       setUploadingLogo(false);
     }
@@ -119,9 +125,9 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
       setUploadingLogo(true);
       await HeaderFooterService.deleteLogo(templateId);
       setHeader((prev) => ({ ...prev, logo_url: null }));
-      message.success("Đã xóa logo");
+      message.success("Đã xóa biểu trưng");
     } catch (err) {
-      message.error(getApiErrorMessage(err, "Xóa logo thất bại"));
+      message.error(getApiErrorMessage(err, "Xóa biểu trưng thất bại"));
     } finally {
       setUploadingLogo(false);
     }
@@ -131,7 +137,7 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
     <div className="bg-white flex flex-col h-full overflow-hidden rounded-[12px]">
       <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-4 border-b border-[#e2e8f0] bg-white select-none">
         <h3 className="text-[20px] font-bold text-[#1f2937] m-0">
-          Chỉnh sửa Header, Footer &amp; Bảng chữ ký
+          Đầu trang, Chân trang &amp; Khối chữ ký
         </h3>
 
         <Space size="small">
@@ -174,29 +180,14 @@ export const HeaderFooterEditor = ({ templateId, onUpdated, onClose }) => {
       <Spin spinning={loading} wrapperClassName="flex-1 overflow-hidden">
         <div className="flex flex-col lg:flex-row gap-6 p-6 bg-[#f8fafc] h-[78vh] max-h-[820px] overflow-hidden">
           <div className="w-full lg:w-[460px] shrink-0 flex flex-col bg-white border border-[#e2e8f0] rounded-[12px] overflow-hidden">
-            <div className="p-4 pb-3 border-b border-[#e2e8f0] flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab("header")}
-                className={`px-4 py-2 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
-                  activeTab === "header"
-                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                }`}
-              >
-                Đầu trang (Header)
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("footer")}
-                className={`px-4 py-2 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
-                  activeTab === "footer"
-                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                }`}
-              >
-                Chân trang &amp; Chữ ký (Footer)
-              </button>
+            <div className="p-4 pb-3 border-b border-[#e2e8f0]">
+              <OptionPillGroup
+                columns={2}
+                size="md"
+                options={HEADER_FOOTER_TABS}
+                value={activeTab}
+                onChange={setActiveTab}
+              />
             </div>
 
             <div className="flex-1 overflow-y-auto custom-thin-scrollbar p-4 space-y-4">

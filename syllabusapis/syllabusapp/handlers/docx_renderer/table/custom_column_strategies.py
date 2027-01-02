@@ -103,10 +103,11 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
     def append(self, table, custom_columns, syllabus, object_ids, table_code=None, block_config=None) -> None:
         if not getattr(table, "rows", None) or len(table.rows) < 4:
             return
+        from handlers.renderers.complex.schedule_renderer import ScheduleSubRenderer
         header_count = self.detect_header_count(table)
         has_total = self.has_total_row(table)
         data_end_idx = len(table.rows) - 1 if has_total else len(table.rows)
-        group_key = self.detect_group_key(table)
+        group_id = ScheduleSubRenderer.get_table_group_id(table)
 
         for col in custom_columns:
             table.add_column(Inches(1.0))
@@ -122,9 +123,9 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
             for row_idx in range(header_count, data_end_idx):
                 data_offset = row_idx - header_count
                 session_no = table.rows[row_idx].cells[0].text.strip() or str(data_offset + 1)
-                obj_id = object_ids[data_offset] if object_ids and data_offset < len(object_ids) else session_no
+                object_id = f"g{group_id}_{session_no}"
                 table.rows[row_idx].cells[col_idx].text = self.resolve_row_value(
-                    col, syllabus, group_key, session_no, obj_id
+                    col, syllabus, object_id
                 )
 
             if has_total:
@@ -134,47 +135,24 @@ class ScheduleColumnStrategy(CustomColumnStrategy):
         TableWidthCalculator.apply_column_width(table, table_code=table_code, block_config=block_config)
 
     @staticmethod
-    def detect_group_key(table) -> str:
-        prev = table._element.getprevious()
-        if prev is None:
-            return "morning"
-        prev_text = "".join(prev.itertext()).strip().lower()
-        if "thực hành" in prev_text or "practice" in prev_text:
-            return "practice"
-        if "chiều" in prev_text or "tối" in prev_text or "evening" in prev_text:
-            return "evening"
-        return "morning"
-
-    @staticmethod
-    def resolve_row_value(col: dict, syllabus: Syllabus | None, group_key: str, session_no: str, fallback_obj_id: str) -> str:
-        fallback = col.get("default_value", "") or "-"
-        col_key = col.get("column_key")
-        if not syllabus or not col_key:
-            return str(fallback)
-        candidates = [f"{group_key}_{session_no}", str(fallback_obj_id), str(session_no)]
-        matched = {
-            v.object_id: v.value
-            for v in CustomColumnValue.objects.filter(column__column_key=col_key, object_id__in=candidates)
-        }
-        for key in candidates:
-            if key in matched and matched[key] is not None:
-                return str(matched[key] or fallback)
-        return str(fallback)
+    def resolve_row_value(col: dict, syllabus: Syllabus | None, object_id: str) -> str:
+        return resolve_custom_value(col, syllabus, object_id)
 
     @staticmethod
     def detect_header_count(table) -> int:
-        for idx, row in enumerate(table.rows):
-            cell_0_text = row.cells[0].text.strip() if row.cells else ""
-            if "(1)" in cell_0_text:
-                return idx + 1
-        return 4 if len(table.rows) >= 4 else 1
+        from handlers.renderers.complex.schedule.schedule_helpers import (
+            detect_schedule_header_count,
+        )
+
+        return detect_schedule_header_count(table, default=4 if len(table.rows) >= 4 else 1)
 
     @staticmethod
     def has_total_row(table) -> bool:
-        if len(table.rows) < 2:
-            return False
-        last_text = table.rows[-1].cells[0].text.strip().lower()
-        return "tổng cộng" in last_text or "total" in last_text
+        from handlers.renderers.complex.schedule.schedule_helpers import (
+            has_schedule_total_row,
+        )
+
+        return has_schedule_total_row(table, min_rows=2)
 
     @classmethod
     def style_custom_cells(cls, table, header_count: int, has_total: bool) -> None:
@@ -280,17 +258,10 @@ class NestedColumnStrategy(CustomColumnStrategy):
 
     @staticmethod
     def merge_column_by_groups(table, col_idx: int, groups: list[tuple[int, int]]) -> None:
+        from handlers.docx_utils import merge_column_cells
+
         for start_row, end_row in groups:
-            if end_row <= start_row:
-                continue
-            start_cell = table.cell(start_row, col_idx)
-            end_cell = table.cell(end_row, col_idx)
-            for r in range(start_row + 1, end_row + 1):
-                table.cell(r, col_idx).text = ""
-            start_cell.merge(end_cell)
-            while len(start_cell.paragraphs) > 1 and not start_cell.paragraphs[-1].text.strip():
-                p_el = start_cell.paragraphs[-1]._p
-                p_el.getparent().remove(p_el)
+            merge_column_cells(table, col_idx, start_row, end_row)
 
 
 class HorizontalColumnStrategy(CustomColumnStrategy):

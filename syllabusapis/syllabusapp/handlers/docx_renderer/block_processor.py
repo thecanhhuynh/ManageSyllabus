@@ -4,10 +4,10 @@ from xml.sax.saxutils import escape
 from docx import Document
 from docx.enum.section import WD_SECTION, WD_ORIENT
 from docx.shared import Mm
-from handlers.renderers.renderer_factory import SubRendererFactory
 from handlers.activity_utils import TEACHING_SESSIONS_CODE
 from syllabuses.models import Syllabus, TemplateBlock, CustomColumn
 
+from .blocks import ReferenceBlockRenderer, TableBlockRenderer
 from .xml_helpers import (
     _append_xml_to_body,
     _apply_style_to_xml,
@@ -16,8 +16,10 @@ from .xml_helpers import (
 )
 from .style_manager import StyleManager
 from .table_manager import TableManager
-from .lecturer_manager import LecturerManager
-from .credit_manager import CreditManager
+from .selection_manager import SelectionManager
+
+_REFERENCE_BLOCK_RENDERER = ReferenceBlockRenderer()
+_TABLE_BLOCK_RENDERER = TableBlockRenderer()
 
 
 class BlockProcessor:
@@ -124,6 +126,12 @@ class BlockProcessor:
             )
             return
 
+        if block.block_type == "selection" and SelectionManager.should_use_checkbox(block):
+            SelectionManager.render(
+                doc, block, data_context, sub_sections_map or {}, block_layout, sub_position=sub_position
+            )
+            return
+
         xml_tpl = block.xml_template or ""
         if not xml_tpl.strip():
             return
@@ -136,6 +144,10 @@ class BlockProcessor:
         title_fallback = named_styles.get("SYLLABUS_HEADING_2") or named_styles.get("Heading2") or {"bold": True}
         title_style, content_style = _extract_styles(block.style_config)
 
+        if cfg.get("indent_left") is not None:
+            title_style["indent_left"] = cfg.get("indent_left")
+            content_style["indent_left"] = cfg.get("indent_left")
+
         xml_rendered = _apply_style_to_xml(
             xml_snippet=xml_rendered,
             title_style=title_style,
@@ -145,7 +157,8 @@ class BlockProcessor:
         )
 
         xml_rendered = cls._substitute_variables(xml_rendered, data_context)
-        if sub_position and block.block_type in ("text", "selection"):
+        is_unnumbered = str(cfg.get("numbering_mode") or "auto").strip().lower() == "none"
+        if sub_position and not is_unnumbered and block.block_type in ("text", "selection"):
             xml_rendered = _prepend_position_to_xml(xml_rendered, sub_position)
         _append_xml_to_body(doc, xml_rendered)
 
@@ -164,85 +177,35 @@ class BlockProcessor:
         syllabus: Syllabus | None = None,
         sub_position: int | None = None,
     ) -> None:
-        code = (block.config or {}).get("code") or block.code
-        resolved_table_code = table_code or (block.config or {}).get("table_code") or code
-        raw_sub = sub_sections_map.get(code)
-        if not raw_sub:
-            ref_data = data_context.get(code)
-            sub_section = {"type": "reference", "code": code, "reference_data": ref_data}
-        else:
-            sub_section = dict(raw_sub)
-        sub_section["_block_config"] = dict(block.config or {})
-
-        named_styles = (block_layout or {}).get("named_styles", {})
-        title_style, content_style = _extract_styles(block.style_config)
-
-        if content_style:
-            for spacing_key in ("space_before_pt", "space_after_pt", "line_spacing"):
-                if title_style.get(spacing_key) is None and content_style.get(spacing_key) is not None:
-                    title_style[spacing_key] = content_style[spacing_key]
-
-        use_landscape = cls._should_use_landscape(
-            block,
-            resolved_table_code,
-            col_count=cls._estimate_reference_col_count(block, resolved_table_code, custom_columns),
-        )
-        if use_landscape:
-            cls._add_landscape_section(doc)
-
-        heading_text = cls._format_sub_heading_text(block.name, sub_position)
-        StyleManager._render_heading(doc, heading_text, named_styles, title_style)
-
-        paras_before, tables_before = len(doc.paragraphs), len(doc.tables)
-        sub_section["_para_start_idx"] = paras_before
-        for renderer in SubRendererFactory.get_renderers(sub_section):
-            renderer.render(doc, sub_section, data_context)
-
-        new_paras = doc.paragraphs[paras_before:]
-        new_tables = doc.tables[tables_before:]
-
-        label_overrides = (block_layout or {}).get("label_overrides", {})
-        if code == "lecturer_info":
-            new_paras, new_tables = LecturerManager.render(
-                doc, block, sub_section, new_paras, new_tables,
-                custom_columns=custom_columns, syllabus=syllabus,
-                label_overrides=label_overrides,
-            )
-        elif code == "credit":
-            new_paras, new_tables = CreditManager.render(
-                doc, block, sub_section, new_paras, new_tables,
-                custom_columns=custom_columns, syllabus=syllabus,
-                label_overrides=label_overrides,
-            )
-        if custom_columns and new_tables:
-            TableManager._apply_custom_columns(
-                new_tables, custom_columns, block, syllabus,
-                object_ids, target_table_index, resolved_table_code,
-            )
-        target_tables = new_tables
-        is_credit_table = str((block.config or {}).get("display_type", "TABLE")).upper() == "TABLE"
-        if not target_tables and code == "credit" and target_table_index < len(doc.tables) and is_credit_table:
-            target_tables = [doc.tables[target_table_index]]
-
-        if label_overrides and target_tables:
-            for tbl in target_tables:
-                TableManager._apply_label_overrides_to_table(
-                    tbl, resolved_table_code, label_overrides, block_config=block.config
-                )
-
-        StyleManager._format_paragraphs(new_paras, content_style, named_styles)
-        StyleManager._format_tables(
-            target_tables,
-            block,
-            block_layout,
-            content_style,
+        _REFERENCE_BLOCK_RENDERER.render(
+            processor=cls,
+            doc=doc,
+            block=block,
+            data_context=data_context,
+            sub_sections_map=sub_sections_map,
+            block_layout=block_layout,
             custom_columns=custom_columns,
-            is_landscape=use_landscape,
-            printable_width=cls._get_current_printable_width(doc),
+            object_ids=object_ids,
+            target_table_index=target_table_index,
+            table_code=table_code,
+            syllabus=syllabus,
+            sub_position=sub_position,
         )
 
-        if use_landscape:
-            cls._restore_portrait_section(doc)
+    @staticmethod
+    def _render_intro_text(
+        doc: Document,
+        block_config: dict | None,
+        content_style: dict | None,
+        named_styles: dict,
+    ) -> None:
+        intro = str((block_config or {}).get("intro_text") or "").strip()
+        if not intro:
+            return
+        p = doc.add_paragraph()
+        p.add_run(intro)
+        intro_style = {**(content_style or {}), "keep_with_next": True, "space_before_pt": 2, "space_after_pt": 4}
+        StyleManager._format_paragraphs([p], intro_style, named_styles)
 
     @staticmethod
     def _should_use_landscape(
@@ -280,7 +243,6 @@ class BlockProcessor:
             "learning_material": 4,
             "course_learning_outcomes": 3,
             "objective_outcomes": 3,
-            "objectives_and_outcomes": 3,
             "requirement_subject": 3,
         }
         return base_map.get(resolved_code, 3) + extra
@@ -332,66 +294,20 @@ class BlockProcessor:
         syllabus: Syllabus | None = None,
         sub_position: int | None = None,
     ) -> None:
-        code = (block.config or {}).get("code") or block.code
-        resolved_table_code = table_code or (block.config or {}).get("table_code") or code
-        schema = cls._resolve_table_schema(block, resolved_table_code, sub_sections_map, syllabus)
-        if not schema:
-            if block.xml_template and "<w:tbl" in block.xml_template:
-                _append_xml_to_body(doc, block.xml_template)
-            return
-
-        named_styles = (block_layout or {}).get("named_styles", {})
-        title_style, content_style = _extract_styles(block.style_config)
-
-        if content_style:
-            if content_style.get("space_before_pt") is not None and "space_before_pt" not in title_style:
-                title_style["space_before_pt"] = content_style["space_before_pt"]
-            if content_style.get("space_after_pt") is not None and "space_after_pt" not in title_style:
-                title_style["space_after_pt"] = content_style["space_after_pt"]
-            if content_style.get("line_spacing") is not None and "line_spacing" not in title_style:
-                title_style["line_spacing"] = content_style["line_spacing"]
-
-        raw_cols = schema.get("columns") or []
-        has_row_title = bool(
-            schema.get("firstColumnHeader")
-            or any(isinstance(r, dict) and "rowTitle" in r for r in (schema.get("rows") or []))
-        )
-        est_cols = len(raw_cols) + (1 if has_row_title else 0) + len(custom_columns or [])
-        use_landscape = cls._should_use_landscape(block, resolved_table_code, col_count=est_cols)
-        if use_landscape:
-            cls._add_landscape_section(doc)
-
-        heading_text = cls._format_sub_heading_text(block.name, sub_position)
-        StyleManager._render_heading(doc, heading_text, named_styles, title_style)
-
-        label_overrides = (block_layout or {}).get("label_overrides", {})
-        table = cls._create_dynamic_table(doc, schema, data_context, label_overrides, resolved_table_code)
-        if not table:
-            if use_landscape:
-                cls._restore_portrait_section(doc)
-            return
-
-        if custom_columns:
-            TableManager._apply_custom_columns(
-                [table], custom_columns, block, syllabus,
-                object_ids, 0, resolved_table_code,
-            )
-
-        if label_overrides and table:
-            TableManager._apply_label_overrides_to_table(table, resolved_table_code, label_overrides)
-
-        StyleManager._format_tables(
-            [table],
-            block,
-            block_layout,
-            content_style,
+        _TABLE_BLOCK_RENDERER.render(
+            processor=cls,
+            doc=doc,
+            block=block,
+            data_context=data_context,
+            sub_sections_map=sub_sections_map,
+            block_layout=block_layout,
             custom_columns=custom_columns,
-            is_landscape=use_landscape,
-            printable_width=cls._get_current_printable_width(doc),
+            object_ids=object_ids,
+            target_table_index=target_table_index,
+            table_code=table_code,
+            syllabus=syllabus,
+            sub_position=sub_position,
         )
-
-        if use_landscape:
-            cls._restore_portrait_section(doc)
 
     @classmethod
     def _resolve_table_schema(

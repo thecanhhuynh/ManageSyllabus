@@ -1,5 +1,4 @@
 import copy
-from docx import Document
 
 from handlers.docx_renderer.block_processor import BlockProcessor
 from handlers.docx_renderer.facade import ShellDocxRenderer
@@ -42,10 +41,9 @@ class PreviewBuilder:
                 "context": {"prev": None, "next": None},
             }
 
-        if sub_position is None and block.template_id:
-            sub_position = cls._resolve_sub_position(block)
-
         temp_block = cls._clone_block_with_style(block, style_config, block_config)
+        if sub_position is None and temp_block.template_id:
+            sub_position = cls._resolve_sub_position(temp_block)
         data_context, sub_sections_map = cls._build_data_context(syllabus, block=temp_block)
         block_layout = dict(getattr(temp_block.template, "block_layout", {}) or {})
         if block_config and block_config.get("label_overrides"):
@@ -54,7 +52,7 @@ class PreviewBuilder:
             overrides[tbl_code] = block_config.get("label_overrides")
             block_layout["label_overrides"] = overrides
 
-        doc = Document()
+        doc = ShellDocxRenderer._create_base_document()
         BlockProcessor._render_block(
             doc,
             temp_block,
@@ -119,8 +117,23 @@ class PreviewBuilder:
     def _resolve_sub_position(cls, block: TemplateBlock) -> int | None:
         if not block:
             return None
+        if str((block.config or {}).get("numbering_mode") or "auto").strip().lower() == "none":
+            return None
         sub = cls._find_linked_subsection(block)
-        return sub.position if sub else block.position
+        if not sub:
+            return block.position
+        from syllabuses.models import TemplateSubSection
+        siblings = TemplateSubSection.objects.filter(
+            main_section=sub.main_section, position__lte=sub.position
+        ).select_related("block").order_by("position")
+        counter = 0
+        for s in siblings:
+            s_blk = getattr(s, "block", None)
+            mode = str(((s_blk.config or {}) if s_blk else {}).get("numbering_mode") or "auto").strip().lower()
+            if mode == "none":
+                continue
+            counter += 1
+        return counter or sub.position
 
     @staticmethod
     def _clone_block_with_style(

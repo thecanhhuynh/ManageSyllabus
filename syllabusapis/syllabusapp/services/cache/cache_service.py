@@ -1,7 +1,10 @@
-import logging
 from django.core.cache import cache
 from rest_framework.response import Response
-logger = logging.getLogger(__name__)
+
+from services.cache.fail_safe_cache_proxy import FailSafeCacheProxy
+
+_catalog_cache = FailSafeCacheProxy(label="CatalogCacheService")
+
 
 class CatalogCacheService:
     @classmethod
@@ -16,49 +19,19 @@ class CatalogCacheService:
 
     @classmethod
     def invalidate(cls, key) -> None:
-        if not key:
-            return
-        try:
-            cache.delete(key)
-        except Exception as err:
-            logger.warning("Redis cache delete failed (%s): %s", key, err)
+        _catalog_cache.delete(key)
 
     @classmethod
     def invalidate_prefix(cls, prefix) -> None:
-        if not prefix:
-            return
-        try:
-            delete_pattern = getattr(cache, "delete_pattern", None)
-            if callable(delete_pattern):
-                delete_pattern(f"{prefix}*")
-                return
-            local_store = getattr(cache, "_cache", None)
-            if isinstance(local_store, dict):
-                expire_info = getattr(cache, "_expire_info", None)
-                matching = [k for k in list(local_store.keys()) if prefix in str(k)]
-                for key in matching:
-                    local_store.pop(key, None)
-                    if isinstance(expire_info, dict):
-                        expire_info.pop(key, None)
-                return
-            cache.delete(prefix)
-        except Exception as err:
-            logger.warning("Redis cache invalidate_prefix failed (%s): %s", prefix, err)
+        _catalog_cache.delete_prefix(prefix)
 
     @staticmethod
     def _get_safe(key):
-        try:
-            return cache.get(key=key)
-        except Exception as err:
-            logger.warning("Redis cache get failed (%s): %s", key, err)
-            return None
+        return _catalog_cache.get(key)
 
     @staticmethod
     def _set_safe(key, data, timeout) -> None:
-        try:
-            cache.set(key, data, timeout)
-        except Exception as err:
-            logger.warning("Redis cache set failed (%s): %s", key, err)
+        _catalog_cache.set(key, data, timeout=timeout)
 
 
 class CachedCatalogMixin:

@@ -78,14 +78,3 @@ class TestSubRenderersNegative(TestCase):
         self.assertEqual(tbl.rows[3].cells[2].text, "WEB101")
 
 
-
-class TextSubRendererTestCase(TestCase):
-    def setUp(self):
-        from handlers.renderers.simple.text_renderer import TextSubRenderer
-        self.renderer = TextSubRenderer()
-    def test_render_exits_early_when_content_or_doc_empty(self):
-        doc = Document()
-        self.renderer.render(doc, {"type": "text", "content": ""}, {"dummy": True})
-        self.assertEqual(len(doc.paragraphs), 0)
-
-

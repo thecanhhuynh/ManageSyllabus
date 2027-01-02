@@ -6,7 +6,10 @@ from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
 from docx.shared import Inches, Pt
 
+from handlers.docx_utils import wtag
 from .style_helpers import ALIGNMENT_MAP, apply_line_style
+
+PRINTABLE_HEADER_WIDTH_DXA = 9331
 
 DEFAULT_HEADER_LINES = [
     ("BỘ GIÁO DỤC VÀ ĐÀO TẠO", False, 12),
@@ -32,8 +35,34 @@ class HeaderSectionRenderer:
         self.render_logo(doc, cfg)
         self.render_appendix_box(doc, cfg)
         self.render_main_header_lines(doc, cfg)
-        self.render_divider_line(doc)
-        self.render_title_lines(doc, cfg)
+        divider_cfg = self._resolve_divider_config(cfg)
+        if divider_cfg:
+            self.render_divider_line(doc, divider_cfg)
+        title_top_gap = divider_cfg["space_after_pt"] if divider_cfg else 12
+        self.render_title_lines(doc, cfg, top_space_pt=title_top_gap)
+
+    @staticmethod
+    def _resolve_divider_config(cfg: dict) -> dict | None:
+        raw = cfg.get("divider_line")
+        if isinstance(raw, dict):
+            if not raw.get("enabled"):
+                return None
+            return {
+                "width_percent": max(10, min(100, int(float(raw.get("width_percent", 38))))),
+                "size_pt": max(0.25, min(3.0, float(raw.get("size_pt", 0.5)))),
+                "space_before_pt": max(0.0, min(36.0, float(raw.get("space_before_pt", 2)))),
+                "space_after_pt": max(0.0, min(48.0, float(raw.get("space_after_pt", 12)))),
+                "color": str(raw.get("color") or "000000").lstrip("#").upper() or "000000",
+            }
+        if cfg.get("show_divider_line") is True:
+            return {
+                "width_percent": 38,
+                "size_pt": 0.5,
+                "space_before_pt": 2.0,
+                "space_after_pt": 12.0,
+                "color": "000000",
+            }
+        return None
 
     @staticmethod
     def resolve_logo_path(logo_url: str) -> str | None:
@@ -74,6 +103,12 @@ class HeaderSectionRenderer:
         p.add_run().add_picture(abs_path, width=Pt(float(logo_width_pt)))
 
     def render_appendix_box(self, doc: Document, config: dict) -> None:
+        if config.get("show_appendix_box") is False:
+            return
+        appendix_text = self.get_appendix_text(config)
+        if not appendix_text:
+            return
+
         tbl = doc.add_table(rows=1, cols=2)
         tbl.alignment = WD_TABLE_ALIGNMENT.RIGHT
         tbl.autofit = False
@@ -104,7 +139,7 @@ class HeaderSectionRenderer:
         p = r0.cells[1].paragraphs[0]
         p.paragraph_format.space_before = Pt(2)
         p.paragraph_format.space_after = Pt(2)
-        p.add_run(self.get_appendix_text(config))
+        p.add_run(appendix_text)
         default_style = {
             "font_name": "Times New Roman",
             "font_size_pt": 12,
@@ -116,13 +151,15 @@ class HeaderSectionRenderer:
 
     @staticmethod
     def get_appendix_text(config: dict) -> str:
-        if config.get("appendix_text"):
-            return config["appendix_text"]
+        if config.get("show_appendix_box") is False:
+            return ""
+        if "appendix_text" in config:
+            return str(config.get("appendix_text") or "").strip()
         for sec in config.get("sections", []):
             if sec.get("type") == "appendix":
                 lines = sec.get("lines", [])
                 if lines and lines[0].get("text"):
-                    return lines[0]["text"]
+                    return str(lines[0]["text"]).strip()
         return "Phụ lục 7-Appendix 7"
 
     def render_main_header_lines(self, doc: Document, config: dict) -> None:
@@ -140,8 +177,9 @@ class HeaderSectionRenderer:
                 "font_name": "Times New Roman",
                 "font_size_pt": 12,
                 "alignment": "CENTER",
+                "line_spacing": 1.05,
                 "space_before_pt": 0,
-                "space_after_pt": 2,
+                "space_after_pt": 0,
             }
             apply_line_style(p, item.get("style"), default_style)
 
@@ -189,17 +227,57 @@ class HeaderSectionRenderer:
         return res
 
     @staticmethod
-    def render_divider_line(doc: Document) -> None:
-        p = doc.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(8)
-        run = p.add_run("______________________________")
-        run.font.name = "Times New Roman"
-        run.font.size = Pt(10)
-        run.bold = True
+    def _apply_divider_table_props(tbl_pr, width_dxa: int, sz_val: int, color: str) -> None:
+        tbl_w = tbl_pr.find(wtag("tblW"))
+        if tbl_w is None:
+            tbl_pr.append(parse_xml(f'<w:tblW {nsdecls("w")} w:w="{width_dxa}" w:type="dxa"/>'))
+        else:
+            tbl_w.set(wtag("w"), str(width_dxa))
+            tbl_w.set(wtag("type"), "dxa")
+        tbl_pr.append(parse_xml(f'<w:tblLayout {nsdecls("w")} w:type="fixed"/>'))
+        tbl_pr.append(
+            parse_xml(
+                f'<w:tblBorders {nsdecls("w")}>'
+                '<w:top w:val="nil"/><w:left w:val="nil"/>'
+                f'<w:bottom w:val="single" w:sz="{sz_val}" w:space="0" w:color="{color}"/>'
+                '<w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/>'
+                "</w:tblBorders>"
+            )
+        )
+        tbl_pr.append(
+            parse_xml(
+                f'<w:tblCellMar {nsdecls("w")}>'
+                '<w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/>'
+                '<w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/>'
+                "</w:tblCellMar>"
+            )
+        )
 
-    def render_title_lines(self, doc: Document, config: dict) -> None:
+    @classmethod
+    def render_divider_line(cls, doc: Document, divider_cfg: dict | None = None) -> None:
+        cfg = divider_cfg or {
+            "width_percent": 38,
+            "size_pt": 0.5,
+            "space_before_pt": 2.0,
+            "color": "000000",
+        }
+        width_dxa = max(900, int(round(PRINTABLE_HEADER_WIDTH_DXA * (cfg["width_percent"] / 100.0))))
+        sz_val = max(2, int(round(float(cfg["size_pt"]) * 8)))
+
+        tbl = doc.add_table(rows=1, cols=1)
+        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        tbl.autofit = False
+        cls._apply_divider_table_props(tbl._tbl.tblPr, width_dxa, sz_val, cfg.get("color", "000000"))
+
+        cell = tbl.rows[0].cells[0]
+        cell._tc.get_or_add_tcPr().append(parse_xml(f'<w:tcW {nsdecls("w")} w:w="{width_dxa}" w:type="dxa"/>'))
+        p = cell.paragraphs[0]
+        p.paragraph_format.space_before = Pt(float(cfg.get("space_before_pt", 2.0)))
+        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.line_spacing = 1.0
+        p.add_run("").font.size = Pt(1)
+
+    def render_title_lines(self, doc: Document, config: dict, top_space_pt: float = 12) -> None:
         title_cfg = config.get("title_lines")
         lines = []
         if isinstance(title_cfg, list) and title_cfg:
@@ -220,18 +298,20 @@ class HeaderSectionRenderer:
         if not lines:
             lines = [{"text": t, "style": {"bold": b, "font_size_pt": s}} for t, b, s in DEFAULT_TITLE_LINES]
 
-        for item in lines:
+        valid_lines = [item for item in lines if (item.get("text") or "").strip()]
+        for idx, item in enumerate(valid_lines):
             text = item.get("text", "")
-            if not text.strip():
-                continue
             p = doc.add_paragraph()
             p.add_run(text)
+            is_first = idx == 0
+            is_last = idx == len(valid_lines) - 1
             default_style = {
                 "font_name": "Times New Roman",
                 "font_size_pt": 14,
                 "bold": True,
                 "alignment": "CENTER",
-                "space_before_pt": 0,
-                "space_after_pt": 4,
+                "line_spacing": 1.05,
+                "space_before_pt": top_space_pt if is_first else 0,
+                "space_after_pt": 8 if is_last else 1,
             }
             apply_line_style(p, item.get("style"), default_style)

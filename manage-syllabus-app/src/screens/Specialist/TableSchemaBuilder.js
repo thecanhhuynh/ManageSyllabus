@@ -295,7 +295,7 @@ const TableSchemaBuilder = ({value, onChange}) => {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1 text-[11px] text-[#6b7280]">
             <InfoCircleOutlined className="text-[#9ca3af]" />
-            <span>Kéo icon bên trái để đổi thứ tự hàng • Kéo cạnh đáy ô để chỉnh chiều cao</span>
+            <span>Kéo biểu tượng bên trái để đổi thứ tự hàng • Kéo cạnh đáy ô để chỉnh chiều cao</span>
           </div>
           <Button
             type="primary"

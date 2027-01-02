@@ -1,3 +1,4 @@
+import re
 from handlers.activity_utils import TEACHING_SESSIONS_CODE
 
 from .width_calculator import TableWidthCalculator
@@ -22,15 +23,10 @@ class TableLabelOverrider:
             "col_content": ["mô tả", "content", "nội dung"],
             "col_plo": ["plo", "cđr ctđt"],
         },
-        "objectives_and_outcomes": {
-            "col_objective": ["mục tiêu", "objective"],
-            "col_content": ["mô tả", "content", "nội dung"],
-            "col_plo": ["plo", "cđr ctđt"],
-        },
         "course_learning_outcomes": {
-            "col_co": ["co", "mục tiêu"],
-            "col_clo": ["clo", "cđr môn học"],
-            "col_content": ["nội dung", "content"],
+            "col_co": ["mục tiêu", "co"],
+            "col_clo": ["cđr môn học", "clo"],
+            "col_content": ["nội dung", "content", "mô tả", "description"],
         },
         "learning_material": {
             "col_index": ["stt", "no."],
@@ -58,7 +54,6 @@ class TableLabelOverrider:
         "credit": {"credit_total": 0, "number_theory": 1, "number_practice": 2, "hour_self_study": 3},
         "requirement_subject": {"col_index": 0, "col_name": 1, "col_code": 2},
         "objective_outcomes": {"col_objective": 0, "col_content": 1, "col_plo": 2},
-        "objectives_and_outcomes": {"col_objective": 0, "col_content": 1, "col_plo": 2},
         "course_learning_outcomes": {"col_co": 0, "col_clo": 1, "col_content": 2},
         "learning_material": {"col_index": 0, "col_name": 1, "col_author": 2, "col_type": 3},
         "assessment_method": {"col_type": 0, "col_method": 1, "col_time": 2, "col_clo": 3, "col_weight": 4},
@@ -92,6 +87,12 @@ class TableLabelOverrider:
             return
         cls.apply_grid_label_overrides(table, table_code, label_overrides, block_config=block_config)
 
+    @staticmethod
+    def _is_matrix_or_legend_table(table) -> bool:
+        from handlers.docx_utils import is_legend_table, is_matrix_table
+
+        return is_legend_table(table) or is_matrix_table(table)
+
     @classmethod
     def apply_grid_label_overrides(
         cls,
@@ -102,6 +103,8 @@ class TableLabelOverrider:
     ) -> None:
         overrides = (label_overrides or {}).get(table_code, {})
         if not overrides or not table.rows:
+            return
+        if cls._is_matrix_or_legend_table(table):
             return
 
         key_map = cls.TABLE_COLUMN_KEY_MAP.get(table_code, {})
@@ -145,12 +148,22 @@ class TableLabelOverrider:
             cls.update_cell_text(cell_label, str(overrides[matched_key]))
 
     @staticmethod
-    def match_header_key(text: str, patterns: dict) -> str | None:
+    def _matches_keyword(text_lower: str, keyword: str) -> bool:
+        kw = keyword.strip().lower()
+        if not kw:
+            return False
+        if not any(ch.isalnum() for ch in kw):
+            return kw in text_lower
+        pattern = rf"(?<!\w){re.escape(kw)}(?!\w)"
+        return bool(re.search(pattern, text_lower))
+
+    @classmethod
+    def match_header_key(cls, text: str, patterns: dict) -> str | None:
         text_lower = (text or "").strip().lower()
         if not text_lower:
             return None
         for key, keywords in patterns.items():
-            if any(kw in text_lower for kw in keywords):
+            if any(cls._matches_keyword(text_lower, kw) for kw in keywords):
                 return key
         return None
 

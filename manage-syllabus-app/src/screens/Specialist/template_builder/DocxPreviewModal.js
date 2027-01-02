@@ -21,8 +21,8 @@ const DocxPreviewModal = ({
 }) => {
   const titleSuffix = [templateName, templateVersion].filter(Boolean).join(" ");
   const modalTitle = titleSuffix
-    ? `Bản xem trước DOCX — ${titleSuffix}`
-    : "Bản xem trước DOCX";
+    ? `Xem trước văn bản Word — ${titleSuffix}`
+    : "Xem trước văn bản Word";
 
   return (
     <Modal
@@ -46,7 +46,6 @@ const DocxPreviewModal = ({
               icon={<ReloadOutlined />}
               onClick={() => onRenderDocx && onRenderDocx({ force: true })}
               loading={actionLoading}
-              className="h-9 px-4 rounded-[8px] font-medium text-[#1f2937]"
             >
               Làm mới bản xem trước
             </Button>
@@ -55,34 +54,29 @@ const DocxPreviewModal = ({
               icon={<DownloadOutlined />}
               onClick={onDownloadDocx}
               disabled={!previewUrl}
-              style={{
-                backgroundColor: previewUrl ? "#16a34a" : undefined,
-                borderColor: previewUrl ? "#16a34a" : undefined,
-              }}
-              className="h-9 px-4 rounded-[8px] font-semibold"
+              className="ms-btn-success font-semibold"
             >
-              Tải xuống .docx
+              Tải xuống tệp Word
             </Button>
           </div>
         </div>
       }
     >
-      <Spin spinning={actionLoading} description="Đang tạo bản xem trước DOCX...">
+      <Spin spinning={actionLoading} description="Đang tạo bản xem trước Word...">
         <div className="bg-[#f1f5f9] rounded-[12px] p-4 h-[76vh] min-h-[520px] flex flex-col">
           {!hasRendered && !actionLoading && (
             <div className="flex-1 flex flex-col items-center justify-center bg-white rounded-[10px] border border-dashed border-[#cbd5e1] p-8 text-center">
               <FileWordOutlined className="text-[40px] text-[#94a3b8] mb-3" />
               <p className="text-[14px] text-[#4b5563] font-medium mb-4">
-                Chưa có bản xem trước DOCX.
+                Chưa có bản xem trước Word.
               </p>
               <Button
                 type="primary"
                 icon={<EyeOutlined />}
                 onClick={() => onRenderDocx && onRenderDocx()}
                 loading={actionLoading}
-                className="h-9 px-4 rounded-[8px] font-medium"
               >
-                Render DOCX ngay
+                Tạo bản xem trước ngay
               </Button>
             </div>
           )}

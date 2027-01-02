@@ -332,15 +332,16 @@ class SyllabusDetailActionsAndExportPositiveTestCase(TestCase):
         self.assertEqual(self.syllabus.name, "Đề cương Web Cập nhật")
         self.assertIn("Phạm Bình đã chỉnh sửa", self.syllabus.edit_date)
 
-    @patch("syllabuses.views.SyllabusDocxRenderer")
-    def test_export_syllabus_falls_back_to_v1_renderer_when_no_template_file(self, mock_v1_cls):
+    @patch("syllabuses.views.syllabus_views.ShellDocxRenderer")
+    def test_export_syllabus_uses_v3_shell_renderer(self, mock_shell_cls):
         self.syllabus.status = Syllabus.Status.APPROVED
         self.syllabus.approved_by = self.specialist
         self.syllabus.save(update_fields=["status", "approved_by"])
         mock_instance = MagicMock()
-        mock_instance.render.return_value = io.BytesIO(b"PK\x03\x04v1docx")
-        mock_v1_cls.return_value = mock_instance
+        mock_instance.render.return_value = io.BytesIO(b"PK\x03\x04v3docx")
+        mock_shell_cls.return_value = mock_instance
 
+        self.client.force_authenticate(user=self.lecturer_user)
         res = self.client.get(f"/export-syllabus/{self.syllabus.id}/")
 
         self.assertEqual(res.status_code, status.HTTP_200_OK)

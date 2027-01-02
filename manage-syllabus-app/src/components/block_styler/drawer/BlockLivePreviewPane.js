@@ -24,6 +24,7 @@ export const BlockLivePreviewPane = ({
   tableLabelOverrides,
   draftActivityTypes,
   isScheduleBlock,
+  advancedConfig = {},
   mobileViewTab,
   inline = false,
 }) => (
@@ -38,24 +39,24 @@ export const BlockLivePreviewPane = ({
   >
     <div className="text-xs font-bold uppercase text-gray-500 mb-3 flex items-center justify-between gap-2">
       <span className="flex items-center gap-1.5 text-[#1890ff] font-semibold">
-        <EyeOutlined /> Bản xem trước (Live Preview)
+        <EyeOutlined /> Xem trước trực tiếp
       </span>
       <div className="flex items-center gap-2">
         {isTableBlock && displayType === "TABLE" && onResetColumnWidth && (
-          <Tooltip title="Đặt lại độ rộng cột mặc định">
+          <Tooltip title="Đặt lại tỷ lệ độ rộng các cột về mặc định">
             <Button
               size="small"
               icon={<ReloadOutlined />}
               onClick={onResetColumnWidth}
               className="text-[12px] h-7 px-2.5 flex items-center rounded-[6px]"
             >
-              Đặt lại độ rộng
+              Đặt lại tỷ lệ cột
             </Button>
           </Tooltip>
         )}
         {isTableBlock && displayType === "TABLE" && (
           <Tooltip
-            title="Click ô để sửa tên/căn lề • Kéo viền cột để đổi độ rộng"
+            title="Nhấp vào ô tiêu đề để tùy chỉnh tên cột hoặc căn lề • Kéo viền cột để chỉnh tỷ lệ độ rộng các cột"
             placement="left"
           >
             <button
@@ -86,6 +87,7 @@ export const BlockLivePreviewPane = ({
         onResetColumnLabel={handleResetColumnLabel}
         blockConfig={{
           ...(block.config || {}),
+          ...advancedConfig,
           display_type: displayType,
           text_format: textFormat,
           list_bullet: listBullet,

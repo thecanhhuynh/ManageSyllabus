@@ -115,7 +115,7 @@ const TemplateManagement = () => {
     }
     const deleteCount = Number(record?.syllabuses_count ?? 0);
     Modal.confirm({
-      title: "Xác nhận xóa Template",
+      title: "Xác nhận xóa mẫu đề cương",
       content: (
         <div className="space-y-2 mt-2 text-sm text-gray-600">
           <p>
@@ -239,7 +239,7 @@ const TemplateManagement = () => {
             onClick={resetFormToCreate}
             className="h-9 px-4 rounded-lg font-medium"
           >
-            Tạo Template mới
+            Tạo mẫu mới
           </Button>
         </div>
 
@@ -293,7 +293,7 @@ const TemplateManagement = () => {
                         }
                         className="h-8 px-3 rounded-[8px] font-medium bg-[#eff6ff] text-[#1890ff] border-[#93c5fd] hover:bg-[#1890ff] hover:text-white"
                       >
-                        Thiết kế Studio
+                        Thiết kế mẫu
                       </Button>
 
                       <Tooltip title="Nhân bản">
@@ -413,11 +413,11 @@ const TemplateManagement = () => {
               name="source_template_id"
               label={
                 <span className="text-[13px] font-semibold text-[#374151]">
-                  Nguồn tạo (Base Template)
+                  Kế thừa từ mẫu có sẵn
                 </span>
               }
               rules={[
-                {required: true, message: "Vui lòng chọn mẫu để nhân bản!"},
+                {required: true, message: "Vui lòng chọn mẫu để kế thừa!"},
               ]}
             >
               <LazySelect
@@ -436,10 +436,10 @@ const TemplateManagement = () => {
             name="name"
             label={
               <span className="text-[13px] font-semibold text-[#374151]">
-                Tên Template
+                Tên mẫu đề cương
               </span>
             }
-            rules={[{required: true, message: "Vui lòng nhập tên Template"}]}
+            rules={[{required: true, message: "Vui lòng nhập tên mẫu đề cương"}]}
           >
             <CleanInput placeholder="VD: Mẫu Đề cương Khoa Ngoại ngữ" />
           </Form.Item>
@@ -448,11 +448,11 @@ const TemplateManagement = () => {
             name="version"
             label={
               <span className="text-[13px] font-semibold text-[#374151]">
-                Phiên bản (Version)
+                Phiên bản
               </span>
             }
             rules={[
-              {required: true, message: "Vui lòng nhập version"},
+              {required: true, message: "Vui lòng nhập phiên bản"},
               {
                 pattern: /^v\d+(\.\d+)?$/,
                 message:

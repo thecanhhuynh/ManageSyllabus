@@ -1,31 +1,12 @@
-from abc import ABC, abstractmethod
 from docx import Document
+
+from handlers.docx_utils import resolve_bullet_prefix
 from syllabuses.models import Syllabus, TemplateBlock
-from .table_manager import TableManager
-from .lecturer_manager import resolve_bullet_prefix
+
+from .blocks.base_post_render_strategy import BasePostRenderStrategy
 
 
-class CreditRenderStrategy(ABC):
-
-    @abstractmethod
-    def render(
-        self,
-        doc: Document,
-        sub_section: dict,
-        new_paras: list,
-        new_tables: list,
-        custom_columns: list[dict] | None = None,
-        syllabus: Syllabus | None = None,
-        label_overrides: dict | None = None,
-    ) -> tuple[list, list]:
-        pass
-
-    @staticmethod
-    def _clear_previous_elements(new_paras: list, new_tables: list) -> None:
-        for t in new_tables:
-            t._element.getparent().remove(t._element)
-        for p in new_paras:
-            p._element.getparent().remove(p._element)
+class CreditRenderStrategy(BasePostRenderStrategy):
 
     @staticmethod
     def _extract_credit_data(sub_section: dict, label_overrides: dict | None = None) -> dict:
@@ -33,42 +14,18 @@ class CreditRenderStrategy(ABC):
         th = int(ref_data.get("number_theory") or 0)
         pr = int(ref_data.get("number_practice") or 0)
         st = int(ref_data.get("hour_self_study") or 0)
-        tot = th + pr
-
         cr_labels = (label_overrides or {}).get("credit", {})
-        lbl_tot = cr_labels.get("credit_total") or "Tổng số"
-        lbl_th = cr_labels.get("number_theory") or "Lý thuyết"
-        lbl_pr = cr_labels.get("number_practice") or "Thực hành"
-        lbl_st = cr_labels.get("hour_self_study") or "Số giờ tự học"
-
         return {
-            "total": tot,
+            "total": th + pr,
             "theory": th,
             "practice": pr,
             "self_study": st,
-            "lbl_total": lbl_tot,
-            "lbl_theory": lbl_th,
-            "lbl_practice": lbl_pr,
-            "lbl_self_study": lbl_st,
+            "lbl_total": cr_labels.get("credit_total") or "Tổng số",
+            "lbl_theory": cr_labels.get("number_theory") or "Lý thuyết",
+            "lbl_practice": cr_labels.get("number_practice") or "Thực hành",
+            "lbl_self_study": cr_labels.get("hour_self_study") or "Số giờ tự học",
             "id": ref_data.get("id"),
         }
-
-    @staticmethod
-    def _extract_custom_items(
-        custom_columns: list[dict] | None,
-        syllabus: Syllabus | None,
-        credit_id: str | None,
-    ) -> list[tuple[str, str]]:
-        if not custom_columns:
-            return []
-        items = []
-        target_id = str(credit_id or 1)
-        for col in custom_columns:
-            lbl = col.get("column_label") or col.get("column_key") or "Tùy biến"
-            val = TableManager._resolve_custom_value(col, syllabus, target_id)
-            if val:
-                items.append((lbl, str(val)))
-        return items
 
 
 class CreditTableStrategy(CreditRenderStrategy):
@@ -98,30 +55,33 @@ class CreditInlineTextStrategy(CreditRenderStrategy):
         syllabus: Syllabus | None = None,
         label_overrides: dict | None = None,
         list_bullet: str = "bullet",
+        list_indent_pt: float = 0,
     ) -> tuple[list, list]:
         self._clear_previous_elements(new_paras, new_tables)
         data = self._extract_credit_data(sub_section, label_overrides)
-        custom_items = self._extract_custom_items(custom_columns, syllabus, data["id"])
+        custom_items = self._extract_custom_items(
+            custom_columns, syllabus, data["id"], skip_empty=True
+        )
+        custom_text = (
+            ", " + ", ".join(f"{lbl}: {val}" for lbl, val in custom_items)
+            if custom_items
+            else ""
+        )
 
-        custom_text = ""
-        if custom_items:
-            custom_text = ", " + ", ".join(f"{lbl}: {val}" for lbl, val in custom_items)
-
-        p = doc.add_paragraph()
+        para = doc.add_paragraph()
+        self._apply_list_indent(para._p, list_indent_pt)
         prefix = resolve_bullet_prefix(list_bullet, 1)
         if prefix:
-            p.add_run(prefix)
-        r_tot = p.add_run(f"{data['lbl_total']}: ")
-        r_tot.bold = True
-        p.add_run(f"{data['total']} tín chỉ ")
-
-        details = (
+            para.add_run(prefix)
+        run_total = para.add_run(f"{data['lbl_total']}: ")
+        run_total.bold = True
+        para.add_run(f"{data['total']} tín chỉ ")
+        para.add_run(
             f"({data['lbl_theory']}: {data['theory']}, "
             f"{data['lbl_practice']}: {data['practice']}, "
             f"{data['lbl_self_study']}: {data['self_study']} giờ{custom_text})"
         )
-        p.add_run(details)
-        return [p], []
+        return [para], []
 
 
 class CreditBulletTextStrategy(CreditRenderStrategy):
@@ -136,30 +96,25 @@ class CreditBulletTextStrategy(CreditRenderStrategy):
         syllabus: Syllabus | None = None,
         label_overrides: dict | None = None,
         list_bullet: str = "bullet",
+        list_indent_pt: float = 0,
     ) -> tuple[list, list]:
         self._clear_previous_elements(new_paras, new_tables)
         data = self._extract_credit_data(sub_section, label_overrides)
-        custom_items = self._extract_custom_items(custom_columns, syllabus, data["id"])
-
         items = [
             (data["lbl_total"], f"{data['total']} tín chỉ"),
             (data["lbl_theory"], f"{data['theory']} tín chỉ"),
             (data["lbl_practice"], f"{data['practice']} tín chỉ"),
             (data["lbl_self_study"], f"{data['self_study']} giờ"),
         ]
-        items.extend(custom_items)
-
-        created_paras = []
-        for idx, (label, val) in enumerate(items, start=1):
-            p = doc.add_paragraph()
-            prefix = resolve_bullet_prefix(list_bullet, idx)
-            if prefix:
-                p.add_run(prefix)
-            r_label = p.add_run(f"{label}: ")
-            r_label.bold = True
-            p.add_run(str(val))
-            created_paras.append(p)
-        return created_paras, []
+        items.extend(
+            self._extract_custom_items(custom_columns, syllabus, data["id"], skip_empty=True)
+        )
+        return (
+            self._render_bullet_items(
+                doc, items, list_bullet=list_bullet, list_indent_pt=list_indent_pt
+            ),
+            [],
+        )
 
 
 class CreditManager:
@@ -189,8 +144,7 @@ class CreditManager:
             strategy = cls._STRATEGIES["TABLE"]
         else:
             fmt = str(cfg.get("text_format", "INLINE")).upper()
-            strategy_key = f"TEXT_{fmt}"
-            strategy = cls._STRATEGIES.get(strategy_key, cls._STRATEGIES["TEXT"])
+            strategy = cls._STRATEGIES.get(f"TEXT_{fmt}", cls._STRATEGIES["TEXT"])
 
         kwargs = {
             "custom_columns": custom_columns,
@@ -199,5 +153,5 @@ class CreditManager:
         }
         if not isinstance(strategy, CreditTableStrategy):
             kwargs["list_bullet"] = cfg.get("list_bullet", "bullet")
+            kwargs["list_indent_pt"] = cfg.get("list_indent_pt") or 0
         return strategy.render(doc, sub_section, new_paras, new_tables, **kwargs)
-

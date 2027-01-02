@@ -273,7 +273,6 @@ class ReferenceStrategy(SubSectionStrategy):
                     'credit': serializer_instance._update_credit,
                     'requirement_subject': serializer_instance._update_requirement_subjects,
                     'objective_outcomes': serializer_instance._update_objective_outcomes,
-                    'objectives_and_outcomes': serializer_instance._update_objective_outcomes,
                     'course_learning_outcomes': serializer_instance._update_course_learning_outcomes,
                     'learning_material': serializer_instance._update_learning_material,
                     'assessment_method': serializer_instance._update_assessment,

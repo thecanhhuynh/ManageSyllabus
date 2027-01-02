@@ -328,7 +328,7 @@ const TemplateBuilder = () => {
       }
 
       if (isTempSub) {
-        message.error("Không tìm thấy tiểu mục vừa lưu để mở định dạng.");
+        message.error("Không tìm thấy mục con vừa lưu để mở định dạng.");
         return;
       }
 
@@ -343,7 +343,7 @@ const TemplateBuilder = () => {
         },
       });
       if (!created) {
-        message.error("Không thể khởi tạo cấu hình định dạng cho tiểu mục này.");
+        message.error("Không thể khởi tạo định dạng cho mục con này.");
         return;
       }
       setBlocks([...freshList, created]);
@@ -351,7 +351,7 @@ const TemplateBuilder = () => {
       setBlockDrawerOpen(true);
     } catch (err) {
       console.error("Open sub style drawer error:", err);
-      message.error(getApiErrorMessage(err, "Không thể mở định dạng cho tiểu mục này."));
+      message.error(getApiErrorMessage(err, "Không thể mở định dạng cho mục con này."));
     } finally {
       setActionLoading(false);
     }
@@ -389,10 +389,10 @@ const TemplateBuilder = () => {
 
       setHasPendingTemplateNotify(true);
       setSyncStatus("unsaved");
-      message.success("Đã lưu định dạng tiểu mục thành công!");
+      message.success("Đã lưu định dạng mục con thành công!");
       setBlockDrawerOpen(false);
     } catch (err) {
-      message.error(getApiErrorMessage(err, "Lỗi khi lưu định dạng tiểu mục."));
+      message.error(getApiErrorMessage(err, "Lỗi khi lưu định dạng mục con."));
     }
   };
 
@@ -461,12 +461,11 @@ const TemplateBuilder = () => {
   const handleRollbackBulkSpacing = () => {
     const previousConfig = bulkUndoHistory.undo();
     if (!previousConfig) {
-      message.info("Không còn bước định dạng hàng loạt nào để hoàn tác.");
+      message.info("Không còn bước định dạng đồng loạt nào để hoàn tác.");
       return;
     }
     setRestoredBulkConfig(previousConfig);
     setBulkSpacingModalOpen(true);
-    message.info("Đã khôi phục cấu hình cũ lên hộp thoại định dạng hàng loạt (chưa áp dụng vào dữ liệu).");
   };
 
   const handlePublish = async () => {
@@ -705,6 +704,11 @@ const TemplateBuilder = () => {
         onClose={() => setAddSubModalOpen(false)}
         onAdd={handleAddSubSection}
         attributeGroups={attributeGroups}
+        onGroupCreated={(newGroup) =>
+          setAttributeGroups((prev) =>
+            prev.some((item) => item.id === newGroup.id) ? prev : [...prev, newGroup],
+          )
+        }
         existingCodes={sections.flatMap((s) =>
           (s.sub_sections || []).map((sub) => sub.code).filter(Boolean),
         )}

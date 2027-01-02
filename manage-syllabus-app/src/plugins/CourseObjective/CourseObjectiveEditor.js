@@ -4,6 +4,12 @@ import {PlusOutlined, DeleteOutlined} from "@ant-design/icons";
 import {endpoints} from "../../config/Apis";
 import {AppServices} from "../../services/AppServices";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
+import {
+  useCustomColumns,
+  CustomColumnField,
+  buildCustomValueKey,
+  resolveCustomFieldValue,
+} from "../custom_columns";
 import LazySelect from "../../components/common/LazySelect";
 
 const {TextArea} = Input;
@@ -136,12 +142,12 @@ const CourseObjectiveItem = ({
 
         <Col span={10}>
           <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5 flex items-center gap-1 h-6">
-            <span className="text-gray-400">≈</span> {labels.col_plo || "Chuẩn đầu ra (PLO)"}
+            <span className="text-gray-400">≈</span> {labels.col_plo || "Chuẩn đầu ra chương trình (PLO)"}
           </div>
           <LazySelect
             mode="multiple"
             allowClear
-            placeholder="Chọn PLO..."
+            placeholder="Chọn chuẩn đầu ra chương trình (PLO)..."
             endpoint={endpoints["programme-learning-outcomes"]}
             labelField="name"
             value={currentPloIds}
@@ -171,9 +177,8 @@ const CourseObjectiveItem = ({
         <div className="mt-3 pt-3 border-t border-dashed border-gray-200">
           <Row gutter={12}>
             {coCustomCols.map((col) => {
-              const valKey = `${col.id}_${rowId}`;
-              const val =
-                customValues[valKey] ?? customValues[col.id] ?? col.default_value ?? "";
+              const valKey = buildCustomValueKey(col.id, rowId);
+              const val = resolveCustomFieldValue(customValues, col, rowId);
 
               return (
                 <Col
@@ -183,11 +188,10 @@ const CourseObjectiveItem = ({
                   <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
                     {col.column_label}
                   </div>
-                  <Input
-                    placeholder={`Nhập ${col.column_label}...`}
-                    className="w-full rounded-md text-sm font-normal text-gray-700"
+                  <CustomColumnField
+                    column={col}
                     value={val}
-                    onChange={(e) => updateCustomValue(valKey, e.target.value)}
+                    onChange={(nextVal) => updateCustomValue(valKey, nextVal)}
                   />
                 </Col>
               );
@@ -208,13 +212,12 @@ const CourseObjectiveEditor = ({item, basePath}) => {
   );
   const updateLocalBlock = useSyllabusStore((state) => state.updateLocalBlock);
   const labelOverrides = useSyllabusStore((state) => state.labelOverrides) || EMPTY_OBJECT;
-  const labels =
-    labelOverrides.objective_outcomes ||
-    labelOverrides.objectives_and_outcomes ||
-    EMPTY_OBJECT;
-  const customColumns = useSyllabusStore((state) => state.customColumns) || EMPTY_ARRAY;
-  const customValues = useSyllabusStore((state) => state.customValues) || EMPTY_OBJECT;
-  const updateCustomValue = useSyllabusStore((state) => state.updateCustomValue);
+  const labels = labelOverrides.objective_outcomes || EMPTY_OBJECT;
+  const {
+    columns: coCustomCols,
+    customValues,
+    updateCustomValue,
+  } = useCustomColumns("objective_outcomes");
 
   const [allPlos, setAllPlos] = useState([]);
 
@@ -244,13 +247,6 @@ const CourseObjectiveEditor = ({item, basePath}) => {
     });
     return map;
   }, [allPlos]);
-
-  const coCustomCols = customColumns.filter(
-    (col) =>
-      (col.table_code === "objective_outcomes" ||
-        col.table_code === "objectives_and_outcomes") &&
-      col.is_active !== false,
-  );
 
   const handleItemChange = (index, updatedItem) => {
     const nextData = [...referenceData];
@@ -299,7 +295,7 @@ const CourseObjectiveEditor = ({item, basePath}) => {
           icon={<PlusOutlined />}
           className="h-9 px-4 font-medium rounded-lg"
         >
-          Thêm Mục tiêu môn học (CO)
+          Thêm Mục tiêu học phần (CO)
         </Button>
       </div>
     </div>

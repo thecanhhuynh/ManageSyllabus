@@ -1,5 +1,5 @@
 export const DEFAULT_BLOCK_LAYOUT = {
-  version: "2.1",
+  version: "3.0",
   named_styles: {
     SYLLABUS_HEADER_LINE_1: {
       word_style_id: "HeaderLine1",
@@ -49,14 +49,6 @@ export const DEFAULT_BLOCK_LAYOUT = {
       italic: false,
       alignment: "JUSTIFY",
     },
-    SYLLABUS_SECTION_LABEL: {
-      word_style_id: "4",
-      font_name: "Times New Roman",
-      font_size_pt: 13,
-      bold: true,
-      italic: false,
-      alignment: "LEFT",
-    },
   },
   table_structures: {
     SYLLABUS_TABLE_HEADER: {
@@ -76,9 +68,4 @@ export const DEFAULT_BLOCK_LAYOUT = {
       border_color: "000000",
     },
   },
-  section_display_types: {
-    ADMINISTRATION_OF_COURSE: "TABLE",
-    CREDITS: "TABLE",
-  },
-  symbol_style: "CHECKBOX",
 };

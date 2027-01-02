@@ -44,10 +44,18 @@ const translateClientError = (err) => {
   return msg;
 };
 
+const isHtmlPayload = (text) => {
+  const lower = text.slice(0, 256).trim().toLowerCase();
+  return lower.startsWith("<!doctype") || lower.startsWith("<html");
+};
+
 export const getApiErrorMessage = (err, fallback = "Đã có lỗi xảy ra, vui lòng thử lại.") => {
   const data = err?.response?.data;
   if (typeof data === "string" && data.trim()) {
-    return data.trim();
+    if (!isHtmlPayload(data)) {
+      return data.trim();
+    }
+    return translateClientError(err) || fallback;
   }
   if (data && typeof data === "object") {
     const direct = flattenErrorValue(
@@ -62,4 +70,28 @@ export const getApiErrorMessage = (err, fallback = "Đã có lỗi xảy ra, vui
     return clientMsg;
   }
   return fallback;
+};
+
+export const extractBlobErrorMessage = async (
+  err,
+  fallback = "Đã có lỗi xảy ra, vui lòng thử lại.",
+) => {
+  const data = err?.response?.data;
+  if (data instanceof Blob) {
+    try {
+      const text = (await data.text()).trim();
+      if (!text) return fallback;
+      try {
+        const parsed = JSON.parse(text);
+        const direct = flattenErrorValue(
+          parsed?.err_msg ?? parsed?.error_description ?? parsed?.error ?? parsed?.detail,
+        );
+        if (direct) return direct;
+      } catch {
+        return text;
+      }
+    } catch {
+    }
+  }
+  return getApiErrorMessage(err, fallback);
 };

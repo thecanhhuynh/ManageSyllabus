@@ -653,7 +653,7 @@ const SyllabusesProgram = () => {
           />
         </div>
         <div className="flex items-center gap-1.5">
-          <Tooltip title="Hoàn tác (Ctrl+Z)">
+          <Tooltip title="Hoàn tác thao tác gần nhất">
             <Button
               size="small"
               icon={<UndoOutlined />}
@@ -664,7 +664,7 @@ const SyllabusesProgram = () => {
               Hoàn tác
             </Button>
           </Tooltip>
-          <Tooltip title="Làm lại (Ctrl+Y)">
+          <Tooltip title="Làm lại thao tác vừa hoàn tác">
             <Button
               size="small"
               icon={<RedoOutlined />}
@@ -846,7 +846,7 @@ const SyllabusesProgram = () => {
       >
         <div className="mb-4">
           <Input.Search
-            placeholder="Tìm kiếm giảng viên (Tên, Email, Username)..."
+            placeholder="Tìm kiếm giảng viên (Họ tên, Thư điện tử, Tên đăng nhập)..."
             allowClear
             onSearch={(value) => {
               setLecturerQ(value);

@@ -1,4 +1,4 @@
-import React, {useEffect} from "react";
+import React, {useEffect, useMemo} from "react";
 import {Form, Select, Tag} from "antd";
 import UpdateRequireWrapper from "../../components/wrapper/UpdateRequireWrapper";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
@@ -14,6 +14,22 @@ const renderSelectionTag = ({label, closable, onClose}) => (
     {label}
   </Tag>
 );
+
+export const buildMergedOptions = (dictOptions, selectedValues, fallbackValues) => {
+  const existingIds = new Set(dictOptions.map((opt) => opt.value));
+  const extras = [];
+  const candidates = [...(selectedValues || []), ...(fallbackValues || [])];
+
+  candidates.forEach((entry) => {
+    if (!entry || typeof entry !== "object" || entry.id == null) return;
+    if (existingIds.has(entry.id) || !entry.name_value) return;
+    existingIds.add(entry.id);
+    extras.push({value: entry.id, label: entry.name_value});
+  });
+
+  if (extras.length === 0) return dictOptions;
+  return [...dictOptions, ...extras];
+};
 
 const SelectionEditor = ({item, basePath}) => {
   const selectionDictionary = useSyllabusStore(
@@ -33,14 +49,28 @@ const SelectionEditor = ({item, basePath}) => {
     }
   }, [isDictLoaded, fetchSelectionDictionary]);
 
-  const optionsForThisSelect =
+  const dictOptions =
     selectionDictionary[item.attribute_group_id] || EMPTY_ARRAY;
 
   const selectedValues = useSyllabusStore(
     (state) => state.localBlocks[item.code]?.data?.selected_values || EMPTY_ARRAY,
   );
   const requiresUpdate = useSyllabusStore(
-    (state) => Boolean(state.localBlocks[item.code]?.data?.requires_update ?? item.requires_update),
+    (state) =>
+      Boolean(
+        state.localBlocks[item.code]?.data?.requires_update ??
+          item.requires_update,
+      ),
+  );
+
+  const optionsForThisSelect = useMemo(
+    () => buildMergedOptions(dictOptions, selectedValues, item.selected_values),
+    [dictOptions, selectedValues, item.selected_values],
+  );
+
+  const labelById = useMemo(
+    () => new Map(optionsForThisSelect.map((opt) => [opt.value, opt.label])),
+    [optionsForThisSelect],
   );
 
   const updateLocalBlock = useSyllabusStore((state) => state.updateLocalBlock);
@@ -48,19 +78,29 @@ const SelectionEditor = ({item, basePath}) => {
     ? selectedValues.map((v) => (typeof v === "object" ? v.id : v))
     : EMPTY_ARRAY;
 
+  const formatSelectedEntries = (selectedIds) =>
+    (selectedIds || []).map((id) => {
+      const label = labelById.get(id);
+      return label ? {id, name_value: label} : {id};
+    });
+
   const handleChange = (selectedIds) => {
-    const formattedValues = (selectedIds || []).map((id) => ({id}));
-    updateLocalBlock(item.code, {selected_values: formattedValues});
+    updateLocalBlock(item.code, {
+      selected_values: formatSelectedEntries(selectedIds),
+    });
   };
+
   return (
     <UpdateRequireWrapper isRequired={requiresUpdate}>
       <Form.Item
         name={[...basePath, "selected_values"]}
         style={{marginBottom: 0}}
         getValueProps={(valueArray) => ({
-          value: valueArray?.map((v) => v.id) || [],
+          value: Array.isArray(valueArray)
+            ? valueArray.map((v) => (typeof v === "object" ? v.id : v))
+            : [],
         })}
-        getValueFromEvent={(selectedIds) => selectedIds.map((id) => ({id}))}
+        getValueFromEvent={formatSelectedEntries}
       >
         <Select
           mode="multiple"

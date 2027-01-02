@@ -62,7 +62,7 @@ describe('TemplateStudioHeader & SyncStatusTag', () => {
     expect(screen.getByText('Bản nháp')).toBeInTheDocument();
     expect(screen.getByText('Chưa lưu thay đổi')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Ban hành/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Lưu thay đổi/i })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: /Lưu bản nháp/i })).not.toBeDisabled();
   });
 
   test('clicking Save calls onSaveManual once', () => {
@@ -75,7 +75,7 @@ describe('TemplateStudioHeader & SyncStatusTag', () => {
         onSaveManual={onSaveManual}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Lưu bản nháp/i }));
     expect(onSaveManual).toHaveBeenCalledTimes(1);
   });
 
@@ -170,20 +170,8 @@ describe('SortableSubSectionRow', () => {
     expect(onUpdateName).toHaveBeenCalledWith('sec-1', 'sub-1', 'Mô tả mới', true);
   });
 
-  test('hides delete button for non-custom reference block and shows it for custom block', () => {
+  test('hides delete button for protected system block and shows it for reference and custom blocks', () => {
     const { rerender } = render(
-      <SortableSubSectionRow
-        sectionId="sec-1"
-        sub={{ id: 'sub-ref', name: 'Số tín chỉ', position: 1, type: 'reference' }}
-        block={{ id: 11, block_type: 'reference', style_config: {}, config: {} }}
-        onUpdateName={jest.fn()}
-        onOpenStyleDrawer={jest.fn()}
-        onRemove={jest.fn()}
-      />,
-    );
-    expect(screen.queryByTitle('Xóa mục')).toBeNull();
-
-    rerender(
       <SortableSubSectionRow
         sectionId="sec-1"
         sub={{ id: 'sub-subj', code: 'subject_name_vi', name: 'Tên môn học TV', position: 1, type: 'text' }}
@@ -193,7 +181,19 @@ describe('SortableSubSectionRow', () => {
         onRemove={jest.fn()}
       />,
     );
-    expect(screen.queryByTitle('Xóa mục')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'delete' })).toBeNull();
+
+    rerender(
+      <SortableSubSectionRow
+        sectionId="sec-1"
+        sub={{ id: 'sub-ref', name: 'Số tín chỉ', position: 1, type: 'reference' }}
+        block={{ id: 11, block_type: 'reference', style_config: {}, config: {} }}
+        onUpdateName={jest.fn()}
+        onOpenStyleDrawer={jest.fn()}
+        onRemove={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('img', { name: 'delete' })).toBeInTheDocument();
 
     rerender(
       <SortableSubSectionRow
@@ -205,7 +205,7 @@ describe('SortableSubSectionRow', () => {
         onRemove={jest.fn()}
       />,
     );
-    expect(screen.getByTitle('Xóa mục')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'delete' })).toBeInTheDocument();
   });
 });
 

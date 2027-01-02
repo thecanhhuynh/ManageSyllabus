@@ -1,9 +1,6 @@
 from handlers.renderers.simple import (
-    TextSubRenderer,
-    SelectionSubRenderer,
     CreditSubRenderer,
     LecturerSubRenderer,
-    TableSubRenderer,
 )
 from handlers.renderers.complex import (
     RequirementSubRenderer,
@@ -19,11 +16,8 @@ from handlers.renderers.complex import (
 class SubRendererFactory:
 
     _RENDERERS = [
-        TextSubRenderer(),
-        SelectionSubRenderer(),
         CreditSubRenderer(),
         LecturerSubRenderer(),
-        TableSubRenderer(),
         RequirementSubRenderer(),
         ObjectiveSubRenderer(),
         CLOSubRenderer(),

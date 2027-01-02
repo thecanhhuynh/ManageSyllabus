@@ -8,6 +8,7 @@ from services.cache.redis_client import get_redis_client
 from services.realtime.sse_metrics import observe_publish_latency, record_event_dropped
 
 from syllabuses.models import (
+    AttributeGroup,
     Syllabus, MainSection, SubSection, TextSubSection,
     SelectionSubSection, TableSubSection,
     TemplateMainSection, TemplateSubSection
@@ -56,9 +57,22 @@ class TextSyncStrategy(SubSectionSyncStrategy):
         return sub_sec
 
 class SelectionSyncStrategy(SubSectionSyncStrategy):
+    @staticmethod
+    def _resolve_valid_group_id(tpl_sub):
+        if not hasattr(tpl_sub, 'templateselectionsubsection'):
+            return None
+        attr_group_id = tpl_sub.templateselectionsubsection.attribute_group_id
+        if not attr_group_id:
+            return None
+        if not AttributeGroup.objects.filter(id=attr_group_id).exists():
+            return None
+        return attr_group_id
+
     def create(self, main_sec, tpl_sub):
         """Tạo mới SelectionSubSection gắn nhóm thuộc tính từ tiểu mục mẫu."""
-        attr_group_id = tpl_sub.templateselectionsubsection.attribute_group_id if hasattr(tpl_sub, 'templateselectionsubsection') else None
+        attr_group_id = self._resolve_valid_group_id(tpl_sub)
+        if not attr_group_id:
+            return None
         return SelectionSubSection.objects.create(
             main_section=main_sec, code=tpl_sub.code, type=tpl_sub.type,
             name=tpl_sub.name, position=tpl_sub.position, attribute_group_id=attr_group_id, requires_update=True
@@ -67,10 +81,13 @@ class SelectionSyncStrategy(SubSectionSyncStrategy):
     def update(self, sub_sec, tpl_sub):
         """Cập nhật SelectionSubSection đồng bộ attribute_group từ mẫu."""
         super().update(sub_sec, tpl_sub)
-        if hasattr(sub_sec, 'selectionsubsection'):
-            attr_group_id = tpl_sub.templateselectionsubsection.attribute_group_id if hasattr(tpl_sub, 'templateselectionsubsection') else None
-            sub_sec.selectionsubsection.attribute_group_id = attr_group_id
-            sub_sec.selectionsubsection.save()
+        if not hasattr(sub_sec, 'selectionsubsection'):
+            return sub_sec
+        attr_group_id = self._resolve_valid_group_id(tpl_sub)
+        if not attr_group_id:
+            return sub_sec
+        sub_sec.selectionsubsection.attribute_group_id = attr_group_id
+        sub_sec.selectionsubsection.save()
         return sub_sec
 
 class TableSyncStrategy(SubSectionSyncStrategy):

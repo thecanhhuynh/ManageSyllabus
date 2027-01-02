@@ -1,11 +1,36 @@
 import React, {useEffect, useState} from "react";
 import {useNavigate} from "react-router-dom";
+import {PlusOutlined} from "@ant-design/icons";
 import {authApis, endpoints} from "../../config/Apis";
+import DashboardHeader from "../../components/common/DashboardHeader";
 import TemplatePickerModal from "./TemplatePickerModal";
+
+const isTemplatePublished = (item) =>
+  Boolean(
+    item?.status === "Published" ||
+      item?.is_active ||
+      item?.layout_published_at,
+  );
+
+const buildSpecialistStats = (templateStats, attrGroupCount) => {
+  const stats = [];
+  if (templateStats?.isComplete) {
+    stats.push(`${templateStats.published} biểu mẫu đang dùng`);
+    if (templateStats.draft > 0) {
+      stats.push(`${templateStats.draft} bản nháp`);
+    }
+  } else if (templateStats) {
+    stats.push(`${templateStats.total} biểu mẫu đề cương`);
+  }
+  if (attrGroupCount !== null) {
+    stats.push(`${attrGroupCount} nhóm lựa chọn`);
+  }
+  return stats;
+};
 
 const SpecialistManagement = () => {
   const navigate = useNavigate();
-  const [templateCount, setTemplateCount] = useState(null);
+  const [templateStats, setTemplateStats] = useState(null);
   const [attrGroupCount, setAttrGroupCount] = useState(null);
   const [pickerMode, setPickerMode] = useState(null);
 
@@ -24,9 +49,16 @@ const SpecialistManagement = () => {
       if (tplRes.status === "fulfilled") {
         const data = tplRes.value?.data;
         const list = data?.results || (Array.isArray(data) ? data : []);
-        const count =
+        const total =
           typeof data?.count === "number" ? data.count : list.length;
-        setTemplateCount(count);
+        const isComplete = total <= list.length;
+        const published = list.filter(isTemplatePublished).length;
+        setTemplateStats({
+          total,
+          published,
+          draft: Math.max(0, total - published),
+          isComplete,
+        });
       }
 
       if (attrRes.status === "fulfilled") {
@@ -44,11 +76,14 @@ const SpecialistManagement = () => {
     };
   }, []);
 
+  const templateCount = templateStats ? templateStats.total : null;
+  const quickStats = buildSpecialistStats(templateStats, attrGroupCount);
+
   const cards = [
     {
       title: "Quản lý Biểu mẫu Đề cương",
       description:
-        "Tạo mới từ mẫu chuẩn, quản lý phiên bản v1.0 / v2.1 và ban hành đề cương.",
+        "Tạo mới từ mẫu chuẩn, quản lý các phiên bản và ban hành đề cương tới giảng viên.",
       meta:
         templateCount !== null
           ? `${templateCount} biểu mẫu đang hoạt động`
@@ -57,18 +92,18 @@ const SpecialistManagement = () => {
       onAction: () => navigate("/specialist/templates"),
     },
     {
-      title: "Template Studio (Thiết kế Block)",
+      title: "Thiết kế bố cục biểu mẫu",
       description:
-        "Kéo thả cấu trúc phần mục, định dạng font/bảng, kéo viền cột và xem trước DOCX.",
-      meta: "Hỗ trợ Live Preview 300ms",
-      cta: "Mở Studio →",
+        "Kéo thả sắp xếp phần lớn, mục con, chỉnh phông chữ, kéo chỉnh tỷ lệ cột và xem trước tệp Word.",
+      meta: "Xem trước trực tiếp ngay khi chỉnh",
+      cta: "Mở trình thiết kế →",
       onAction: () => setPickerMode("studio"),
     },
     {
-      title: "Cấu hình Header, Footer & Chữ ký",
+      title: "Đầu trang, chân trang & chữ ký",
       description:
-        "Tùy chỉnh logo trường, tiêu ngữ, khung phụ lục và bảng chữ ký cuối trang.",
-      meta: "Đồng bộ toàn bộ file xuất",
+        "Tùy chỉnh biểu trưng trường, quốc hiệu, khung số phụ lục và khối chữ ký cuối trang.",
+      meta: "Áp dụng đồng bộ khi xuất tệp Word",
       cta: "Cấu hình ngay →",
       onAction: () => setPickerMode("header_footer"),
     },
@@ -76,14 +111,14 @@ const SpecialistManagement = () => {
 
   return (
     <div className="w-full py-2 flex flex-col gap-6">
-      <div>
-        <h1 className="text-[24px] font-bold text-[#1f2937] m-0">
-          Khu vực Chuyên viên Đào tạo
-        </h1>
-        <p className="text-[14px] text-[#6b7280] mt-2 mb-0">
-          Thiết kế biểu mẫu đề cương chuẩn, cấu hình định dạng DOCX và ban hành tới toàn bộ giảng viên
-        </p>
-      </div>
+      <DashboardHeader
+        stats={quickStats}
+        primaryAction={{
+          label: "Tạo biểu mẫu mới",
+          icon: <PlusOutlined />,
+          onClick: () => navigate("/specialist/templates"),
+        }}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {cards.map((card) => (
@@ -126,7 +161,7 @@ const SpecialistManagement = () => {
       >
         <div>
           <h3 className="text-[15px] font-bold text-[#1f2937] m-0">
-            Danh mục Lựa chọn (Selection)
+            Danh mục Lựa chọn
           </h3>
           <p className="text-[13px] text-[#6b7280] mt-1 mb-0">
             Quản lý các nhóm và giá trị lựa chọn dùng chung cho biểu mẫu đề cương (Ngôn ngữ, Phương thức giảng dạy...)

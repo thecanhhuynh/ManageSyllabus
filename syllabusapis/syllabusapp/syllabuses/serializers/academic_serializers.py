@@ -1,3 +1,4 @@
+import re
 from rest_framework import serializers
 from syllabuses.models import (
     AttributeGroup,
@@ -8,6 +9,7 @@ from syllabuses.models import (
     Subject,
     TrainingProgram,
 )
+from .validators import collapse_spaces, normalize_and_validate_unique
 
 
 class FacultySerializer(serializers.ModelSerializer):
@@ -21,17 +23,14 @@ class FacultySerializer(serializers.ModelSerializer):
         }
 
     def validate_name(self, value):
-        cleaned = (value or '').strip()
+        cleaned = collapse_spaces(value)
         if not cleaned:
             raise serializers.ValidationError("Tên khoa không được để trống.")
         if self.parent is not None:
             return cleaned
-        qs = Faculty.objects.filter(name__iexact=cleaned)
-        if self.instance:
-            qs = qs.exclude(pk=self.instance.pk)
-        if qs.exists():
-            raise serializers.ValidationError(f'Khoa "{cleaned}" đã tồn tại.')
-        return cleaned
+        return normalize_and_validate_unique(
+            Faculty, "name", cleaned, "Khoa", instance=self.instance
+        )
 
 
 class CreditSerializer(serializers.ModelSerializer):
@@ -46,14 +45,27 @@ class SubjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Subject
         fields = ['id', 'name', 'code', 'credit']
+        extra_kwargs = {
+            'code': {'validators': []},
+            'name': {'validators': []},
+        }
+
+    def validate_name(self, value):
+        return normalize_and_validate_unique(
+            Subject, "name", value, "Môn học", instance=self.instance
+        )
+
+    def validate_code(self, value):
+        cleaned = collapse_spaces(value).upper()
+        if not re.match(r'^[A-Z0-9_-]{2,20}$', cleaned):
+            raise serializers.ValidationError(
+                "Mã môn học chỉ được chứa chữ in hoa, số, dấu gạch nối hoặc gạch dưới (2-20 ký tự)."
+            )
+        return normalize_and_validate_unique(
+            Subject, "code", cleaned, "Mã môn học", instance=self.instance, uppercase=True
+        )
 
     def validate(self, attrs):
-        code = attrs.get('code')
-        if code:
-            import re
-            if not re.match(r'^[A-Z0-9_-]{2,20}$', code.strip()):
-                raise serializers.ValidationError({"code": "Mã môn học chỉ được chứa chữ in hoa, số, dấu gạch nối hoặc gạch dưới (2-20 ký tự)."})
-
         credit_data = attrs.get('credit')
         if credit_data:
             theory = max(0, int(credit_data.get('number_theory', 0)))
@@ -135,13 +147,27 @@ class MajorSerializer(serializers.ModelSerializer):
             'name': {'validators': []}
         }
 
-    def validate(self, attrs):
-        code = attrs.get('code')
-        if code:
-            import re
-            if not re.match(r'^[A-Z0-9_-]{2,20}$', code.strip()):
-                raise serializers.ValidationError({"code": "Mã chuyên ngành chỉ gồm chữ in hoa, số, gạch nối hoặc gạch dưới (2-20 ký tự)."})
-        return attrs
+    def validate_name(self, value):
+        cleaned = collapse_spaces(value)
+        if not cleaned:
+            raise serializers.ValidationError("Tên chuyên ngành không được để trống.")
+        if self.parent is not None:
+            return cleaned
+        return normalize_and_validate_unique(
+            Major, "name", cleaned, "Chuyên ngành", instance=self.instance
+        )
+
+    def validate_code(self, value):
+        cleaned = collapse_spaces(value).upper()
+        if not re.match(r'^[A-Z0-9_-]{2,20}$', cleaned):
+            raise serializers.ValidationError(
+                "Mã chuyên ngành chỉ gồm chữ in hoa, số, gạch nối hoặc gạch dưới (2-20 ký tự)."
+            )
+        if self.parent is not None:
+            return cleaned
+        return normalize_and_validate_unique(
+            Major, "code", cleaned, "Mã chuyên ngành", instance=self.instance, uppercase=True
+        )
 
     def update(self, instance, validated_data):
         faculty_data = validated_data.pop('faculty', None)
@@ -180,6 +206,15 @@ class TrainingProgramSerializer(serializers.ModelSerializer):
     class Meta:
         model = TrainingProgram
         fields = ['id', 'name', 'academic_year', 'major', 'inherit_from_id']
+
+    def validate_name(self, value):
+        return normalize_and_validate_unique(
+            TrainingProgram,
+            "name",
+            value,
+            "Chương trình đào tạo",
+            instance=self.instance,
+        )
 
     def validate(self, attrs):
         academic_year = attrs.get('academic_year')

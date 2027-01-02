@@ -1225,6 +1225,7 @@ class BulkSpacingTestCase(TestCase):
 
         self.block1 = TemplateBlock.objects.create(
             template=self.template,
+            sub_section=self.sub1,
             code="SUB_001",
             name="Block 1",
             block_type="text",
@@ -1234,6 +1235,7 @@ class BulkSpacingTestCase(TestCase):
         )
         self.block2 = TemplateBlock.objects.create(
             template=self.template,
+            sub_section=self.sub2,
             code="SUB_002",
             name="Block 2",
             block_type="table",

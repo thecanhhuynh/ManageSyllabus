@@ -12,6 +12,7 @@ import cookies from "react-cookies";
 import NotificationService from "../../services/notificationService";
 import { endpoints } from "../Apis";
 import { useAuth } from "./MyContext";
+import { formatNotificationPreview } from "../../components/layout/notificationUtils";
 
 const PAGE_SIZE = 10;
 
@@ -148,7 +149,7 @@ export const NotificationProvider = ({ children, userOverride }) => {
       }
       notification.info({
         title: "Thông báo mới",
-        description: incoming.message,
+        description: formatNotificationPreview(incoming.message),
         placement: "bottomRight",
         duration: 4,
       });

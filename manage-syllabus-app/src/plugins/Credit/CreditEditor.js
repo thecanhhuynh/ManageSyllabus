@@ -1,36 +1,36 @@
 import React from "react";
-import {Form, InputNumber, Row, Col, Input, Tag} from "antd";
+import {Form, InputNumber, Row, Col} from "antd";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
 import {WarningAlert} from "../../components/common";
+import {useCustomColumns, CustomFieldsGrid} from "../custom_columns";
 
 const STANDARD_FIELDS = [
   {
     key: "credit_total",
-    fallbackLabel: "Tổng số/Total",
+    fallbackLabel: "Tổng số tín chỉ",
     isComputed: true,
   },
   {
     key: "number_theory",
-    fallbackLabel: "Lý thuyết/Theory",
+    fallbackLabel: "Lý thuyết",
     isComputed: false,
     min: 0,
   },
   {
     key: "number_practice",
-    fallbackLabel: "Thực hành/Practice",
+    fallbackLabel: "Thực hành",
     isComputed: false,
     min: 0,
   },
   {
     key: "hour_self_study",
-    fallbackLabel: "Số giờ tự học/Self-study",
+    fallbackLabel: "Số giờ tự học",
     isComputed: false,
     min: 0,
   },
 ];
 
 const EMPTY_OBJECT = {};
-const EMPTY_ARRAY = [];
 
 const CreditEditor = ({item}) => {
   const creditData = useSyllabusStore(
@@ -39,16 +39,13 @@ const CreditEditor = ({item}) => {
   const updateLocalBlock = useSyllabusStore((state) => state.updateLocalBlock);
   const labelOverrides =
     useSyllabusStore((state) => state.labelOverrides) || EMPTY_OBJECT;
-  const customColumns = useSyllabusStore((state) => state.customColumns) || EMPTY_ARRAY;
-  const customValues = useSyllabusStore((state) => state.customValues) || EMPTY_OBJECT;
-  const updateCustomValue = useSyllabusStore(
-    (state) => state.updateCustomValue,
-  );
+  const {
+    columns: creditCustomCols,
+    customValues,
+    updateCustomValue,
+  } = useCustomColumns("credit");
 
   const creditLabels = labelOverrides.credit || {};
-  const creditCustomCols = customColumns.filter(
-    (col) => col.table_code === "credit" && col.is_active !== false,
-  );
 
   const totalCredits =
     Number(creditData.number_theory ?? 0) +
@@ -113,55 +110,6 @@ const CreditEditor = ({item}) => {
     );
   };
 
-  const renderCustomField = (col) => {
-    const val = customValues[col.id] ?? col.default_value ?? "";
-    const isNumber = col.column_type === "int" || col.column_type === "decimal";
-
-    return (
-      <Col xs={24} md={12} key={col.id || col.column_key}>
-        <div className="bg-white p-2.5 rounded-lg border border-gray-200/90 shadow-2xs hover:border-blue-300 transition-all flex flex-col justify-between h-full">
-          <div className="flex items-center justify-between gap-1 mb-1.5">
-            <span
-              className="text-xs font-semibold text-gray-700 truncate"
-              title={col.column_label}
-            >
-              {col.column_label}
-            </span>
-            <Tag
-              color={isNumber ? "blue" : "default"}
-              className="text-[10px] m-0 px-1.5 py-0 leading-tight flex-shrink-0"
-            >
-              {col.column_type === "int"
-                ? "Số nguyên"
-                : col.column_type === "decimal"
-                  ? "Thập phân"
-                  : "Đoạn văn"}
-            </Tag>
-          </div>
-          <div>
-            {isNumber ? (
-              <InputNumber
-                className="w-full text-sm"
-                size="small"
-                placeholder={`Nhập ${col.column_label.toLowerCase()}...`}
-                value={val !== "" ? Number(val) : undefined}
-                onChange={(numVal) => updateCustomValue(col.id, numVal ?? 0)}
-              />
-            ) : (
-              <Input.TextArea
-                autoSize={{minRows: 2, maxRows: 4}}
-                className="w-full text-xs text-gray-700 rounded-md"
-                placeholder={`Nhập ${col.column_label.toLowerCase()}...`}
-                value={val}
-                onChange={(e) => updateCustomValue(col.id, e.target.value)}
-              />
-            )}
-          </div>
-        </div>
-      </Col>
-    );
-  };
-
   return (
     <div className="credit-stat-container w-full">
       <Row
@@ -171,16 +119,11 @@ const CreditEditor = ({item}) => {
         {STANDARD_FIELDS.map(renderStandardField)}
       </Row>
 
-      {creditCustomCols.length > 0 && (
-        <div className="mt-3 pt-3 border-t border-gray-200/60">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
-              Thông tin bổ sung ({creditCustomCols.length}/10 mục)
-            </span>
-          </div>
-          <Row gutter={[10, 10]}>{creditCustomCols.map(renderCustomField)}</Row>
-        </div>
-      )}
+      <CustomFieldsGrid
+        columns={creditCustomCols}
+        customValues={customValues}
+        onChange={updateCustomValue}
+      />
 
       {totalCredits <= 0 && (
         <WarningAlert

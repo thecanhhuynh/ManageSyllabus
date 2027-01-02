@@ -32,5 +32,5 @@ class HeaderFooterRenderer:
     def render_footer(self, doc: Document, config: dict | None = None, syllabus=None) -> None:
         self.footer_renderer.render(doc, config, syllabus=syllabus)
 
-    def render_page_number_footer(self, doc: Document) -> None:
-        self.page_number_renderer.render(doc)
+    def render_page_number_footer(self, doc: Document, config: dict | None = None) -> None:
+        self.page_number_renderer.render(doc, config)

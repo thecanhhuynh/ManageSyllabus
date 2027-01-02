@@ -88,10 +88,13 @@ def _extract_objectives_sub(ref_data, context: dict) -> None:
 def _extract_clos_sub(ref_data, context: dict) -> None:
     if not isinstance(ref_data, list):
         return
+    from handlers.renderers.complex.clo_renderer import CLOSubRenderer
 
+    ordered_groups = CLOSubRenderer.normalize_ordered_groups(ref_data)
+    context["_clo_index_map"] = CLOSubRenderer.build_clo_index_map(ordered_groups)
     clo_list = []
     clo_counter = 1
-    for group in ref_data:
+    for group in ordered_groups:
         for c in (group.get("clos") or []):
             content = (c.get("content") or "").strip()
             plos = c.get("plos") or []
@@ -138,86 +141,31 @@ def _extract_assessments_sub(ref_data, context: dict) -> None:
 
     context["ASSESSMENTS"] = ass_list
 
-def _format_schedule_clos(clos) -> str:
-    if not clos:
-        return ""
-    parts = []
-    for idx, c in enumerate(clos):
-        if isinstance(c, dict):
-            val = c.get("position") or c.get("name") or c.get("id") or (idx + 1)
-            parts.append(str(val))
-        elif isinstance(c, (int, str)):
-            parts.append(str(c))
-    return "\n".join(parts)
+from handlers.renderers.complex.schedule.schedule_helpers import (
+    flatten_schedule_items as _flatten_schedule_items,
+    format_schedule_assessments as _format_schedule_assessments,
+    format_schedule_clos as _format_schedule_clos,
+    format_schedule_materials as _format_schedule_materials,
+)
 
-def _format_schedule_assessments(assessments) -> str:
-    if not assessments:
-        return ""
-    parts = []
-    for a in assessments:
-        if isinstance(a, dict):
-            name = a.get("name") or a.get("code") or (f"A{a.get('id')}" if a.get("id") else "")
-            if name:
-                parts.append(name.strip())
-        elif isinstance(a, str):
-            parts.append(a.strip())
-    return "\n".join(parts)
-
-def _format_schedule_materials(materials) -> str:
-    if not materials:
-        return ""
-    parts = []
-    for idx, m in enumerate(materials):
-        if isinstance(m, dict):
-            name = m.get("order") or m.get("position") or (idx + 1)
-            parts.append(f"[{name}]")
-        elif isinstance(m, (int, str)):
-            s = str(m).strip()
-            parts.append(s if s.startswith("[") else f"[{s}]")
-    return "".join(parts)
 
 def _extract_schedule_sub(ref_data, context: dict) -> None:
     if not isinstance(ref_data, list):
         return
 
-    flat_items = []
-    for item in ref_data:
-        if not isinstance(item, dict):
-            continue
-        sessions = item.get("teaching_sessions")
-        if isinstance(sessions, list):
-            group_obj = item.get("schedule_group")
-            for session in sessions:
-                if isinstance(session, dict):
-                    session_copy = dict(session)
-                    if group_obj and "schedule_group" not in session_copy:
-                        session_copy["schedule_group"] = group_obj
-                    flat_items.append(session_copy)
-            continue
-        flat_items.append(item)
-
+    clo_index_map = context.get("_clo_index_map")
     sched_list = []
-    from handlers.activity_utils import extract_session_activity
-
-    for item in flat_items:
+    for item in _flatten_schedule_items(ref_data):
         session_no = item.get("session_no", 1)
-        self_act, self_hrs = extract_session_activity(item, "self_study")
-        off_act, off_hrs = extract_session_activity(item, "offline")
-        on_act, on_hrs = extract_session_activity(item, "online")
         sched_list.append({
             "session": f"Buổi {session_no}",
             "session_no": session_no,
             "week": f"Tuần {session_no}",
             "content": (item.get("content") or "").strip(),
-            "clos": _format_schedule_clos(item.get("course_learning_outcomes")),
-            "self_study_activity": self_act,
-            "self_study_hours": self_hrs,
-            "offline_activity": off_act,
-            "offline_hours": off_hrs,
-            "online_activity": on_act,
-            "online_hours": on_hrs,
-            "direct_hours": off_hrs,
-            "self_hours": self_hrs,
+            "clos": _format_schedule_clos(
+                item.get("course_learning_outcomes"),
+                clo_index_map=clo_index_map,
+            ),
             "assessments": _format_schedule_assessments(item.get("assessments")),
             "materials": _format_schedule_materials(item.get("learning_materials")),
             "schedule_group": item.get("schedule_group"),
@@ -300,7 +248,7 @@ class SyllabusDataMapper:
     def __init__(self, syllabus):
         self.syllabus = syllabus
 
-    def _is_direct_relation(self, field) -> bool:
+    def _is_fk_or_one_to_one(self, field) -> bool:
         return field.is_relation and (field.many_to_one or field.one_to_one)
 
     def _get_related_instance(self, instance, field):
@@ -310,7 +258,7 @@ class SyllabusDataMapper:
         return (
             field
             for field in instance._meta.fields
-            if self._is_direct_relation(field)
+            if self._is_fk_or_one_to_one(field)
         )
 
     def _extract_basic_fields(self, instance, prefix: str) -> dict:
@@ -381,7 +329,7 @@ class SyllabusDataMapper:
             props.update(self._extract_nested_relations(rel_instance, rel_prefix))
         return props
 
-    def _extract_dict_scalars(self, syllabus_json: dict) -> dict:
+    def _extract_top_level_fields(self, syllabus_json: dict) -> dict:
         scalars = {}
         subject = syllabus_json.get("subject") or {}
         if isinstance(subject, dict):
@@ -407,9 +355,9 @@ class SyllabusDataMapper:
 
     def build(self) -> dict:
         if isinstance(self.syllabus, dict):
-            context = self._extract_dict_scalars(self.syllabus)
-            context.update(_build_data_context(self.syllabus))
-            return context
+            top_level_context = self._extract_top_level_fields(self.syllabus)
+            section_context = _build_data_context(self.syllabus)
+            return {**top_level_context, **section_context}
 
         context = {}
         context.update(self._extract_model_attributes(self.syllabus))

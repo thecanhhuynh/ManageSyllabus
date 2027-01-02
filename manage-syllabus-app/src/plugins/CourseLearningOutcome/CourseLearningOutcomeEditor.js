@@ -7,6 +7,12 @@ import {
 } from "@ant-design/icons";
 import {AppServices} from "../../services/AppServices";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
+import {
+  useCustomColumns,
+  CustomColumnField,
+  buildCustomValueKey,
+  resolveCustomFieldValue,
+} from "../custom_columns";
 import {WarningAlert} from "../../components/common";
 
 const {TextArea} = Input;
@@ -56,19 +62,17 @@ const CloItemRow = ({
       {cloCustomCols.length > 0 && (
         <div className="mt-1 pt-2 border-t border-dashed border-gray-200 flex flex-wrap gap-3">
           {cloCustomCols.map((col) => {
-            const valKey = `${col.id}_${rowId}`;
-            const val =
-              customValues[valKey] ?? customValues[col.id] ?? col.default_value ?? "";
+            const valKey = buildCustomValueKey(col.id, rowId);
+            const val = resolveCustomFieldValue(customValues, col, rowId);
             return (
               <div key={col.id} className="flex-1 min-w-[150px]">
                 <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
                   {col.column_label}
                 </div>
-                <Input
-                  placeholder={`Nhập ${col.column_label}...`}
-                  className="w-full rounded-md text-sm font-normal text-gray-700"
+                <CustomColumnField
+                  column={col}
                   value={val}
-                  onChange={(e) => updateCustomValue(valKey, e.target.value)}
+                  onChange={(nextVal) => updateCustomValue(valKey, nextVal)}
                 />
               </div>
             );
@@ -129,7 +133,7 @@ const CloPloMatrix = ({
   if (displayPloOptions.length === 0) {
     return (
       <WarningAlert
-        message="Vui lòng ánh xạ Chuẩn đầu ra (PLO) cho các Mục tiêu học phần (CO) ở phần trên để Ma trận hiển thị."
+        message="Vui lòng ánh xạ Chuẩn đầu ra chương trình (PLO) cho các Mục tiêu học phần (CO) ở phần trên để Ma trận hiển thị."
         className="mt-8"
       />
     );
@@ -137,7 +141,7 @@ const CloPloMatrix = ({
 
   const columns = [
     {
-      title: labels.col_clo || "CĐR học phần (CLO)",
+      title: labels.col_clo || "Chuẩn đầu ra học phần (CLO)",
       dataIndex: "cloName",
       width: 140,
       fixed: "left",
@@ -198,7 +202,7 @@ const CloPloMatrix = ({
   return (
     <div className="bg-white border border-[#e2e8f0] rounded-[10px] p-4 mt-6">
       <div className="text-[14px] font-bold text-[#1f2937] mb-1">
-        Ma trận chuẩn đầu ra (CLO - PLO)
+        Ma trận chuẩn đầu ra học phần – chương trình (CLO – PLO)
       </div>
       <div className="text-[12px] text-[#6b7280] flex items-center gap-1.5 mb-3">
         <InfoCircleOutlined /> Chọn trực tiếp mức độ đóng góp (1–5) trên từng ô ma trận. Ô chưa gán hiển thị "-".
@@ -226,21 +230,15 @@ const CourseLearningOutcomeEditor = ({item, basePath}) => {
   const coReferenceData = useSyllabusStore(
     (state) =>
       state.localBlocks["objective_outcomes"]?.data?.reference_data ||
-      state.localBlocks["objectives_and_outcomes"]?.data?.reference_data ||
       EMPTY_ARRAY,
   );
 
   const updateLocalBlock = useSyllabusStore((state) => state.updateLocalBlock);
-  const customColumns = useSyllabusStore((state) => state.customColumns) || EMPTY_ARRAY;
-  const customValues = useSyllabusStore((state) => state.customValues) || {};
-  const updateCustomValue = useSyllabusStore((state) => state.updateCustomValue);
-
-  const cloCustomCols = useMemo(() => {
-    return customColumns.filter(
-      (col) =>
-        col.table_code === "course_learning_outcomes" && col.is_active !== false,
-    );
-  }, [customColumns]);
+  const {
+    columns: cloCustomCols,
+    customValues,
+    updateCustomValue,
+  } = useCustomColumns("course_learning_outcomes");
 
   useEffect(() => {
     const fetchPLOs = async () => {
@@ -368,7 +366,7 @@ const CourseLearningOutcomeEditor = ({item, basePath}) => {
             icon={<PlusOutlined />}
             className="h-8 px-3 rounded-lg font-medium"
           >
-            Thêm CLO
+            Thêm chuẩn đầu ra (CLO)
           </Button>
         </div>
 
@@ -400,7 +398,7 @@ const CourseLearningOutcomeEditor = ({item, basePath}) => {
       ) : (
         <WarningAlert
           compact
-          message="Chưa có Mục tiêu (CO) nào được thiết lập ở mục trước."
+          message="Chưa có Mục tiêu học phần (CO) nào được thiết lập ở mục trước."
           className="mb-8"
         />
       )}

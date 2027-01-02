@@ -2,12 +2,12 @@ import React from "react";
 import { Link, useLocation } from "react-router-dom";
 
 const ADMIN_NAV_ITEMS = [
-  { path: "/admin", label: "Tổng quan (Dashboard)", exact: true },
+  { path: "/admin", label: "Bảng điều khiển", exact: true },
   { path: "/admin/faculties", label: "Quản lý Khoa" },
   { path: "/admin/majors", label: "Quản lý Chuyên ngành" },
   { path: "/admin/subjects", label: "Quản lý Môn học" },
   { path: "/admin/training-programs", label: "Chương trình Đào tạo" },
-  { path: "/admin/programs-learning-outcomes", label: "Chuẩn đầu ra (PLO)" },
+  { path: "/admin/programs-learning-outcomes", label: "Chuẩn đầu ra chương trình (PLO)" },
   { path: "/admin/attribute-groups", label: "Nhóm thuộc tính" },
   { path: "/admin/users", label: "Quản lý Người dùng" },
 ];

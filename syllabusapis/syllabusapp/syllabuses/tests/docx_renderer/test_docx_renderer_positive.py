@@ -35,68 +35,6 @@ from handlers.shell_renderer import ShellDocxRenderer, _to_roman, W_NS
 from handlers.preview_builder import PreviewBuilder
 
 
-class TestBlockStyleDocxRenderer(TestCase):
-    def test_render_real_template_with_syllabus(self):
-        import os
-        from docx import Document
-        from handlers.block_style_renderer import BlockStyleDocxRenderer
-        from syllabuses.models import Faculty, Subject, Lecturer, TemplateSyllabus, Syllabus, User
-
-        template_path = os.path.join(
-            os.path.dirname(__file__),
-            '..', 'media', 'templates', 'docx', 'template_master_final.docx'
-        )
-        if not os.path.exists(template_path):
-            self.skipTest("File template_master_final.docx không tìm thấy")
-
-        with open(template_path, 'rb') as f:
-            template_bytes = f.read()
-
-        from syllabuses.models import Credit
-        credit = Credit.objects.create(number_theory=2, number_practice=1, hour_self_study=60)
-        user = User.objects.create(username='test_lec_renderer', email='lec@test.com')
-        faculty = Faculty.objects.create(name='Khoa CNTT')
-        subject = Subject.objects.create(code='IT101', name='Lập trình Web', credit=credit)
-        lecturer = Lecturer.objects.create(user=user, faculty=faculty)
-        template = TemplateSyllabus.objects.create(name='Template Test', version='1.0')
-        syllabus = Syllabus.objects.create(
-            name='Đề cương Test',
-            subject=subject,
-            faculty=faculty,
-            lecturer=lecturer,
-            template=template
-        )
-
-        block_layout = {
-            'named_styles': {
-                'SYLLABUS_MAIN_HEADING': {
-                    'word_style_id': 'Heading2',
-                    'font_name': 'Times New Roman',
-                    'font_size_pt': 14,
-                    'bold': True,
-                    'alignment': 'CENTER',
-                },
-            },
-            'table_structures': {
-                'SYLLABUS_TABLE_HEADER': {
-                    'cell_fill_hex': '003366',
-                    'font_name': 'Times New Roman',
-                    'font_size_pt': 12,
-                    'bold': True,
-                    'alignment': 'CENTER',
-                },
-            },
-        }
-
-        renderer = BlockStyleDocxRenderer(template_bytes, block_layout)
-        output_buffer = renderer.render(syllabus)
-
-        self.assertGreater(output_buffer.getbuffer().nbytes, 1000)
-        doc = Document(output_buffer)
-        self.assertIsNotNone(doc)
-
-
-
 class TestBlockStyleValidator(TestCase):
     def test_default_layout_valid(self):
         from handlers.block_style_validator import get_default_block_layout, validate_block_layout
@@ -107,94 +45,17 @@ class TestBlockStyleValidator(TestCase):
     def test_v3_layout_without_legacy_section_label_is_valid(self):
         from handlers.block_style_validator import validate_block_layout
         v3_layout = {
-            "version": "2.1",
+            "version": "3.0",
             "named_styles": {
                 "SYLLABUS_TITLE": {"word_style_id": "Title", "alignment": "CENTER"},
-                "SYLLABUS_HEADING_1": {"word_style_id": "Heading2", "alignment": "LEFT"},
-                "SYLLABUS_HEADING_2": {"word_style_id": "Heading3", "alignment": "LEFT"},
+                "SYLLABUS_HEADING_1": {"word_style_id": "Heading1", "alignment": "LEFT"},
+                "SYLLABUS_HEADING_2": {"word_style_id": "Heading2", "alignment": "LEFT"},
                 "SYLLABUS_BODY": {"word_style_id": "Normal", "alignment": "JUSTIFY"},
-                "SYLLABUS_MAIN_HEADING": {"word_style_id": "Heading1", "alignment": "LEFT"},
-                "SYLLABUS_LIST_ITEM": {"word_style_id": "ListParagraph", "alignment": "JUSTIFY"},
                 "SYLLABUS_TABLE_HEADER": {"word_style_id": "TableParagraph", "alignment": "CENTER"},
                 "SYLLABUS_TABLE_BODY": {"word_style_id": "TableParagraph", "alignment": "LEFT"},
             },
         }
         self.assertIsNone(validate_block_layout(v3_layout))
-
-
-
-class TestBlockStyleDocxRenderer_NewFeatures(TestCase):
-    def test_symbol_replacement_radio(self):
-        from docx import Document
-        from handlers.block_style_renderer import BlockStyleDocxRenderer
-        doc = Document()
-        p = doc.add_paragraph("Phương thức: ☐ Trực tiếp ☐ Trực tuyến ☑ Kết hợp")
-        tbl = doc.add_table(rows=1, cols=1)
-        tbl.rows[0].cells[0].text = "☐ Kiến thức chuyên ngành"
-
-        buf = io.BytesIO()
-        doc.save(buf)
-
-        renderer = BlockStyleDocxRenderer(buf.getvalue(), {'symbol_style': 'RADIO'})
-        out_buf = renderer._apply_custom_transforms(buf)
-
-        res_doc = Document(out_buf)
-        self.assertIn("◯ Trực tiếp", res_doc.paragraphs[0].text)
-        self.assertIn("◉ Kết hợp", res_doc.paragraphs[0].text)
-        self.assertIn("◯ Kiến thức chuyên ngành", res_doc.tables[0].rows[0].cells[0].text)
-
-    def test_credits_table_to_text(self):
-        from docx import Document
-        from handlers.block_style_renderer import BlockStyleDocxRenderer
-        doc = Document()
-        tbl = doc.add_table(rows=2, cols=4)
-        tbl.rows[0].cells[0].text = "Tổng số/Total"
-        tbl.rows[0].cells[1].text = "Lý thuyết"
-        tbl.rows[0].cells[2].text = "Thực hành"
-        tbl.rows[0].cells[3].text = "Tự học"
-        tbl.rows[1].cells[0].text = "3"
-        tbl.rows[1].cells[1].text = "2"
-        tbl.rows[1].cells[2].text = "1"
-        tbl.rows[1].cells[3].text = "90"
-
-        buf = io.BytesIO()
-        doc.save(buf)
-
-        layout = {'section_display_types': {'CREDITS': 'TEXT'}}
-        renderer = BlockStyleDocxRenderer(buf.getvalue(), layout)
-        out_buf = renderer._apply_custom_transforms(buf)
-
-        res_doc = Document(out_buf)
-        self.assertEqual(len(res_doc.tables), 0)
-        text_found = any("Số tín chỉ: 3" in p.text for p in res_doc.paragraphs)
-        self.assertTrue(text_found)
-
-    def test_header_line_by_line_alignment(self):
-        from docx import Document
-        from handlers.block_style_renderer import BlockStyleDocxRenderer
-        from docx.enum.text import WD_ALIGN_PARAGRAPH
-        doc = Document()
-        doc.add_paragraph("BỘ GIÁO DỤC VÀ ĐÀO TẠO")
-        doc.add_paragraph("TRƯỜNG ĐẠI HỌC MỞ THÀNH PHỐ HỒ CHÍ MINH")
-        doc.add_paragraph("ĐỀ CƯƠNG CHI TIẾT HỌC PHẦN")
-
-        buf = io.BytesIO()
-        doc.save(buf)
-
-        layout = {
-            'named_styles': {
-                'SYLLABUS_HEADER_LINE_1': {'alignment': 'CENTER'},
-                'SYLLABUS_HEADER_LINE_2': {'alignment': 'RIGHT'},
-                'SYLLABUS_TITLE': {'alignment': 'CENTER'},
-            }
-        }
-        renderer = BlockStyleDocxRenderer(buf.getvalue(), layout)
-        out_buf = renderer._apply_custom_transforms(buf)
-
-        res_doc = Document(out_buf)
-        self.assertEqual(res_doc.paragraphs[0].alignment, WD_ALIGN_PARAGRAPH.CENTER)
-        self.assertEqual(res_doc.paragraphs[1].alignment, WD_ALIGN_PARAGRAPH.RIGHT)
-        self.assertEqual(res_doc.paragraphs[2].alignment, WD_ALIGN_PARAGRAPH.CENTER)
 
 
 
@@ -289,56 +150,6 @@ class TestBuildDataContext(TestCase):
         self.assertEqual(ctx.get("LECTURER_NAME"), "Thị Trần")
         self.assertEqual(ctx.get("LECTURER_EMAIL"), "lecturer_201@ou.edu.vn")
         self.assertEqual(ctx.get("FACULTY"), "Công nghệ")
-
-    def test_render_populates_template_fields_with_json(self):
-        from docx import Document
-        from handlers.block_style_renderer import BlockStyleDocxRenderer
-
-        doc = Document()
-        doc.add_paragraph("Tên môn học tiếng Việt/ Course title in Vietnamese: MẪU CŨ")
-        doc.add_paragraph("Mã môn học/Course code: OLD101")
-        doc.add_paragraph("Tên môn học tiếng Anh/ Course title in English: OLD ENGLISH")
-        doc.add_paragraph("Mô tả môn học/Course description: MÔ TẢ CŨ")
-
-        tbl_credit = doc.add_table(rows=2, cols=4)
-        tbl_credit.rows[0].cells[0].text = "Tổng số/Total"
-        tbl_credit.rows[0].cells[1].text = "Lý thuyết"
-        tbl_credit.rows[0].cells[2].text = "Thực hành"
-        tbl_credit.rows[0].cells[3].text = "Tự học"
-        tbl_credit.rows[1].cells[0].text = "3"
-        tbl_credit.rows[1].cells[1].text = "2"
-        tbl_credit.rows[1].cells[2].text = "1"
-        tbl_credit.rows[1].cells[3].text = "90"
-
-        tbl_lecturer = doc.add_table(rows=3, cols=2)
-        tbl_lecturer.rows[0].cells[0].text = "Khoa/Bộ môn"
-        tbl_lecturer.rows[0].cells[1].text = "Khoa Cũ"
-        tbl_lecturer.rows[1].cells[0].text = "Giảng viên"
-        tbl_lecturer.rows[1].cells[1].text = "Thầy Cũ"
-        tbl_lecturer.rows[2].cells[0].text = "Địa chỉ email"
-        tbl_lecturer.rows[2].cells[1].text = "old@ou.edu.vn"
-
-        buf = io.BytesIO()
-        doc.save(buf)
-
-        renderer = BlockStyleDocxRenderer(buf.getvalue(), {})
-        out_buf = renderer.render(syllabus=None, syllabus_json=self.sample_json)
-
-        res_doc = Document(out_buf)
-        self.assertTrue(any("Cấu trúc dữ liệu và giải thuật" in p.text for p in res_doc.paragraphs))
-        self.assertTrue(any("CSE101" in p.text for p in res_doc.paragraphs))
-        self.assertTrue(any("Data Structures and Algorithms - test" in p.text for p in res_doc.paragraphs))
-        self.assertTrue(any("Môn học cung cấp kiến thức nền tảng về tổ chức dữ liệu.." in p.text for p in res_doc.paragraphs))
-
-        credit_row = [c.text for c in res_doc.tables[0].rows[1].cells]
-        self.assertEqual(credit_row, ["6", "4", "2", "100"])
-
-        lecturer_table_texts = [c.text for row in res_doc.tables[1].rows for c in row.cells]
-        self.assertIn("Thị Trần", lecturer_table_texts)
-        self.assertIn("lecturer_201@ou.edu.vn", lecturer_table_texts)
-        self.assertIn("Công nghệ", lecturer_table_texts)
-
-
 
 class ShellDocxRendererTestCase(TestCase):
     def setUp(self):

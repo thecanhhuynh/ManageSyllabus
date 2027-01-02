@@ -28,7 +28,17 @@ textarea,
 .ant-btn,
 .ant-input,
 .ant-select,
-.ant-modal {
+.ant-select-dropdown,
+.ant-modal,
+.ant-modal-root,
+.ant-notification,
+.ant-notification-notice,
+.ant-message,
+.ant-drawer,
+.ant-popover,
+.ant-tooltip,
+.ant-dropdown,
+.ant-picker-dropdown {
   font-family: var(--ms-font-sans);
 }
 
@@ -529,6 +539,65 @@ code {
 .ant-select .ant-tag .ant-tag-close-icon:hover {
   color: #ef4444 !important;
 }
+
+.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 500;
+  box-shadow: none !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
+}
+
+.ant-btn-primary.ms-btn-success:not(:disabled):not(.ant-btn-disabled) {
+  background-color: var(--ms-status-success) !important;
+  border-color: var(--ms-status-success) !important;
+  color: #ffffff !important;
+}
+
+.ant-btn-primary.ms-btn-success:not(:disabled):not(.ant-btn-disabled):hover,
+.ant-btn-primary.ms-btn-success:not(:disabled):not(.ant-btn-disabled):focus {
+  background-color: #15803d !important;
+  border-color: #15803d !important;
+  color: #ffffff !important;
+}
+
+.ant-btn-default.ms-btn-success-outline:not(:disabled):not(.ant-btn-disabled) {
+  background-color: #ffffff !important;
+  border-color: var(--ms-status-success) !important;
+  color: var(--ms-status-success) !important;
+}
+
+.ant-btn-default.ms-btn-success-outline:not(:disabled):not(.ant-btn-disabled):hover,
+.ant-btn-default.ms-btn-success-outline:not(:disabled):not(.ant-btn-disabled):focus {
+  background-color: var(--ms-status-success-bg) !important;
+  border-color: #15803d !important;
+  color: #15803d !important;
+}
+
+.ant-btn-default.ms-btn-soft:not(:disabled):not(.ant-btn-disabled) {
+  background-color: var(--ms-brand-primary-bg) !important;
+  border-color: #91caff !important;
+  color: var(--ms-brand-primary) !important;
+}
+
+.ant-btn-default.ms-btn-soft:not(:disabled):not(.ant-btn-disabled):hover,
+.ant-btn-default.ms-btn-soft:not(:disabled):not(.ant-btn-disabled):focus {
+  background-color: #dbeafe !important;
+  border-color: var(--ms-brand-primary) !important;
+  color: #096dd9 !important;
+}
+
+.ant-modal .ant-modal-content {
+  border-radius: 12px;
+}
+
+.ant-modal .ant-modal-title {
+  font-weight: 700;
+  color: var(--ms-text-primary);
+}
+
 
 
 

@@ -114,7 +114,7 @@ describe("BlockLivePreviewPane reset column width button", () => {
         onResetColumnWidth={onResetColumnWidth}
       />
     );
-    fireEvent.click(getByText("Đặt lại độ rộng"));
+    fireEvent.click(getByText("Đặt lại tỷ lệ cột"));
     expect(onResetColumnWidth).toHaveBeenCalledTimes(1);
   });
 
@@ -128,6 +128,6 @@ describe("BlockLivePreviewPane reset column width button", () => {
         onResetColumnWidth={jest.fn()}
       />
     );
-    expect(queryByText("Đặt lại độ rộng")).toBeNull();
+    expect(queryByText("Đặt lại tỷ lệ cột")).toBeNull();
   });
 });

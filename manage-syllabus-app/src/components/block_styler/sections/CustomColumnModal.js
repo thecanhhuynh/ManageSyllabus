@@ -1,18 +1,12 @@
 import React, { useEffect } from "react";
 import { Modal, Form, Input, Select } from "antd";
-
-const COLUMN_TYPE_OPTIONS = [
-  { label: "Văn bản (text)", value: "text" },
-  { label: "Số nguyên (int)", value: "int" },
-  { label: "Số thực (float)", value: "float" },
-  { label: "Đúng / Sai (boolean)", value: "boolean" },
-  { label: "Ngày tháng (date)", value: "date" },
-];
+import { COLUMN_TYPE_OPTIONS } from "../config/blockStyleConstants";
 
 export const CustomColumnModal = ({
   open,
   editingColumn,
   levelOptions,
+  isTextMode = false,
   onCancel,
   onSubmit,
 }) => {
@@ -46,9 +40,17 @@ export const CustomColumnModal = ({
     form.resetFields();
   };
 
+  const modalTitle = editingColumn
+    ? (isTextMode ? "Chỉnh sửa dòng thông tin" : "Chỉnh sửa cột tùy biến")
+    : (isTextMode ? "Thêm dòng thông tin mới" : "Thêm cột tùy biến");
+  const labelTitle = isTextMode ? "Tên dòng thông tin" : "Tên tiêu đề cột";
+  const labelPlaceholder = isTextMode
+    ? "VD: Số điện thoại, Giờ tiếp sinh viên..."
+    : "VD: Số buổi, Ghi chú giảng viên...";
+
   return (
     <Modal
-      title={editingColumn ? "Chỉnh sửa cột tùy biến" : "Thêm cột tùy biến"}
+      title={modalTitle}
       open={open}
       onCancel={onCancel}
       onOk={() => form.submit()}
@@ -58,17 +60,17 @@ export const CustomColumnModal = ({
       <Form form={form} layout="vertical" onFinish={handleFinish}>
         <Form.Item
           name="column_label"
-          label="Tên / Nhãn cột"
-          rules={[{ required: true, message: "Vui lòng nhập tên cột" }]}
+          label={labelTitle}
+          rules={[{ required: true, message: `Vui lòng nhập ${labelTitle.toLowerCase()}` }]}
         >
-          <Input placeholder="VD: Số buổi, Ghi chú GV..." />
+          <Input placeholder={labelPlaceholder} />
         </Form.Item>
         {isNested && (
           <Form.Item
             name="level"
-            label="Tầng áp dụng"
+            label="Cấp áp dụng trong bảng"
             initialValue="root"
-            rules={[{ required: true, message: "Vui lòng chọn tầng áp dụng" }]}
+            rules={[{ required: true, message: "Vui lòng chọn cấp áp dụng" }]}
           >
             <Select options={levelOptions} />
           </Form.Item>

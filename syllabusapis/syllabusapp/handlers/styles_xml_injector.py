@@ -14,51 +14,23 @@ ALIGNMENT_MAP: dict = {
 }
 
 def _wtag(name: str) -> str:
-    """Tạo qualified tag name theo namespace Word."""
     return f'{{{W_NS}}}{name}'
 
 class StylesXmlInjector:
-    """
-    Cập nhật định nghĩa Named Styles trong word/styles.xml của DOCX.
-
-    Chỉ xử lý phần `named_styles` của block_layout.
-    Phần `table_structures` được xử lý bởi Strategy B (runtime override
-    trong BlockStyleDocxRenderer).
-
-    Sử dụng:
-        out_buffer = StylesXmlInjector.inject(docx_bytes, block_layout)
-    """
 
     @classmethod
     def inject(cls, docx_bytes: bytes, block_layout: dict) -> io.BytesIO:
-        """
-        Inject named_styles config vào styles.xml của DOCX.
-
-        Args:
-            docx_bytes:   Bytes của file DOCX (thường đã qua DocxCleanerService).
-            block_layout: Dict theo schema block_layout V2.
-
-        Returns:
-            BytesIO của DOCX với styles.xml đã cập nhật.
-
-        Raises:
-            ValueError:         Nếu DOCX không có word/styles.xml.
-            zipfile.BadZipFile: Nếu file bị hỏng.
-        """
         named_styles = block_layout.get('named_styles', {})
         if not named_styles:
             return _wrap_bytes(docx_bytes)
 
-        # File .docx thực chất là gói nén ZIP chứa nhiều file XML.
-        # Giải nén vào RAM -> sửa trực tiếp word/styles.xml bằng lxml -> nén
-        # lại ZIP giúp cập nhật style toàn cục mà không làm hỏng document.xml.
         file_map = cls._read_zip_contents(docx_bytes)
         cls._validate_styles_present(file_map)
 
         styles_root = etree.fromstring(file_map['word/styles.xml'])
         style_id_map = cls._build_style_id_map(styles_root)
 
-        for style_key, style_config in named_styles.items():
+        for style_config in named_styles.values():
             style_el = cls._resolve_style_element(style_config, style_id_map)
             if style_el is None:
                 continue
@@ -74,13 +46,11 @@ class StylesXmlInjector:
 
     @staticmethod
     def _read_zip_contents(docx_bytes: bytes) -> dict:
-        """Đọc toàn bộ nội dung DOCX (ZIP) vào dictionary."""
         with zipfile.ZipFile(io.BytesIO(docx_bytes), 'r') as z:
             return {name: z.read(name) for name in z.namelist()}
 
     @staticmethod
     def _validate_styles_present(file_map: dict) -> None:
-        """Kiểm tra file có word/styles.xml không."""
         if 'word/styles.xml' not in file_map:
             raise ValueError(
                 "File không hợp lệ: Không tìm thấy word/styles.xml"
@@ -88,7 +58,6 @@ class StylesXmlInjector:
 
     @staticmethod
     def _write_zip_contents(file_map: dict) -> io.BytesIO:
-        """Ghi dictionary nội dung trở lại thành file ZIP (DOCX)."""
         output = io.BytesIO()
         with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as z:
             for name, content in file_map.items():
@@ -98,7 +67,6 @@ class StylesXmlInjector:
 
     @staticmethod
     def _build_style_id_map(styles_root) -> dict:
-        """Build dict: styleId (str) → <w:style> element."""
         result = {}
         for style_el in styles_root.findall(_wtag('style')):
             style_id = style_el.get(_wtag('styleId'))
@@ -108,7 +76,6 @@ class StylesXmlInjector:
 
     @staticmethod
     def _resolve_style_element(style_config: dict, style_id_map: dict):
-        """Tìm <w:style> element từ word_style_id trong config. None nếu không tìm thấy."""
         word_style_id = style_config.get('word_style_id')
         if not word_style_id:
             return None
@@ -116,7 +83,6 @@ class StylesXmlInjector:
 
     @classmethod
     def _apply_style_config(cls, style_el, style_config: dict) -> None:
-        """Áp dụng toàn bộ style_config lên một <w:style> element."""
         pPr = cls._get_or_create_child(style_el, 'pPr')
         rPr = cls._get_or_create_child(style_el, 'rPr')
         cls._apply_pPr_config(pPr, style_config)
@@ -124,7 +90,6 @@ class StylesXmlInjector:
 
     @staticmethod
     def _get_or_create_child(parent, tag_name: str):
-        """Lấy hoặc tạo mới một child element theo tag name."""
         child = parent.find(_wtag(tag_name))
         if child is not None:
             return child
@@ -132,7 +97,6 @@ class StylesXmlInjector:
 
     @classmethod
     def _apply_pPr_config(cls, pPr, style_config: dict) -> None:
-        """Cập nhật <w:pPr>: alignment và line/paragraph spacing."""
         alignment = style_config.get('alignment')
         if alignment:
             cls._set_alignment(pPr, alignment)
@@ -151,7 +115,6 @@ class StylesXmlInjector:
 
     @classmethod
     def _apply_rPr_config(cls, rPr, style_config: dict) -> None:
-        """Cập nhật <w:rPr>: font, size, bold, italic."""
         font_name = style_config.get('font_name')
         font_size_pt = style_config.get('font_size_pt')
 
@@ -165,7 +128,6 @@ class StylesXmlInjector:
 
     @staticmethod
     def _set_alignment(pPr, alignment: str) -> None:
-        """Set hoặc replace <w:jc> trong pPr."""
         jc = pPr.find(_wtag('jc'))
         if jc is not None:
             pPr.remove(jc)
@@ -175,11 +137,6 @@ class StylesXmlInjector:
 
     @staticmethod
     def _set_spacing(pPr, before_pt, after_pt, line_spacing) -> None:
-        """
-        Set hoặc replace <w:spacing> trong pPr.
-        Đơn vị đầu vào: pt → chuyển sang twips (1pt = 20 twips).
-        line_spacing: hệ số (2.0 = double) → line = hệ_số * 240 lineRule=auto.
-        """
         spacing = pPr.find(_wtag('spacing'))
         if spacing is not None:
             pPr.remove(spacing)
@@ -194,7 +151,6 @@ class StylesXmlInjector:
 
     @staticmethod
     def _set_font(rPr, font_name: str) -> None:
-        """Set hoặc replace <w:rFonts> trong rPr (ascii, hAnsi, cs)."""
         rFonts = rPr.find(_wtag('rFonts'))
         if rFonts is not None:
             rPr.remove(rFonts)
@@ -205,11 +161,6 @@ class StylesXmlInjector:
 
     @staticmethod
     def _set_font_size(rPr, font_size_pt: float) -> None:
-        """
-        Set hoặc replace <w:sz> và <w:szCs> trong rPr.
-        Đơn vị: pt → half-points (1pt = 2 half-points).
-        Ví dụ: 13pt → val="26".
-        """
         for tag_name in ('sz', 'szCs'):
             el = rPr.find(_wtag(tag_name))
             if el is not None:
@@ -222,11 +173,6 @@ class StylesXmlInjector:
 
     @staticmethod
     def _set_boolean_element(rPr, tag_name: str, enabled: bool) -> None:
-        """
-        Thêm hoặc xóa một element boolean (w:b, w:i).
-        Nếu enabled=True → thêm tag nếu chưa có.
-        Nếu enabled=False → xóa tag nếu đang có.
-        """
         existing = rPr.find(_wtag(tag_name))
         if existing is not None:
             rPr.remove(existing)
@@ -235,7 +181,6 @@ class StylesXmlInjector:
         etree.SubElement(rPr, _wtag(tag_name))
 
 def _wrap_bytes(raw: bytes) -> io.BytesIO:
-    """Bọc bytes vào BytesIO và seek về đầu."""
     buf = io.BytesIO(raw)
     buf.seek(0)
     return buf

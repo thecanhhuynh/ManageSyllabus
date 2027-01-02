@@ -1,23 +1,36 @@
 import hashlib
 import json
-import logging
 
 from django.core.cache import cache
 
-logger = logging.getLogger(__name__)
+from services.cache.fail_safe_cache_proxy import FailSafeCacheProxy
+
+_docx_cache = FailSafeCacheProxy(label="DocxCacheService")
 
 DEFAULT_EXPORT_TTL = 900
 DEFAULT_PREVIEW_TTL = 300
 DEFAULT_MAX_DOCX_BYTES = 5 * 1024 * 1024
+DEFAULT_MAX_PDF_BYTES = 10 * 1024 * 1024
+CACHE_VERSION = "v13"
 
 
 class DocxCacheService:
 
+    CACHE_VERSION = CACHE_VERSION
+
     @classmethod
-    def build_export_key(cls, syllabus, template) -> str:
+    def _build_format_export_key(cls, fmt: str, syllabus, template) -> str:
         template_sig = cls._build_template_signature(template)
         revision = getattr(syllabus, "revision", 0) or 0
-        return f"docx:export:syl_{syllabus.id}:rev_{revision}:tpl_{template_sig}"
+        return f"{fmt}:{cls.CACHE_VERSION}:export:syl_{syllabus.id}:rev_{revision}:tpl_{template_sig}"
+
+    @classmethod
+    def build_export_key(cls, syllabus, template) -> str:
+        return cls._build_format_export_key("docx", syllabus, template)
+
+    @classmethod
+    def build_pdf_export_key(cls, syllabus, template) -> str:
+        return cls._build_format_export_key("pdf", syllabus, template)
 
     @classmethod
     def build_preview_key(cls, template, syllabus, block_layout: dict | None) -> str:
@@ -31,25 +44,21 @@ class DocxCacheService:
             "cols": cls._collect_custom_column_ids(template),
         }
         digest = cls._hash_payload(payload)
-        return f"docx:preview:tpl_{template.id}:h_{digest}"
+        return f"docx:{cls.CACHE_VERSION}:preview:tpl_{template.id}:h_{digest}"
 
     @staticmethod
     def _get_typed(key: str, expected_type):
-        try:
-            value = cache.get(key)
-            return value if isinstance(value, expected_type) else None
-        except Exception as err:
-            logger.warning("DocxCacheService get failed (%s): %s", key, err)
-            return None
+        return _docx_cache.get_typed(key, expected_type)
 
     @staticmethod
     def _set_safe(key: str, value, ttl: int) -> bool:
-        try:
-            cache.set(key, value, timeout=ttl)
-            return True
-        except Exception as err:
-            logger.warning("DocxCacheService set failed (%s): %s", key, err)
+        return _docx_cache.set(key, value, timeout=ttl)
+
+    @classmethod
+    def _set_bounded_bytes(cls, key: str, data: bytes, ttl: int, max_bytes: int) -> bool:
+        if not data or len(data) > max_bytes:
             return False
+        return cls._set_safe(key, bytes(data), ttl)
 
     @classmethod
     def get_docx_bytes(cls, key: str) -> bytes | None:
@@ -63,9 +72,21 @@ class DocxCacheService:
         ttl: int = DEFAULT_EXPORT_TTL,
         max_bytes: int = DEFAULT_MAX_DOCX_BYTES,
     ) -> bool:
-        if not data or len(data) > max_bytes:
-            return False
-        return cls._set_safe(key, bytes(data), ttl)
+        return cls._set_bounded_bytes(key, data, ttl, max_bytes)
+
+    @classmethod
+    def get_pdf_bytes(cls, key: str) -> bytes | None:
+        return cls._get_typed(key, (bytes, bytearray))
+
+    @classmethod
+    def set_pdf_bytes(
+        cls,
+        key: str,
+        data: bytes,
+        ttl: int = DEFAULT_EXPORT_TTL,
+        max_bytes: int = DEFAULT_MAX_PDF_BYTES,
+    ) -> bool:
+        return cls._set_bounded_bytes(key, data, ttl, max_bytes)
 
     @classmethod
     def build_inline_preview_key(
@@ -94,7 +115,7 @@ class DocxCacheService:
             "syl_id": syllabus_id,
         }
         digest = cls._hash_payload(payload)
-        return f"docx:inline:tpl_{block.template_id}:blk_{block.id}:h_{digest}"
+        return f"docx:{cls.CACHE_VERSION}:inline:tpl_{block.template_id}:blk_{block.id}:h_{digest}"
 
     @classmethod
     def get_json(cls, key: str):

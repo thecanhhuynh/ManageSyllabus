@@ -6,9 +6,9 @@ spring:
     name: syllabusapp
     
   datasource:
-    url: jdbc:mysql://localhost:3306/managesyllabusv2?rewriteBatchedStatements=true
-    username: root
-    password: 123456
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/managesyllabusv2?rewriteBatchedStatements=true}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
@@ -28,9 +28,9 @@ spring:
     oauth2:
       resourceserver:
         opaque-token:
-          introspection-uri: http://127.0.0.1:8000/o/introspect/
-          client-id: "ivb9uKsLIPFr5u9kRFSZYAG9xadcbKD9woDUXn3O"
-          client-secret: "e3V5YCrisUHseVSgS5qkEjoGev7VDq3xGI2uVnQHENjWXAhthk7pTUdEYl8iUJLtghJRExGnnr9IxIzueo2yh6rm4opZ2BHVdPpOgiwhiNckBL7YWyLFHhKwOwUN9TUm"
+          introspection-uri: ${OAUTH2_INTROSPECTION_URI:http://127.0.0.1:8000/o/introspect/}
+          client-id: ${OAUTH2_CLIENT_ID:ivb9uKsLIPFr5u9kRFSZYAG9xadcbKD9woDUXn3O}
+          client-secret: ${OAUTH2_CLIENT_SECRET:e3V5YCrisUHseVSgS5qkEjoGev7VDq3xGI2uVnQHENjWXAhthk7pTUdEYl8iUJLtghJRExGnnr9IxIzueo2yh6rm4opZ2BHVdPpOgiwhiNckBL7YWyLFHhKwOwUN9TUm}
 
 rate-limit:
   enabled: true

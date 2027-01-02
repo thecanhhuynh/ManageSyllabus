@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Modal, Form, Input, Select, Button, Tag, Empty, message } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
-import { authApis, endpoints } from "../../../config/Apis";
-import { getApiErrorMessage } from "../../../utils/apiMessage";
 import TableSchemaBuilder from "../TableSchemaBuilder";
+import { AttributeGroupFormModal, OptionPillGroup } from "../../../components/common";
 
 const SYSTEM_REFERENCE_CATALOG = [
   {
@@ -14,7 +13,7 @@ const SYSTEM_REFERENCE_CATALOG = [
   {
     code: "lecturer_info",
     defaultName: "Phụ trách môn học-Administration of the course",
-    description: "Thông tin Khoa/Bộ môn, Giảng viên phụ trách, Email, Phòng làm việc.",
+    description: "Thông tin Khoa/Bộ môn, Giảng viên phụ trách, Thư điện tử, Phòng làm việc.",
   },
   {
     code: "requirement_subject",
@@ -24,12 +23,12 @@ const SYSTEM_REFERENCE_CATALOG = [
   {
     code: "objective_outcomes",
     defaultName: "Mục tiêu môn học/Course objectives",
-    description: "Bảng Mục tiêu môn học (CO), mô tả và chuẩn đầu ra CTĐT (PLOs).",
+    description: "Bảng Mục tiêu học phần (CO), mô tả và chuẩn đầu ra chương trình đào tạo (PLO).",
   },
   {
     code: "course_learning_outcomes",
     defaultName: "Chuẩn đầu ra (CĐR) môn học – Course learning outcomes (CLOs)",
-    description: "Bảng chuẩn đầu ra môn học (CLOs) kèm ma trận tích hợp CLO × PLO.",
+    description: "Bảng chuẩn đầu ra học phần (CLO) kèm ma trận tích hợp chuẩn đầu ra học phần và chương trình (CLO – PLO).",
   },
   {
     code: "learning_material",
@@ -39,7 +38,7 @@ const SYSTEM_REFERENCE_CATALOG = [
   {
     code: "assessment_method",
     defaultName: "Đánh giá môn học",
-    description: "Bảng thành phần đánh giá, bài đánh giá, thời điểm, CLOs và tỷ lệ %.",
+    description: "Bảng thành phần đánh giá, bài đánh giá, thời điểm, chuẩn đầu ra học phần (CLO) và tỷ lệ %.",
   },
   {
     code: "teaching_sessions",
@@ -49,9 +48,9 @@ const SYSTEM_REFERENCE_CATALOG = [
 ];
 
 const SUB_TYPE_OPTIONS = [
-  { value: "text", label: "Text" },
-  { value: "selection", label: "Selection" },
-  { value: "table", label: "Table (Schema)" },
+  { value: "text", label: "Đoạn văn bản" },
+  { value: "selection", label: "Lựa chọn (ô đánh dấu)" },
+  { value: "table", label: "Bảng tự thiết kế" },
 ];
 
 const DEFAULT_TABLE_SCHEMA = {
@@ -76,15 +75,13 @@ const CustomSubSectionModal = ({
   existingCodes = [],
   sectionId,
   currentLength,
+  onGroupCreated = null,
 }) => {
   const [form] = Form.useForm();
   const selectedType = Form.useWatch("type", form);
   const [activeTab, setActiveTab] = useState("custom");
   const [groupsList, setGroupsList] = useState(attributeGroups);
   const [quickModalOpen, setQuickModalOpen] = useState(false);
-  const [quickName, setQuickName] = useState("");
-  const [quickValues, setQuickValues] = useState("");
-  const [creatingQuick, setCreatingQuick] = useState(false);
 
   const availableReferences = useMemo(() => {
     const existingSet = new Set((existingCodes || []).map((c) => String(c || "").trim()));
@@ -113,32 +110,17 @@ const CustomSubSectionModal = ({
     onClose();
   };
 
-  const handleQuickCreate = async () => {
-    const name = quickName.trim();
-    if (!name) {
-      message.warning("Vui lòng nhập tên nhóm danh mục!");
+  const handleGroupCreated = (newGroup) => {
+    if (!newGroup?.id) {
+      setQuickModalOpen(false);
       return;
     }
-    setCreatingQuick(true);
-    try {
-      const vals = quickValues.split("\n").map((v) => v.trim()).filter(Boolean);
-      const res = await authApis().post(endpoints["attribute-groups"], {
-        name,
-        values: vals,
-      });
-      message.success(`Đã tạo nhóm "${name}" thành công!`);
-      const newGroup = res.data;
-      setGroupsList((prev) => [...prev, newGroup]);
-      form.setFieldValue("attribute_group_id", newGroup.id);
-      setQuickModalOpen(false);
-      setQuickName("");
-      setQuickValues("");
-    } catch (err) {
-      console.error(err);
-      message.error(getApiErrorMessage(err, "Lỗi tạo nhóm danh mục!"));
-    } finally {
-      setCreatingQuick(false);
-    }
+    setGroupsList((prev) =>
+      prev.some((g) => g.id === newGroup.id) ? prev : [...prev, newGroup],
+    );
+    onGroupCreated?.(newGroup);
+    form.setFieldValue("attribute_group_id", newGroup.id);
+    setQuickModalOpen(false);
   };
 
   const handleSubmit = async () => {
@@ -175,7 +157,7 @@ const CustomSubSectionModal = ({
     <Modal
       title={
         <span className="text-[18px] font-bold text-[#1f2937]">
-          Thêm Tiểu mục &amp; Thiết kế Bảng động
+          Thêm mục con mới
         </span>
       }
       open={isOpen}
@@ -188,55 +170,39 @@ const CustomSubSectionModal = ({
             Đóng
           </Button>
           {activeTab === "custom" && (
-            <Button
-              type="primary"
-              onClick={handleSubmit}
-              className="h-9 px-4 rounded-[8px] font-medium"
-            >
-              Thêm tiểu mục
+            <Button type="primary" onClick={handleSubmit}>
+              Thêm mục con
             </Button>
           )}
         </div>
       }
     >
-      <div className="flex items-center gap-2 mt-3 mb-4">
-        <button
-          type="button"
-          onClick={() => setActiveTab("custom")}
-          className={`px-4 py-2 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
-            activeTab === "custom"
-              ? "bg-[#1890ff] text-white font-semibold"
-              : "bg-white text-[#374151] font-medium hover:text-[#1890ff]"
-          }`}
-          style={{
-            border: activeTab === "custom" ? "1px solid #1890ff" : "1px solid #e2e8f0",
-          }}
-        >
-          Tạo tiểu mục mới
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("system")}
-          className={`px-4 py-2 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none inline-flex items-center gap-2 ${
-            activeTab === "system"
-              ? "bg-[#1890ff] text-white font-semibold"
-              : "bg-white text-[#374151] font-medium hover:text-[#1890ff]"
-          }`}
-          style={{
-            border: activeTab === "system" ? "1px solid #1890ff" : "1px solid #e2e8f0",
-          }}
-        >
-          <span>Mục hệ thống có sẵn</span>
-          <span
-            className={`px-1.5 py-0.5 rounded-[6px] text-[11px] leading-none ${
-              activeTab === "system"
-                ? "bg-white/20 text-white"
-                : "bg-[#eff6ff] text-[#1890ff]"
-            }`}
-          >
-            {availableReferences.length}
-          </span>
-        </button>
+      <div className="mt-3 mb-4">
+        <OptionPillGroup
+          size="md"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { value: "custom", label: "Tạo mục con mới" },
+            {
+              value: "system",
+              label: (
+                <span className="inline-flex items-center gap-2">
+                  <span>Mục hệ thống có sẵn</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-[6px] text-[11px] leading-none ${
+                      activeTab === "system"
+                        ? "bg-white/20 text-white"
+                        : "bg-[#eff6ff] text-[#1890ff]"
+                    }`}
+                  >
+                    {availableReferences.length}
+                  </span>
+                </span>
+              ),
+            },
+          ]}
+        />
       </div>
 
       {activeTab === "system" ? (
@@ -258,7 +224,7 @@ const CustomSubSectionModal = ({
                       {item.defaultName}
                     </span>
                     <Tag color="blue" className="m-0 text-[11px] rounded-[6px]">
-                      {item.code}
+                      Mục chuẩn hệ thống
                     </Tag>
                   </div>
                   <span className="text-[12px] text-[#6b7280]">
@@ -288,10 +254,10 @@ const CustomSubSectionModal = ({
           name="place_holder"
           label={
             <span className="text-[13px] font-semibold text-[#1f2937]">
-              Tên tiểu mục mới
+              Tên mục con
             </span>
           }
-          rules={[{ required: true, message: "Vui lòng nhập tên tiểu mục!" }]}
+          rules={[{ required: true, message: "Vui lòng nhập tên mục con!" }]}
         >
           <Input
             placeholder="VD: Yêu cầu về cơ sở vật chất & phòng máy..."
@@ -308,25 +274,12 @@ const CustomSubSectionModal = ({
           }
           rules={[{ required: true, message: "Vui lòng chọn loại dữ liệu!" }]}
         >
-          <div className="flex flex-wrap items-center gap-2">
-            {SUB_TYPE_OPTIONS.map((opt) => {
-              const isSelected = (selectedType || "text") === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => form.setFieldValue("type", opt.value)}
-                  className={`px-4 py-2 text-[13px] rounded-[8px] transition-colors cursor-pointer select-none ${
-                    isSelected
-                      ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                      : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+          <OptionPillGroup
+            size="md"
+            options={SUB_TYPE_OPTIONS}
+            value={selectedType || "text"}
+            onChange={(val) => form.setFieldValue("type", val)}
+          />
         </Form.Item>
 
         {selectedType === "selection" && (
@@ -370,7 +323,7 @@ const CustomSubSectionModal = ({
         {selectedType === "table" && (
           <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] p-4">
             <div className="text-[13px] font-bold text-[#1890ff] mb-2">
-              TableSchemaBuilder (Thiết kế Bảng động):
+              Thiết kế bảng mẫu:
             </div>
             <Form.Item
               name="table_schema"
@@ -384,46 +337,12 @@ const CustomSubSectionModal = ({
       </Form>
       )}
 
-      <Modal
-        title={
-          <span className="text-[16px] font-bold text-[#1f2937]">
-            Tạo nhanh nhóm danh mục lựa chọn
-          </span>
-        }
+      <AttributeGroupFormModal
         open={quickModalOpen}
-        onOk={handleQuickCreate}
         onCancel={() => setQuickModalOpen(false)}
-        confirmLoading={creatingQuick}
-        okText="Tạo & Chọn"
-        cancelText="Hủy"
-        destroyOnHidden
-      >
-        <div className="py-2 flex flex-col gap-3">
-          <div>
-            <label className="block text-[13px] font-semibold text-[#1f2937] mb-1">
-              Tên nhóm danh mục <span className="text-red-500">*</span>
-            </label>
-            <Input
-              placeholder="VD: Hình thức thực tập..."
-              value={quickName}
-              onChange={(e) => setQuickName(e.target.value)}
-              className="h-9 rounded-[8px]"
-            />
-          </div>
-          <div>
-            <label className="block text-[13px] font-semibold text-[#1f2937] mb-1">
-              Các giá trị tùy chọn (Mỗi dòng 1 giá trị)
-            </label>
-            <Input.TextArea
-              rows={4}
-              placeholder={"VD:\nTrực tiếp tại doanh nghiệp\nLàm việc từ xa (Remote)\nTại phòng thí nghiệm"}
-              value={quickValues}
-              onChange={(e) => setQuickValues(e.target.value)}
-              className="rounded-[8px]"
-            />
-          </div>
-        </div>
-      </Modal>
+        onSuccess={handleGroupCreated}
+        submitLabel="Tạo & Chọn"
+      />
     </Modal>
   );
 };

@@ -77,7 +77,11 @@ describe("TemplateManagement", () => {
       expect(screen.getByText("Mau Nhap 2026")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByTitle("Ban hành"));
+    const publishBtn = screen
+      .getAllByText("Ban hành")
+      .map((el) => el.closest("button"))
+      .find((btn) => btn && !btn.disabled);
+    fireEvent.click(publishBtn);
 
     await waitFor(() => {
       expect(mockSpringPost).toHaveBeenCalledWith("/api/publish-template/2");
@@ -85,7 +89,7 @@ describe("TemplateManagement", () => {
     await waitFor(() => {
       expect(mockPost).toHaveBeenCalledWith("/templates/2/notify-published/");
     });
-    expect(message.success).toHaveBeenCalledWith("Đã ban hành Template thành công!");
+    expect(message.success).toHaveBeenCalledWith("OK");
   });
 
   it("shows error message when Spring Boot publish request fails", async () => {
@@ -104,10 +108,14 @@ describe("TemplateManagement", () => {
       expect(screen.getByText("Mau Nhap 2026")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByTitle("Ban hành"));
+    const publishBtn = screen
+      .getAllByText("Ban hành")
+      .map((el) => el.closest("button"))
+      .find((btn) => btn && !btn.disabled);
+    fireEvent.click(publishBtn);
 
     await waitFor(() => {
-      expect(message.error).toHaveBeenCalledWith("Lỗi khi ban hành!");
+      expect(message.error).toHaveBeenCalledWith("Connection refused");
     });
   });
 });

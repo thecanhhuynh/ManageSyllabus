@@ -61,6 +61,52 @@ class ShellDocxRenderer:
     def __init__(self):
         self.header_footer_renderer = HeaderFooterRenderer()
 
+    @staticmethod
+    def load_full_syllabus(syllabus_id: int | None):
+        if not syllabus_id:
+            return None
+        return (
+            Syllabus.objects.select_related(
+                "subject__credit",
+                "faculty",
+                "lecturer__user",
+                "lecturer__faculty",
+                "approved_by",
+                "template",
+            )
+            .prefetch_related(
+                "training_programs",
+                "main_sections__sub_sections__textsubsection",
+                "main_sections__sub_sections__selectionsubsection__attribute_group",
+                "main_sections__sub_sections__selectionsubsection__selected_values__attribute_group",
+                "main_sections__sub_sections__referencesubsection",
+                "main_sections__sub_sections__tablesubsection",
+            )
+            .filter(id=syllabus_id)
+            .first()
+        )
+
+    @classmethod
+    def render_syllabus_docx(
+        cls,
+        template: TemplateSyllabus,
+        syllabus: Syllabus | None = None,
+        data_context: dict | None = None,
+        block_layout_override: dict | None = None,
+        ensure_synced: bool = True,
+    ) -> io.BytesIO:
+        if not template:
+            raise ValueError("Đề cương chưa gắn với đề cương mẫu.")
+        if ensure_synced and not template.blocks.filter(is_active=True).exists():
+            from services.template.template_block_sync_service import TemplateBlockSyncService
+            TemplateBlockSyncService.sync_blocks_for_template(template)
+        return cls().render(
+            template=template,
+            syllabus=syllabus,
+            data_context=data_context,
+            block_layout_override=block_layout_override,
+        )
+
     def render(
         self,
         template: TemplateSyllabus,
@@ -87,6 +133,8 @@ class ShellDocxRenderer:
         if not sub_sections_map and isinstance(data_ctx.get("sub_sections_map"), dict):
             sub_sections_map = data_ctx.get("sub_sections_map")
 
+        self._preload_reference_index_maps(data_ctx, sub_sections_map)
+
         hf_config = block_layout.get("header_footer") if isinstance(block_layout, dict) else None
         header_cfg = hf_config.get("header") if hf_config else None
         footer_cfg = hf_config.get("footer") if hf_config else None
@@ -98,7 +146,7 @@ class ShellDocxRenderer:
         )
 
         self.header_footer_renderer.render_footer(doc, footer_cfg, syllabus=syllabus)
-        self.header_footer_renderer.render_page_number_footer(doc)
+        self.header_footer_renderer.render_page_number_footer(doc, hf_config)
         self._enable_update_fields_on_open(doc)
 
         output_buffer = io.BytesIO()
@@ -113,6 +161,23 @@ class ShellDocxRenderer:
                 pass
 
         return output_buffer
+
+    @staticmethod
+    def _preload_reference_index_maps(data_ctx: dict, sub_sections_map: dict) -> None:
+        if not isinstance(sub_sections_map, dict):
+            return
+        clo_sub = sub_sections_map.get("course_learning_outcomes")
+        if isinstance(clo_sub, dict) and isinstance(clo_sub.get("reference_data"), list):
+            from handlers.renderers.complex.clo_renderer import CLOSubRenderer
+            data_ctx["_clo_index_map"] = CLOSubRenderer.build_clo_index_map(
+                clo_sub["reference_data"]
+            )
+        mat_sub = sub_sections_map.get("learning_material")
+        if isinstance(mat_sub, dict) and isinstance(mat_sub.get("reference_data"), list):
+            from handlers.renderers.complex.material_renderer import MaterialSubRenderer
+            data_ctx["_material_index_map"] = MaterialSubRenderer.build_material_index_map(
+                mat_sub["reference_data"]
+            )
 
     @staticmethod
     def _load_template_custom_columns(template: TemplateSyllabus) -> dict[str, list[dict]]:
@@ -158,16 +223,19 @@ class ShellDocxRenderer:
             return
 
         if not main_sections.exists():
+            counter = 0
             for block in sorted(blocks, key=lambda item: item.position):
+                sub_pos, counter = self._next_sub_position(block, draft_configs, counter)
                 self._render_styled_block(
                     doc, block, data_ctx, block_layout, sub_sections_map,
-                    custom_cols, syllabus, draft_styles, block.position,
+                    custom_cols, syllabus, draft_styles, sub_pos,
                     draft_configs=draft_configs,
                 )
             return
 
         for ms in main_sections:
             self._render_main_section_header(doc, ms, block_layout)
+            counter = 0
             for sub in ms.sub_sections.all().order_by("position"):
                 block = (
                     block_by_sub_id.get(sub.id)
@@ -176,11 +244,21 @@ class ShellDocxRenderer:
                 )
                 if not block or not block.is_active:
                     continue
+                sub_pos, counter = self._next_sub_position(block, draft_configs, counter)
                 self._render_styled_block(
                     doc, block, data_ctx, block_layout, sub_sections_map,
-                    custom_cols, syllabus, draft_styles, sub.position,
+                    custom_cols, syllabus, draft_styles, sub_pos,
                     draft_configs=draft_configs,
                 )
+
+    @staticmethod
+    def _next_sub_position(block: TemplateBlock, draft_configs: dict | None, counter: int) -> tuple[int | None, int]:
+        cfg = block.config or {}
+        draft_cfg = (draft_configs or {}).get(block.code) or (draft_configs or {}).get(cfg.get("code")) or {}
+        numbering_mode = str(draft_cfg.get("numbering_mode") or cfg.get("numbering_mode") or "auto").strip().lower()
+        if numbering_mode == "none":
+            return None, counter
+        return counter + 1, counter + 1
 
     def _render_preview_sections(
         self,
@@ -205,7 +283,8 @@ class ShellDocxRenderer:
                 position=ms_data.get("position") or idx,
             )
             self._render_main_section_header(doc, ms_obj, block_layout)
-            for sub_idx, sub_data in enumerate(ms_data.get("sub_sections") or [], start=1):
+            counter = 0
+            for sub_data in (ms_data.get("sub_sections") or []):
                 sub_id = sub_data.get("id")
                 block = (
                     block_by_sub_id.get(sub_id)
@@ -214,10 +293,10 @@ class ShellDocxRenderer:
                 )
                 if not block or not block.is_active:
                     continue
+                sub_pos, counter = self._next_sub_position(block, draft_configs, counter)
                 self._render_styled_block(
                     doc, block, data_ctx, block_layout, sub_sections_map,
-                    custom_cols, syllabus, draft_styles,
-                    sub_data.get("position") or sub_idx,
+                    custom_cols, syllabus, draft_styles, sub_pos,
                     draft_configs=draft_configs,
                     sub_name_override=(sub_data.get("name") or "").strip() or None,
                 )
@@ -265,7 +344,6 @@ class ShellDocxRenderer:
         pos = getattr(main_section, "position", 1) or 1
         roman = _to_roman(pos)
         ms_name = (main_section.name or "").strip()
-        header_text = ms_name if ms_name.startswith(f"{roman}.") else f"{roman}. {ms_name}"
 
         b_layout = block_layout if isinstance(block_layout, dict) else {}
         main_styles = b_layout.get("main_sections_style", {})
@@ -274,13 +352,20 @@ class ShellDocxRenderer:
         effective = {**fallback, **custom_style}
         if "bold" not in effective:
             effective["bold"] = True
+        if "keep_with_next" not in effective:
+            effective["keep_with_next"] = True
+        effective.setdefault("space_before_pt", 6)
+        effective.setdefault("space_after_pt", 4)
+        effective.setdefault("line_spacing", 1.15)
         color_val = effective.get("color")
         if not color_val or str(color_val).upper() == "AUTO":
             effective["color"] = "000000"
 
+        body_label = ms_name[len(f"{roman}."):].strip() if ms_name.startswith(f"{roman}.") else ms_name
         xml_header = (
-            f'<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
-            f'<w:r><w:t>{header_text}</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/>'
+            '<w:tabs><w:tab w:val="left" w:pos="540"/></w:tabs></w:pPr>'
+            f'<w:r><w:t>{roman}.</w:t><w:tab/><w:t xml:space="preserve">{body_label}</w:t></w:r></w:p>'
         )
         xml_header = _apply_style_to_xml(
             xml_snippet=xml_header, title_style=effective, content_style=effective, fallback_style={}

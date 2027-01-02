@@ -137,8 +137,9 @@ class DataMapperPositiveTestCase(TestCase):
             ctx,
         )
         self.assertEqual(len(ctx["TEACHING_SESSIONS"]), 1)
-        self.assertEqual(ctx["TEACHING_SESSIONS"][0]["offline_hours"], 3.0)
-        self.assertEqual(ctx["TEACHING_SESSIONS"][0]["self_study_hours"], 6.0)
+        self.assertEqual(len(ctx["TEACHING_SESSIONS"][0]["session_activities"]), 2)
+        self.assertEqual(ctx["TEACHING_SESSIONS"][0]["session_activities"][0]["hours"], 3)
+        self.assertEqual(ctx["TEACHING_SESSIONS"][0]["session_activities"][1]["hours"], 6)
         self.assertEqual(ctx["TEACHING_SESSIONS"][0]["materials"], "[1]")
 
     def test_dispatch_reference_table_and_build_data_context(self):
@@ -198,10 +199,7 @@ class DataMapperPositiveTestCase(TestCase):
 
 class ActivityUtilsPositiveTestCase(TestCase):
 
-    def test_classify_activity_category_by_code_and_name(self):
-        self.assertEqual(classify_activity_category("", "self_study"), "self_study")
-        self.assertEqual(classify_activity_category("", "online"), "online")
-        self.assertEqual(classify_activity_category("", "ftf"), "offline")
+    def test_classify_activity_category_by_name(self):
         self.assertEqual(classify_activity_category("Tự học (Self-study)"), "self_study")
         self.assertEqual(classify_activity_category("Hoạt động trực tuyến"), "online")
         self.assertEqual(classify_activity_category("Hoạt động trên lớp"), "offline")
@@ -369,13 +367,13 @@ class DataMapperExtendedPositiveTestCase(TestCase):
 class ActivityUtilsExtendedPositiveTestCase(TestCase):
 
     def test_classify_self_study(self):
-        self.assertEqual(classify_activity_category("Tự học (Self-study)", ""), "self_study")
+        self.assertEqual(classify_activity_category("Tự học (Self-study)"), "self_study")
 
     def test_classify_online(self):
-        self.assertEqual(classify_activity_category("Hoạt động trực tuyến (E-learning)", ""), "online")
+        self.assertEqual(classify_activity_category("Hoạt động trực tuyến (E-learning)"), "online")
 
     def test_classify_offline(self):
-        self.assertEqual(classify_activity_category("Hoạt động trên lớp (Offline)", ""), "offline")
+        self.assertEqual(classify_activity_category("Hoạt động trên lớp (Offline)"), "offline")
 
     def test_normalize_valid_list(self):
         res = normalize_activity_types_config([{"id": 1, "name": "Offline"}, {"id": 2, "name": "Self-study"}])

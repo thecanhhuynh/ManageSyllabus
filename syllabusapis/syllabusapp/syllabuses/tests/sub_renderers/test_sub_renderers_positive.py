@@ -358,8 +358,11 @@ class CLOPLOMatrixSubRendererTestCase(TestCase):
         self.assertEqual(matrix_tbl.rows[1].cells[0].text.strip(), "1")
         self.assertEqual(matrix_tbl.rows[2].cells[0].text.strip(), "2")
 
+        self.assertEqual(len(legend_tbl.rows), 5)
+        self.assertEqual(len(legend_tbl.columns), 1)
         self.assertEqual(legend_tbl.rows[0].cells[0].text.strip(), "1: Không đáp ứng")
-        self.assertEqual(legend_tbl.rows[0].cells[1].text.strip(), "4: Đáp ứng nhiều")
+        self.assertEqual(legend_tbl.rows[3].cells[0].text.strip(), "4: Đáp ứng nhiều")
+        self.assertEqual(legend_tbl.rows[4].cells[0].text.strip(), "5: Đáp ứng rất nhiều")
 
         from docx.enum.table import WD_TABLE_ALIGNMENT
 
@@ -453,138 +456,7 @@ class AssessmentSubRendererTestCase(TestCase):
         self.assertEqual(ser_tbl["rows"][3]["cells"][0]["rowspan"], 2)
 
 
-
-class TextSubRendererTestCase(TestCase):
-    def setUp(self):
-        from handlers.renderers.simple.text_renderer import TextSubRenderer
-        self.renderer = TextSubRenderer()
-    def test_can_render_validates_type_and_code(self):
-        self.assertTrue(self.renderer.can_render({"type": "text", "code": "custom_001"}))
-        self.assertTrue(self.renderer.can_render({"type": "text", "code": "subject_name_vi"}))
-        self.assertTrue(self.renderer.can_render({"type": "text", "name": "Chính sách mới"}))
-        self.assertFalse(self.renderer.can_render({"type": "table"}))
-        self.assertFalse(self.renderer.can_render("not_a_dict"))
-
-    def test_render_updates_existing_paragraph_with_colon(self):
-        doc = Document()
-        p = doc.add_paragraph("Tên môn học tiếng Việt: [Chưa có]")
-        sub_section = {
-            "type": "text",
-            "code": "subject_name_vi",
-            "name": "Tên môn học tiếng Việt",
-            "content": "Kiến trúc phần mềm",
-        }
-        self.renderer.render(doc, sub_section, {"dummy": True})
-        self.assertEqual(p.text, "Tên môn học tiếng Việt: Kiến trúc phần mềm")
-
-    def test_render_updates_existing_paragraph_with_placeholder(self):
-        doc = Document()
-        p = doc.add_paragraph("Môn học: {{custom_code}}")
-        sub_section = {
-            "type": "text",
-            "code": "custom_code",
-            "content": "An toàn thông tin",
-        }
-        self.renderer.render(doc, sub_section, {"dummy": True})
-        self.assertEqual(p.text, "Môn học: An toàn thông tin")
-
-    def test_render_appends_new_paragraph_for_custom_section(self):
-        doc = Document()
-        sub_section = {
-            "type": "text",
-            "code": "policy_note",
-            "name": "Chính sách học phần",
-            "position": 5,
-            "content": "Đi học đầy đủ 80%",
-        }
-        self.renderer.render(doc, sub_section, {"dummy": True})
-        self.assertEqual(len(doc.paragraphs), 1)
-        p = doc.paragraphs[0]
-        self.assertEqual(p.text, "5. Chính sách học phần: Đi học đầy đủ 80%")
-        self.assertTrue(p.runs[0].bold)
-        self.assertEqual(p.runs[0].text, "5. Chính sách học phần: ")
-        self.assertEqual(p.runs[1].text, "Đi học đầy đủ 80%")
-
-
-
-class SelectionSubRendererTestCase(TestCase):
-    def setUp(self):
-        from handlers.renderers.simple.selection_renderer import SelectionSubRenderer
-        self.renderer = SelectionSubRenderer()
-    def test_can_render_validates_type(self):
-        self.assertTrue(self.renderer.can_render({"type": "selection", "code": "custom_sel"}))
-        self.assertTrue(self.renderer.can_render({"type": "selection", "code": "teaching_methods"}))
-        self.assertFalse(self.renderer.can_render({"type": "text"}))
-
-    def test_render_updates_existing_paragraph_for_custom_selection(self):
-        doc = Document()
-        p = doc.add_paragraph("Ngôn ngữ giảng dạy: [Mặc định]")
-        sub_section = {
-            "type": "selection",
-            "name": "Ngôn ngữ giảng dạy",
-            "code": "language",
-            "selected_values": [{"name_value": "Tiếng Anh"}, {"name_value": "Tiếng Việt"}],
-        }
-        self.renderer.render(doc, sub_section, {"dummy": True})
-        self.assertEqual(p.text, "Ngôn ngữ giảng dạy: Tiếng Anh, Tiếng Việt")
-
-    def test_render_appends_new_paragraph_for_custom_selection(self):
-        doc = Document()
-        sub_section = {
-            "type": "selection",
-            "name": "Hình thức đánh giá",
-            "code": "custom_exam_type",
-            "position": 4,
-            "selected_values": [{"name_value": "Trắc nghiệm"}],
-        }
-        self.renderer.render(doc, sub_section, {"dummy": True})
-        self.assertEqual(len(doc.paragraphs), 1)
-        p = doc.paragraphs[0]
-        self.assertEqual(p.text, "4. Hình thức đánh giá: Trắc nghiệm")
-        self.assertTrue(p.runs[0].bold)
-
-
-
-class TableSubRendererTestCase(TestCase):
-    def setUp(self):
-        from handlers.renderers.simple.table_renderer import TableSubRenderer
-        self.renderer = TableSubRenderer()
-    def test_can_render_validates_type(self):
-        self.assertTrue(self.renderer.can_render({"type": "table", "code": "custom_table"}))
-        self.assertFalse(self.renderer.can_render({"type": "text"}))
-
-    def test_render_creates_table_from_schema(self):
-        doc = Document()
-        sub_section = {
-            "type": "table",
-            "name": "Bảng phân bổ thời gian",
-            "position": 3,
-            "table_schema": {
-                "columns": [
-                    {"id": "col1", "headerName": "Tuần", "field": "col1"},
-                    {"id": "col2", "headerName": "Chủ đề", "field": "col2"},
-                ],
-                "rows": [
-                    {"col1": "Tuần 1", "col2": "Giới thiệu chung"},
-                    {"col1": "Tuần 2", "col2": "Cơ sở dữ liệu"},
-                ],
-            },
-        }
-        self.renderer.render(doc, sub_section, {"dummy": True})
-
-        self.assertEqual(len(doc.paragraphs), 1)
-        self.assertEqual(doc.paragraphs[0].text, "3. Bảng phân bổ thời gian")
-        self.assertTrue(doc.paragraphs[0].runs[0].bold)
-
-        self.assertEqual(len(doc.tables), 1)
-        tbl = doc.tables[0]
-        self.assertEqual(len(tbl.rows), 3)
-        self.assertEqual(len(tbl.columns), 2)
-        self.assertEqual(tbl.rows[0].cells[0].text, "Tuần")
-        self.assertEqual(tbl.rows[0].cells[1].text, "Chủ đề")
-        self.assertEqual(tbl.rows[1].cells[0].text, "Tuần 1")
-        self.assertEqual(tbl.rows[1].cells[1].text, "Giới thiệu chung")
-
+class DynamicTableBlockProcessorTestCase(TestCase):
     def test_dynamic_table_includes_row_title(self):
         from handlers.docx_renderer.block_processor import BlockProcessor
         doc = Document()
@@ -703,7 +575,7 @@ class CLOPLOMatrixFormattingTestCase(TestCase):
             for cell in row.cells:
                 tcW = cell._tc.get_or_add_tcPr().find(f"{{{w_ns}}}tcW")
                 self.assertIsNotNone(tcW)
-                self.assertEqual(tcW.attrib.get(f"{{{w_ns}}}w"), "2835")
+                self.assertEqual(tcW.attrib.get(f"{{{w_ns}}}w"), "5670")
 
         p_style = {"alignment": "JUSTIFY"}
         StyleManager._format_paragraphs([title_p], p_style, {})
@@ -1208,11 +1080,11 @@ class MaterialSubRendererIsolationTestCase(TestCase):
         self.assertIn("Giáo trình Cấu trúc dữ liệu", credit_p.text)
         self.assertEqual(other_p.text, "10. Mục kế tiếp cần giữ nguyên")
         texts = [p.text for p in doc.paragraphs]
-        idx = texts.index("5. Học liệu")
+        idx = texts.index("5.\tHọc liệu")
         self.assertEqual(
             texts[idx:idx + 5],
             [
-                "5. Học liệu",
+                "5.\tHọc liệu",
                 "• Giáo trình / Textbooks:",
                 "[1]. Giáo trình Python",
                 "• Tài liệu tham khảo / Other Materials:",
@@ -1258,6 +1130,54 @@ class MaterialSubRendererIsolationTestCase(TestCase):
         tbl = doc.tables[-1]
         data_row = tbl.rows[4]
         self.assertEqual(data_row.cells[-1].text, "[3][2]")
+
+    def test_schedule_supports_many_groups_with_unique_group_id_keys(self):
+        from docx import Document
+        from handlers.docx_renderer.table_manager import TableManager
+        from handlers.renderers.complex.schedule_renderer import ScheduleSubRenderer
+
+        tpl = TemplateSyllabus.objects.create(name="Multi Group Tpl", version="1.0")
+        col = CustomColumn.objects.create(
+            template=tpl,
+            table_code="teaching_sessions",
+            column_key="custom_teaching_sessions_001",
+            column_label="Phòng học",
+            column_type="text",
+            default_value="-",
+        )
+        for gid in range(101, 106):
+            CustomColumnValue.objects.create(
+                column=col,
+                object_id=f"g{gid}_1",
+                value=f"P.{gid}",
+            )
+
+        ref_data = [
+            {
+                "schedule_group": {"id": gid, "name": f"Nhóm lớp {gid}"},
+                "teaching_sessions": [{"session_no": 1, "content": f"Bài {gid}"}],
+            }
+            for gid in range(101, 106)
+        ]
+        doc = Document()
+        ScheduleSubRenderer().render(
+            doc, {"type": "reference", "code": "teaching_sessions", "reference_data": ref_data}, {}
+        )
+        self.assertEqual(len(doc.tables), 5)
+
+        fake_block = type("Blk", (), {"template_id": tpl.id, "config": {}})()
+        TableManager._apply_custom_columns(
+            list(doc.tables),
+            [{"column_key": col.column_key, "column_label": col.column_label, "default_value": "-"}],
+            fake_block,
+            syllabus=object(),
+            object_ids=None,
+            target_table_index=0,
+            table_code="teaching_sessions",
+        )
+        rendered_rooms = [tbl.rows[4].cells[-1].text for tbl in doc.tables]
+        self.assertEqual(rendered_rooms, ["P.101", "P.102", "P.103", "P.104", "P.105"])
+
 
 
 

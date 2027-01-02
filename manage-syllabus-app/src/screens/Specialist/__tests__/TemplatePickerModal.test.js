@@ -41,7 +41,7 @@ describe("TemplatePickerModal", () => {
 
     const item = await screen.findByText("Template 2026");
     fireEvent.click(item);
-    fireEvent.click(screen.getByRole("button", { name: "Mở Studio" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mở trình thiết kế" }));
 
     expect(onSelectTemplate).toHaveBeenCalledWith("/specialist/templates/2/builder");
   });

@@ -27,6 +27,8 @@ import ScheduleActivitySection from "../sections/ScheduleActivitySection";
 import PageOrientationSection from "../sections/PageOrientationSection";
 import CustomColumnModal from "../sections/CustomColumnModal";
 import DisplayTypeSection from "../sections/DisplayTypeSection";
+import BlockAdvancedOptionsSection from "../sections/BlockAdvancedOptionsSection";
+import {OptionPillGroup} from "../../common";
 import BlockLivePreviewPane from "./BlockLivePreviewPane";
 import useBlockDrawerHistory from "../hooks/useBlockDrawerHistory";
 
@@ -64,9 +66,9 @@ export const BlockFormatDrawer = ({
     block?.config?.table_code ||
     block?.config?.code ||
     block?.code?.toLowerCase();
-  const isDisplayTypeSupported = ["credit", "lecturer_info"].includes(
-    tableCode,
-  );
+  const isDisplayTypeSupported =
+    ["credit", "lecturer_info"].includes(tableCode) ||
+    block?.block_type === "selection";
 
   const {
     titleStyle,
@@ -92,6 +94,8 @@ export const BlockFormatDrawer = ({
     setDraftActivityTypes,
     pageOrientation,
     setPageOrientation,
+    advancedConfig,
+    setAdvancedConfig,
     handleUndo,
     handleRedo,
     canUndo,
@@ -106,15 +110,19 @@ export const BlockFormatDrawer = ({
     isDisplayTypeSupported,
   });
 
+  const isStructuredReference =
+    block?.block_type === "reference" && tableCode !== "learning_material";
   const isTableBlock =
-    (block?.block_type === "table" ||
-      (block?.block_type === "reference" &&
-        tableCode !== "learning_material")) &&
+    (block?.block_type === "table" || isStructuredReference) &&
     displayType === "TABLE";
+  const isTextCustomFieldSupported =
+    ["credit", "lecturer_info"].includes(tableCode) && displayType === "TEXT";
   const levelOptions = NESTED_TABLE_LEVELS[tableCode] || null;
   const isNested = Boolean(levelOptions);
   const supportsCustomColumn =
-    isTableBlock && tableCode && !UNSUPPORTED_CUSTOM_COLUMN.has(tableCode);
+    Boolean(tableCode) &&
+    !UNSUPPORTED_CUSTOM_COLUMN.has(tableCode) &&
+    (isTableBlock || isTextCustomFieldSupported);
 
   const namedStyles = blockLayout?.named_styles || {};
   const defaultTitleStyle = namedStyles.SYLLABUS_HEADING_2 || {
@@ -373,15 +381,22 @@ export const BlockFormatDrawer = ({
   const updateContentStyle = (key, val) =>
     setContentStyle((prev) => ({...prev, [key]: val}));
   const updateParagraphLayout = (key, val) => {
+    if (key === "keep_with_next") {
+      setTitleStyle((prev) => ({...prev, keep_with_next: val}));
+      return;
+    }
     setTitleStyle((prev) => ({...prev, [key]: val}));
     setContentStyle((prev) => ({...prev, [key]: val}));
   };
+  const updateAdvancedConfig = (key, val) =>
+    setAdvancedConfig((prev) => ({...prev, [key]: val}));
 
   const sharedParagraphStyle = {
     alignment: contentStyle.alignment ?? titleStyle.alignment,
     line_spacing: contentStyle.line_spacing ?? titleStyle.line_spacing,
     space_before_pt: contentStyle.space_before_pt ?? titleStyle.space_before_pt,
     space_after_pt: contentStyle.space_after_pt ?? titleStyle.space_after_pt,
+    keep_with_next: titleStyle.keep_with_next,
   };
   const sharedDefaultParagraphStyle = {
     alignment:
@@ -407,7 +422,8 @@ export const BlockFormatDrawer = ({
         {
           [block.code]: {
             ...(block.config || {}),
-            display_type: displayType,
+            ...advancedConfig,
+            ...(isDisplayTypeSupported ? {display_type: displayType} : {}),
             text_format: textFormat,
             list_bullet: listBullet,
             column_overrides: columnOverrides,
@@ -434,7 +450,8 @@ export const BlockFormatDrawer = ({
       style_config: {title_style: titleStyle, content_style: contentStyle},
       config: {
         ...(block.config || {}),
-        display_type: displayType,
+        ...advancedConfig,
+        ...(isDisplayTypeSupported ? {display_type: displayType} : {}),
         text_format: textFormat,
         list_bullet: listBullet,
         column_overrides: columnOverrides,
@@ -541,7 +558,7 @@ export const BlockFormatDrawer = ({
       key: "title",
       label: (
         <span className="font-semibold text-gray-800 flex items-center gap-1.5">
-          <PushpinOutlined className="text-blue-600" /> TIÊU ĐỀ (Title)
+          <PushpinOutlined className="text-blue-600" /> TIÊU ĐỀ MỤC CON
         </span>
       ),
       children: (
@@ -558,7 +575,7 @@ export const BlockFormatDrawer = ({
       key: "content",
       label: (
         <span className="font-semibold text-gray-800 flex items-center gap-1.5">
-          <FileTextOutlined className="text-blue-600" /> NỘI DUNG (Content)
+          <FileTextOutlined className="text-blue-600" /> NỘI DUNG TRÌNH BÀY
         </span>
       ),
       children: (
@@ -575,7 +592,7 @@ export const BlockFormatDrawer = ({
       key: "paragraph",
       label: (
         <span className="font-semibold text-gray-800 flex items-center gap-1.5">
-          <AlignLeftOutlined className="text-blue-600" /> CĂN LỀ &amp; KHOẢNG CÁCH (Dùng chung)
+          <AlignLeftOutlined className="text-blue-600" /> CĂN LỀ &amp; GIÃN CÁCH ĐOẠN
         </span>
       ),
       children: (
@@ -583,6 +600,7 @@ export const BlockFormatDrawer = ({
           style={sharedParagraphStyle}
           defaultStyle={sharedDefaultParagraphStyle}
           onUpdate={updateParagraphLayout}
+          showKeepWithNext
         />
       ),
     },
@@ -598,15 +616,26 @@ export const BlockFormatDrawer = ({
         listBullet={listBullet}
         setListBullet={setListBullet}
         tableCode={tableCode}
+        blockType={block?.block_type}
         isDisplayTypeSupported={isDisplayTypeSupported}
+        advancedConfig={advancedConfig}
+        onUpdateAdvanced={updateAdvancedConfig}
       />
 
-      {isTableBlock && supportsCustomColumn && (
+      <BlockAdvancedOptionsSection
+        advancedConfig={advancedConfig}
+        onUpdate={updateAdvancedConfig}
+        isTableBlock={isTableBlock}
+        tableCode={tableCode}
+      />
+
+      {supportsCustomColumn && (
         <CustomColumnSection
           tableCode={tableCode}
           baseColCount={baseCols.length}
           supportsCustomColumn={supportsCustomColumn}
           isNested={isNested}
+          isTextMode={isTextCustomFieldSupported}
           draftCustomColumns={draftCustomColumns}
           onOpenAdd={handleOpenAddColumn}
           onApplyPreset={handleApplyPreset}
@@ -667,6 +696,7 @@ export const BlockFormatDrawer = ({
       tableLabelOverrides={tableLabelOverrides}
       draftActivityTypes={draftActivityTypes}
       isScheduleBlock={isScheduleBlock}
+      advancedConfig={advancedConfig}
       mobileViewTab="preview"
       inline={true}
     />
@@ -689,7 +719,7 @@ export const BlockFormatDrawer = ({
         <div className="px-6 py-4 border-b border-[#e2e8f0] bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h3 className="text-[18px] font-bold text-[#1f2937] m-0 truncate">
-              {`Định dạng Block: ${blockTitle}`}
+              {`Định dạng mục con: ${blockTitle}`}
             </h3>
             <p className="text-[12px] text-[#6b7280] mt-0.5 mb-0">
               Chỉnh sửa định dạng bên trái — xem trước trực tiếp ngay bên phải
@@ -720,7 +750,7 @@ export const BlockFormatDrawer = ({
                 onClick={handlePreview}
                 className="h-9 px-3.5 rounded-[8px] font-medium"
               >
-                Xem trước DOCX
+                Xem trước bản Word
               </Button>
             )}
             <Button
@@ -735,32 +765,19 @@ export const BlockFormatDrawer = ({
               onClick={handleSave}
               className="h-9 px-4 rounded-[8px] font-semibold"
             >
-              Lưu Block
+              Lưu mục con
             </Button>
           </div>
         </div>
 
         <div className="lg:hidden px-4 pt-3 bg-[#f8fafc]">
-          <div className="grid grid-cols-2 gap-2 w-full">
-            {MOBILE_VIEW_TABS.map((tab) => {
-              const isSelected = mobileViewTab === tab.value;
-              return (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => setMobileViewTab(tab.value)}
-                  className={`py-1.5 text-[13px] rounded-[8px] transition-colors text-center cursor-pointer select-none flex items-center justify-center gap-1.5 ${
-                    isSelected
-                      ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                      : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                  }`}
-                >
-                  {tab.icon && <span className="text-[12px]">{tab.icon}</span>}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <OptionPillGroup
+            columns={2}
+            size="md"
+            options={MOBILE_VIEW_TABS}
+            value={mobileViewTab}
+            onChange={setMobileViewTab}
+          />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 h-[76vh] max-h-[800px] overflow-hidden bg-[#f8fafc]">
@@ -809,6 +826,7 @@ export const BlockFormatDrawer = ({
         open={isColModalOpen}
         editingColumn={editingColumn}
         levelOptions={levelOptions}
+        isTextMode={isTextCustomFieldSupported}
         onCancel={() => setIsColModalOpen(false)}
         onSubmit={handleColumnFormSubmit}
       />

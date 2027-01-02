@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Drawer, Button, message } from "antd";
 import { UndoOutlined, EyeOutlined, FormatPainterOutlined } from "@ant-design/icons";
 import StyleControls from "../controls/StyleControls";
+import { OptionPillGroup } from "../../common";
 
 const areObjectsEqual = (a, b) => {
   if (a === b) return true;
@@ -162,7 +163,7 @@ export const MainSectionFormatDrawer = ({
                 onClick={handlePreview}
                 className="h-9 px-4 rounded-[8px] font-medium"
               >
-                Xem trước DOCX
+                Xem trước bản Word
               </Button>
             )}
             <Button onClick={onClose} className="h-9 px-4 rounded-[8px] font-medium">
@@ -175,33 +176,20 @@ export const MainSectionFormatDrawer = ({
               onClick={handleSave}
               className="h-9 px-4 rounded-[8px] font-medium"
             >
-              Lưu style mục lớn
+              Lưu định dạng phần lớn
             </Button>
           </div>
         </div>
       }
     >
       <div className="lg:hidden mb-4">
-        <div className="grid grid-cols-3 gap-2 w-full">
-          {MOBILE_VIEW_TABS.map((tab) => {
-            const isSelected = mobileViewTab === tab.value;
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                onClick={() => setMobileViewTab(tab.value)}
-                className={`py-1.5 text-[13px] rounded-[8px] transition-colors text-center cursor-pointer select-none flex items-center justify-center gap-1.5 ${
-                  isSelected
-                    ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                    : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-                }`}
-              >
-                {tab.icon && <span className="text-[12px]">{tab.icon}</span>}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <OptionPillGroup
+          columns={3}
+          size="md"
+          options={MOBILE_VIEW_TABS}
+          value={mobileViewTab}
+          onChange={setMobileViewTab}
+        />
       </div>
 
       <div className="flex flex-col lg:grid lg:grid-cols-2 gap-6 lg:h-full min-h-0">
@@ -211,7 +199,7 @@ export const MainSectionFormatDrawer = ({
           }`}
         >
           <div className="text-[13px] font-semibold text-[#1f2937]">
-            Font chữ, Cỡ chữ &amp; Căn lề giãn cách
+            Phông chữ, Cỡ chữ &amp; Giãn cách đoạn
           </div>
           <div className="bg-white p-4 rounded-[10px] border border-[#e2e8f0]">
             <StyleControls
@@ -230,7 +218,7 @@ export const MainSectionFormatDrawer = ({
         >
           <div className="text-[13px] font-semibold text-[#1f2937] mb-3 flex items-center gap-1.5">
             <EyeOutlined className="text-[#1890ff]" />
-            <span>Bản xem trước mục lớn</span>
+            <span>Xem trước tiêu đề phần lớn</span>
           </div>
           <div className="flex-1 overflow-y-auto bg-[#f8fafc] p-4 rounded-[10px] border border-[#e2e8f0] min-h-[280px]">
             <div className="bg-white p-[16px] border border-[#e2e8f0] rounded-[8px]">

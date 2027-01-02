@@ -256,18 +256,25 @@ class AssessmentReferenceUpdater(ReferenceUpdater):
 
     def update(self, instance, ref_data) -> None:
         self._validate_total_weight(ref_data)
-        for item in ref_data:
+        active_type_ids = []
+        for item in (ref_data or []):
             type_assessment_id = item.get("type_assessment", {}).get("id")
             if not type_assessment_id:
                 continue
+            methods_data = item.get("assessment_methods", [])
+            if not methods_data:
+                continue
+            active_type_ids.append(type_assessment_id)
             assessment, _ = Assessment.objects.get_or_create(
                 syllabus=instance, type_assessment_id=type_assessment_id
             )
-            methods_data = item.get("assessment_methods", [])
             incoming_method_ids = [m.get("id") for m in methods_data if m.get("id")]
             assessment.assessment_methods.exclude(id__in=incoming_method_ids).delete()
             for method_data in methods_data:
                 self._upsert_method(assessment, method_data)
+        Assessment.objects.filter(syllabus=instance).exclude(
+            type_assessment_id__in=active_type_ids
+        ).delete()
 
     @staticmethod
     def _validate_total_weight(ref_data) -> None:
@@ -345,11 +352,21 @@ class TeachingScheduleReferenceUpdater(ReferenceUpdater):
 
     @classmethod
     def validate_schedule_groups(cls, ref_data) -> None:
+        seen_names = set()
         for idx, group_data in enumerate(ref_data or []):
+            raw_name = (group_data.get("schedule_group") or {}).get("name") or ""
+            norm_name = " ".join(str(raw_name).split()).lower()
+            if norm_name and norm_name in seen_names:
+                raise serializers.ValidationError({
+                    "err_msg": f'Kế hoạch giảng dạy bị trùng tên lớp học: "{raw_name.strip()}".'
+                })
+            if norm_name:
+                seen_names.add(norm_name)
+
             duplicates = cls.find_duplicate_sessions_in_group(group_data.get("teaching_sessions", []))
             if not duplicates:
                 continue
-            group_name = (group_data.get("schedule_group") or {}).get("name") or f"Nhóm {idx + 1}"
+            group_name = raw_name or f"Nhóm {idx + 1}"
             raise serializers.ValidationError({
                 "err_msg": f"Kế hoạch giảng dạy ({group_name}) có số buổi bị trùng lặp: Buổi {', '.join(duplicates)}."
             })
@@ -433,7 +450,6 @@ REFERENCE_UPDATERS: dict[str, ReferenceUpdater] = {
     "credit": CreditReferenceUpdater(),
     "requirement_subject": RequirementSubjectReferenceUpdater(),
     "objective_outcomes": ObjectiveOutcomesReferenceUpdater(),
-    "objectives_and_outcomes": ObjectiveOutcomesReferenceUpdater(),
     "course_learning_outcomes": CourseLearningOutcomesReferenceUpdater(),
     "learning_material": LearningMaterialReferenceUpdater(),
     "assessment_method": AssessmentReferenceUpdater(),

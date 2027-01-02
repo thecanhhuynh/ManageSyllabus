@@ -163,11 +163,55 @@ class SyllabusLifecycleEndpointNegativeTestCase(TestCase):
         res = self.client.post(f"/syllabuses/{self.syllabus.id}/approve/")
         self.assertIn(res.status_code, (403, 404))
 
-    def test_export_unapproved_syllabus_returns_400(self):
+    def test_export_unapproved_syllabus_returns_409(self):
         self.client.force_authenticate(user=self.lecturer_a)
         res = self.client.get(f"/export-syllabus/{self.syllabus.id}/")
-        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.status_code, 409)
 
     def test_export_nonexistent_syllabus_returns_404(self):
         self.client.force_authenticate(user=self.lecturer_a)
         self.assertEqual(self.client.get("/export-syllabus/999999/").status_code, 404)
+
+    def test_export_docx_rbac_only_owner_admin_and_same_faculty_leader(self):
+        import io
+        from unittest.mock import patch
+
+        admin_user = User.objects.create_user(
+            username="admin_exp_rbac", password="Password123!", user_role="admin", is_staff=True
+        )
+        specialist_user = User.objects.create_user(
+            username="spec_exp_rbac", password="Password123!", user_role="specialist"
+        )
+        other_lecturer = User.objects.create_user(
+            username="lec_other_exp_rbac", password="Password123!", user_role="lecturer"
+        )
+        Lecturer.objects.create(
+            user=other_lecturer, faculty=self.faculty, faculty_role=Lecturer.FacultyRole.LECTURER
+        )
+        same_leader = User.objects.create_user(
+            username="leader_same_exp_rbac", password="Password123!", user_role="lecturer"
+        )
+        Lecturer.objects.create(
+            user=same_leader, faculty=self.faculty, faculty_role=Lecturer.FacultyRole.DEAN
+        )
+
+        self.syllabus.status = Syllabus.Status.APPROVED
+        self.syllabus.approved_by = same_leader
+        self.syllabus.save(update_fields=["status", "approved_by"])
+
+        res_anon = self.client.get(f"/export-syllabus/{self.syllabus.id}/")
+        self.assertEqual(res_anon.status_code, 401)
+
+        for denied_user in (other_lecturer, self.other_leader, specialist_user):
+            self.client.force_authenticate(user=denied_user)
+            res = self.client.get(f"/export-syllabus/{self.syllabus.id}/")
+            self.assertEqual(res.status_code, 403, f"Expected 403 for {denied_user.username}")
+
+        with patch(
+            "syllabuses.views.syllabus_views.ExportSyllabusDocxView._render_docx",
+            return_value=io.BytesIO(b"PK\x03\x04fake"),
+        ):
+            for allowed_user in (self.lecturer_a, admin_user, same_leader):
+                self.client.force_authenticate(user=allowed_user)
+                res = self.client.get(f"/export-syllabus/{self.syllabus.id}/")
+                self.assertEqual(res.status_code, 200, f"Expected 200 for {allowed_user.username}")

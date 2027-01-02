@@ -13,7 +13,14 @@ import {
 } from "antd";
 import {PlusOutlined, DeleteOutlined, SearchOutlined} from "@ant-design/icons";
 import TeachingActivityService from "../../services/teachingActivityService";
+import {getApiErrorMessage} from "../../utils/apiMessage";
 import {useSyllabusStore} from "../../store/useSyllabusStore";
+import {
+  useCustomColumns,
+  CustomColumnField,
+  buildCustomValueKey,
+  resolveCustomFieldValue,
+} from "../custom_columns";
 import {WarningAlert, CloTagSelector} from "../../components/common";
 import {DEFAULT_SCHEDULE_ACTIVITIES} from "../../components/block_styler";
 
@@ -72,7 +79,8 @@ const resolveActivityMeta = (typeName) => {
   };
 };
 
-const normalizeName = (val) => String(val || "").trim().toLowerCase();
+const normalizeName = (val) =>
+  String(val || "").trim().replace(/\s+/g, " ").toLowerCase();
 
 const getActivityName = (act) =>
   String(act?.name || act?.activity_type?.name || "").trim();
@@ -130,15 +138,6 @@ const mergeSessionActivityColumns = (templateActivities, sessionActivities) => {
     merged.push({name});
   });
   return merged;
-};
-
-const resolveScheduleGroupKey = (groupName = "") => {
-  const norm = String(groupName || "").trim().toLowerCase();
-  if (norm.includes("thực hành") || norm.includes("practice")) return "practice";
-  if (norm.includes("chiều") || norm.includes("tối") || norm.includes("evening")) {
-    return "evening";
-  }
-  return "morning";
 };
 
 const computeScheduleHours = (referenceData) => {
@@ -229,7 +228,7 @@ const ActivityInputsRow = ({
 
 const SessionContent = ({
   session,
-  groupKey = "morning",
+  groupKey = "g0",
   cloOptions,
   assessmentOptions,
   materialOptions,
@@ -241,19 +240,11 @@ const SessionContent = ({
     useSyllabusStore((state) => state.labelOverrides) || EMPTY_OBJECT;
   const scheduleLabels =
     labelOverrides.teaching_sessions || EMPTY_OBJECT;
-  const customColumns =
-    useSyllabusStore((state) => state.customColumns) || EMPTY_ARRAY;
-  const customValues =
-    useSyllabusStore((state) => state.customValues) || EMPTY_OBJECT;
-  const updateCustomValue = useSyllabusStore(
-    (state) => state.updateCustomValue,
-  );
-
-  const scheduleCustomCols = customColumns.filter(
-    (c) =>
-      c.table_code === "teaching_sessions" &&
-      c.is_active !== false,
-  );
+  const {
+    columns: scheduleCustomCols,
+    customValues,
+    updateCustomValue,
+  } = useCustomColumns("teaching_sessions");
   const effectiveActivityTypes =
     activityTypes.length > 0 ? activityTypes : DEFAULT_SCHEDULE_ACTIVITIES;
 
@@ -330,13 +321,13 @@ const SessionContent = ({
         <Row gutter={16}>
           <Col span={8}>
             <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
-              {scheduleLabels.col_clo || "Đáp ứng CLOs"}
+              {scheduleLabels.col_clo || "Chuẩn đầu ra học phần (CLO)"}
             </div>
             <CloTagSelector
               selectedIds={selectedCloIds}
               options={cloOptions}
               disabled={readOnly}
-              placeholder="+ CLO"
+              placeholder="+ Chuẩn đầu ra"
               onChange={(ids) =>
                 handleRelationChange("course_learning_outcomes", ids)
               }
@@ -344,7 +335,7 @@ const SessionContent = ({
           </Col>
           <Col span={8}>
             <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
-              {scheduleLabels.col_assessment || "Đánh giá (Assessments)"}
+              {scheduleLabels.col_assessment || "Bài đánh giá"}
             </div>
             <Select
               mode="multiple"
@@ -382,14 +373,9 @@ const SessionContent = ({
           <Row gutter={16}>
             {scheduleCustomCols.map((col) => {
               const sessionKey = session.session_no || session.id || 0;
-              const scopedKey = `${col.id}_${groupKey}_${sessionKey}`;
-              const legacyKey = `${col.id}_${sessionKey}`;
-              const val =
-                customValues[scopedKey] ??
-                customValues[legacyKey] ??
-                customValues[col.id] ??
-                col.default_value ??
-                "";
+              const rowScope = `${groupKey}_${sessionKey}`;
+              const scopedKey = buildCustomValueKey(col.id, rowScope);
+              const val = resolveCustomFieldValue(customValues, col, rowScope, false);
               return (
                 <Col
                   span={Math.max(
@@ -401,12 +387,11 @@ const SessionContent = ({
                   <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
                     {col.column_label}
                   </div>
-                  <Input
-                    placeholder={`Nhập ${col.column_label}...`}
-                    className="w-full rounded-md text-sm font-normal text-gray-700"
+                  <CustomColumnField
+                    column={col}
                     value={val}
                     disabled={readOnly}
-                    onChange={(e) => updateCustomValue(scopedKey, e.target.value)}
+                    onChange={(nextVal) => updateCustomValue(scopedKey, nextVal)}
                   />
                 </Col>
               );
@@ -456,7 +441,7 @@ const ScheduleGroupCard = ({
   const [searchQuery, setSearchQuery] = useState("");
   const groupName =
     group?.schedule_group?.name || `Nhóm lịch trình ${groupIdx + 1}`;
-  const groupKey = resolveScheduleGroupKey(groupName);
+  const groupKey = `g${group?.schedule_group?.id ?? 0}`;
   const sessions = group?.teaching_sessions || EMPTY_ARRAY;
 
   const activitySummary = useMemo(
@@ -842,13 +827,20 @@ const TeachingSessionEditor = ({item, readOnly = false}) => {
     const existingIds = new Set(
       (referenceData || []).map((g) => Number(g?.schedule_group?.id)),
     );
+    const existingNames = new Set(
+      (referenceData || []).map((g) => normalizeName(g?.schedule_group?.name)),
+    );
 
     if (selectedExistingGroupId) {
       const picked = availableScheduleGroups.find(
         (g) => Number(g.id) === Number(selectedExistingGroupId),
       );
-      if (!picked || existingIds.has(Number(picked.id))) {
-        message.warning("Nhóm lớp học này đã tồn tại trong đề cương.");
+      if (
+        !picked ||
+        existingIds.has(Number(picked.id)) ||
+        existingNames.has(normalizeName(picked.name))
+      ) {
+        message.warning("Lớp học này đã tồn tại trong đề cương.");
         return;
       }
       const nextData = [
@@ -862,9 +854,25 @@ const TeachingSessionEditor = ({item, readOnly = false}) => {
       return;
     }
 
-    const trimmedName = newGroupName.trim();
+    const trimmedName = newGroupName.trim().replace(/\s+/g, " ");
     if (!trimmedName) {
       message.warning("Vui lòng chọn nhóm có sẵn hoặc nhập tên lớp học mới.");
+      return;
+    }
+
+    const normalizedNewName = normalizeName(trimmedName);
+    if (existingNames.has(normalizedNewName)) {
+      message.warning(`Lớp học "${trimmedName}" đã tồn tại trong đề cương.`);
+      return;
+    }
+
+    const existingCatalog = availableScheduleGroups.find(
+      (g) => normalizeName(g?.name) === normalizedNewName,
+    );
+    if (existingCatalog) {
+      message.warning(
+        `Lớp học "${existingCatalog.name}" đã có trong danh sách lớp có sẵn. Vui lòng chọn từ danh sách phía trên.`,
+      );
       return;
     }
 
@@ -881,7 +889,7 @@ const TeachingSessionEditor = ({item, readOnly = false}) => {
       message.success(`Đã tạo và thêm nhóm "${created.name}"`);
     } catch (err) {
       console.error(err);
-      message.error("Không thể tạo nhóm lớp học mới!");
+      message.error(getApiErrorMessage(err, "Không thể tạo nhóm lớp học mới!"));
     } finally {
       setAddingGroup(false);
     }
@@ -1057,12 +1065,16 @@ const TeachingSessionEditor = ({item, readOnly = false}) => {
                 if (val) setNewGroupName("");
               }}
               options={availableScheduleGroups
-                .filter(
-                  (g) =>
-                    !(referenceData || []).some(
-                      (rg) => Number(rg?.schedule_group?.id) === Number(g.id),
-                    ),
-                )
+                .filter((g, idx, arr) => {
+                  const norm = normalizeName(g?.name);
+                  const alreadyInSyllabus = (referenceData || []).some(
+                    (rg) =>
+                      Number(rg?.schedule_group?.id) === Number(g.id) ||
+                      normalizeName(rg?.schedule_group?.name) === norm,
+                  );
+                  if (alreadyInSyllabus) return false;
+                  return arr.findIndex((x) => normalizeName(x?.name) === norm) === idx;
+                })
                 .map((g) => ({label: g.name, value: g.id}))}
             />
           </div>

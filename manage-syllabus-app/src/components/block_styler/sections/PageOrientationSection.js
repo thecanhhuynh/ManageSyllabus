@@ -1,6 +1,7 @@
 import React from "react";
 import { Alert, Button } from "antd";
 import { FileOutlined, SwapOutlined } from "@ant-design/icons";
+import { OptionPillGroup } from "../../common";
 
 const ORIENTATION_OPTIONS = [
   { label: "Tự động", value: "auto" },
@@ -34,32 +35,23 @@ export const PageOrientationSection = ({
           ) : (
             <FileOutlined className="text-blue-600" />
           )}
-          Hướng trang DOCX
+          Hướng trang giấy
         </span>
         <span className="text-[11px] text-gray-500">
-          {effectiveLandscape ? "A4 Ngang" : "A4 Dọc"}
+          {effectiveLandscape ? "Khổ ngang (A4)" : "Khổ dọc (A4)"}
         </span>
       </div>
-
-      <div className="grid grid-cols-3 gap-2 w-full">
-        {ORIENTATION_OPTIONS.map((opt) => {
-          const isSelected = value === opt.value;
-          return (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => onChange?.(opt.value)}
-              className={`py-1.5 text-[13px] rounded-[8px] transition-colors text-center cursor-pointer select-none flex items-center justify-center gap-1 ${
-                isSelected
-                  ? "bg-[#1890ff] text-white font-semibold border border-[#1890ff]"
-                  : "bg-white text-[#374151] font-medium border border-[#e2e8f0] hover:border-[#1890ff] hover:text-[#1890ff]"
-              }`}
-            >
-              <span>{opt.label}</span>
-            </button>
-          );
-        })}
+      <div className="text-[11px] text-gray-500 leading-snug">
+        Chọn khổ ngang khi bảng có nhiều cột để nội dung hiển thị rộng rãi, không bị ép chữ.
       </div>
+
+      <OptionPillGroup
+        columns={3}
+        size="md"
+        options={ORIENTATION_OPTIONS}
+        value={value}
+        onChange={onChange}
+      />
 
       {showPortraitWarning && (
         <Alert

@@ -2,16 +2,30 @@ import React from "react";
 import {Popover, Tag, Tooltip} from "antd";
 import {EditOutlined} from "@ant-design/icons";
 import ParagraphRenderer from "../ParagraphRenderer";
-import {CellAlignPopoverContent} from "./CellAlignmentPopover";
+import {CellAlignPopoverContent, ALIGN_LABELS} from "./CellAlignmentPopover";
 import {HeaderCellPopoverContent} from "./HeaderCellPopoverContent";
 import {
   getCellWidth,
   getCellMinWidth,
   getCellPadding,
   getEffectiveAlignment,
+  parseCheckboxText,
+  renderCheckbox,
+  resolveCheckboxTextStyle,
 } from "./TablePreviewHelpers";
 
-export const TableCellContent = ({ cell, isMatrix, effectiveAlign, overrideText }) => {
+export const TableCellContent = ({ cell, isMatrix, isCheckbox, effectiveAlign, overrideText }) => {
+  if (isCheckbox) {
+    const parsed = parseCheckboxText(cell.text);
+    if (parsed) {
+      return renderCheckbox(
+        parsed.checked,
+        parsed.label,
+        resolveCheckboxTextStyle(cell),
+        parsed.symbol,
+      );
+    }
+  }
   if (overrideText !== undefined && overrideText !== null) {
     return (
       <p
@@ -63,6 +77,7 @@ const getInteractiveCellStyle = (params) => {
     minWidth,
     maxWidth,
     isBorderless,
+    isCheckbox,
     isMatrix,
     isLegend,
     effectiveAlign,
@@ -73,10 +88,10 @@ const getInteractiveCellStyle = (params) => {
     width,
     minWidth,
     maxWidth,
-    border: isBorderless ? "none" : "1px solid #999",
+    border: isBorderless ? "none" : "1px solid #000000",
     padding: getCellPadding(isBorderless, isMatrix, isLegend),
     boxSizing: "border-box",
-    verticalAlign: "middle",
+    verticalAlign: isCheckbox ? "top" : "middle",
     wordBreak: isMatrix ? "normal" : "break-word",
     overflowWrap: isMatrix ? "normal" : "anywhere",
     hyphens: isMatrix ? "none" : "auto",
@@ -160,7 +175,9 @@ const StandardCellWrapper = ({
         Ô Hàng {ri === 0 ? "Tiêu đề" : ri}, Cột {ci + 1}
       </span>
       {currentAlign && (
-        <Tag className="mr-0 text-[10px] font-mono">{currentAlign}</Tag>
+        <Tag className="mr-0 text-[10px]">
+          Căn {ALIGN_LABELS[currentAlign] || currentAlign}
+        </Tag>
       )}
     </div>
   );
@@ -201,6 +218,7 @@ const StandardCellWrapper = ({
 const CellInnerWrapper = ({
   cell,
   isMatrix,
+  isCheckbox,
   effectiveAlign,
   currentAlign,
   ri,
@@ -219,6 +237,7 @@ const CellInnerWrapper = ({
     <TableCellContent
       cell={cell}
       isMatrix={isMatrix}
+      isCheckbox={isCheckbox}
       effectiveAlign={effectiveAlign}
       overrideText={overrideText}
     />
@@ -333,6 +352,7 @@ export const InteractiveTableCell = ({
   isKeyValue,
   isMatrix,
   isBorderless,
+  isCheckbox,
   isLegend,
   isSchedule,
   cellAlignments,
@@ -409,6 +429,7 @@ export const InteractiveTableCell = ({
     ),
     maxWidth: isMatrix ? (effectiveCi === 0 ? "60px" : "64px") : undefined,
     isBorderless,
+    isCheckbox,
     isMatrix,
     isLegend,
     effectiveAlign,
@@ -440,6 +461,7 @@ export const InteractiveTableCell = ({
       <CellInnerWrapper
         cell={cell}
         isMatrix={isMatrix}
+        isCheckbox={isCheckbox}
         effectiveAlign={effectiveAlign}
         currentAlign={currentAlign}
         ri={ri}
@@ -455,7 +477,7 @@ export const InteractiveTableCell = ({
         onClosePopover={onClosePopover}
       />
       {canResizeRight && (
-        <Tooltip title="Kéo viền để tăng/giảm độ rộng cột">
+        <Tooltip title="Kéo viền để chỉnh tỷ lệ độ rộng các cột">
           <div
             data-testid={`col-resizer-${ri}-${effectiveCi}`}
             onClick={(e) => e.stopPropagation()}

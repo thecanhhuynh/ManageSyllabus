@@ -1,10 +1,32 @@
 import React, {useState, useRef} from "react";
-import {Input, Button, Tooltip} from "antd";
+import {Input, Button, Tooltip, Switch} from "antd";
 import {PlusOutlined, QuestionCircleOutlined} from "@ant-design/icons";
 import TypographyPopover from "../shared/TypographyPopover";
 import SignatureColumnCard from "../shared/SignatureColumnCard";
 import {validateDateLine} from "../config/headerFooterValidator";
-import {DangerAlert} from "../../common";
+import {DangerAlert, OptionPillGroup} from "../../common";
+
+const SIG_BORDER_OPTIONS = [
+  {value: "none", label: "Không viền"},
+  {value: "dashed", label: "Nét đứt"},
+  {value: "solid", label: "Nét liền"},
+];
+
+const PAGE_NUM_POSITION_OPTIONS = [
+  {value: "header", label: "Đầu trang"},
+  {value: "footer", label: "Cuối trang"},
+];
+
+const PAGE_NUM_ALIGN_OPTIONS = [
+  {value: "left", label: "Trái"},
+  {value: "center", label: "Giữa"},
+  {value: "right", label: "Phải"},
+];
+
+const PAGE_NUM_FORMAT_OPTIONS = [
+  {value: "plain", label: "Số trang (2)"},
+  {value: "page_of_total", label: "Trang 2 / 5"},
+];
 
 const hasToken = (text, tokenKey) => {
   if (!text) return false;
@@ -61,6 +83,42 @@ const FooterFormTab = ({
 
   const dateLine = footer.date_line || {};
   const columns = footer.signature_table?.columns || [];
+  const sigBorderStyle =
+    footer.signature_table?.border_style || footer.signature_border_style || "dashed";
+  const pageNumber = {
+    enabled: true,
+    position: "footer",
+    alignment: "center",
+    format: "page_of_total",
+    hide_on_first_page: false,
+    ...(footer.page_number || {}),
+  };
+
+  const updateSigBorderStyle = (borderStyle) => {
+    setFooter((prev) => ({
+      ...prev,
+      signature_border_style: borderStyle,
+      signature_table: {
+        ...(prev.signature_table || {}),
+        border_style: borderStyle,
+      },
+    }));
+  };
+
+  const updatePageNumber = (key, val) => {
+    setFooter((prev) => ({
+      ...prev,
+      page_number: {
+        enabled: true,
+        position: "footer",
+        alignment: "center",
+        format: "page_of_total",
+        hide_on_first_page: false,
+        ...(prev.page_number || {}),
+        [key]: val,
+      },
+    }));
+  };
   const safeColIdx = Math.min(
     Math.max(currentColIdx, 0),
     Math.max(columns.length - 1, 0),
@@ -321,7 +379,7 @@ const FooterFormTab = ({
             <label className="text-[13px] font-semibold text-[#1f2937] whitespace-nowrap">
               Ngày tháng ban hành
             </label>
-            <Tooltip title="Nhấp hoặc kéo thả các mốc [DD], [MM], [YYYY] vào ô nhập để tự động điền ngày duyệt khi xuất DOCX.">
+            <Tooltip title="Nhấp hoặc kéo thả các mốc [DD], [MM], [YYYY] vào ô nhập để tự động điền ngày phê duyệt khi xuất bản Word.">
               <QuestionCircleOutlined className="text-[#9ca3af] hover:text-[#1890ff] text-[13px] cursor-help" />
             </Tooltip>
           </div>
@@ -361,7 +419,7 @@ const FooterFormTab = ({
       <div className="flex flex-col gap-2.5 pt-3 border-t border-[#e2e8f0]">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[13px] font-semibold text-[#1f2937]">
-            {`Cấu hình Footer`}
+            {`Khối chữ ký cuối trang`}
           </span>
           {columns.length < 4 && (
             <Button
@@ -373,6 +431,18 @@ const FooterFormTab = ({
               Thêm cột
             </Button>
           )}
+        </div>
+
+        <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] p-3">
+          <span className="text-[12px] font-medium text-[#374151] block mb-1.5">
+            Viền khung chữ ký
+          </span>
+          <OptionPillGroup
+            columns={3}
+            options={SIG_BORDER_OPTIONS}
+            value={sigBorderStyle}
+            onChange={updateSigBorderStyle}
+          />
         </div>
 
         <div className="flex flex-col gap-2.5">
@@ -393,6 +463,72 @@ const FooterFormTab = ({
             />
           ))}
         </div>
+      </div>
+
+      <div className="flex flex-col gap-2.5 pt-3 border-t border-[#e2e8f0]">
+        <div className="flex items-center justify-between">
+          <span className="text-[13px] font-semibold text-[#1f2937]">
+            Đánh số trang
+          </span>
+          <Switch
+            size="small"
+            checked={pageNumber.enabled !== false}
+            onChange={(checked) => updatePageNumber("enabled", checked)}
+          />
+        </div>
+
+        {pageNumber.enabled !== false && (
+          <div className="flex flex-col gap-3 bg-[#f8fafc] border border-[#e2e8f0] rounded-[8px] p-3">
+            <div>
+              <span className="text-[12px] font-medium text-[#374151] block mb-1.5">
+                Vị trí
+              </span>
+              <OptionPillGroup
+                columns={2}
+                options={PAGE_NUM_POSITION_OPTIONS}
+                value={pageNumber.position}
+                onChange={(val) => updatePageNumber("position", val)}
+              />
+            </div>
+
+            <div>
+              <span className="text-[12px] font-medium text-[#374151] block mb-1.5">
+                Căn lề
+              </span>
+              <OptionPillGroup
+                columns={3}
+                options={PAGE_NUM_ALIGN_OPTIONS}
+                value={pageNumber.alignment}
+                onChange={(val) => updatePageNumber("alignment", val)}
+              />
+            </div>
+
+            <div>
+              <span className="text-[12px] font-medium text-[#374151] block mb-1.5">
+                Kiểu hiển thị
+              </span>
+              <OptionPillGroup
+                columns={2}
+                options={PAGE_NUM_FORMAT_OPTIONS}
+                value={pageNumber.format}
+                onChange={(val) => updatePageNumber("format", val)}
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#e2e8f0]">
+              <span className="text-[12px] font-medium text-[#374151]">
+                Ẩn số trang ở trang đầu tiên
+              </span>
+              <Switch
+                size="small"
+                checked={Boolean(pageNumber.hide_on_first_page)}
+                onChange={(checked) =>
+                  updatePageNumber("hide_on_first_page", checked)
+                }
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -11,11 +11,18 @@ MEDIA_ROOT = BASE_DIR / "media"
 if "test" in sys.argv:
     MEDIA_ROOT = Path(tempfile.mkdtemp(prefix="managesyllabus_test_media_"))
     atexit.register(shutil.rmtree, MEDIA_ROOT, ignore_errors=True)
-SECRET_KEY = 'django-insecure-xip=nlds614968_x=o4yy4i&w9zjkp*7)knb^67ux_td=3-1rh'
+SECRET_KEY = os.getenv(
+    'DJANGO_SECRET_KEY',
+    'django-insecure-xip=nlds614968_x=o4yy4i&w9zjkp*7)knb^67ux_td=3-1rh',
+)
 
-DEBUG = True
+DEBUG = os.getenv('DJANGO_DEBUG', 'true').lower() == 'true'
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = [
+    h.strip() for h in os.getenv('DJANGO_ALLOWED_HOSTS', '*').split(',') if h.strip()
+]
+USE_X_FORWARDED_HOST = True
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CORS_ALLOWED_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000",]
 
 INSTALLED_APPS = [
@@ -78,16 +85,17 @@ pymysql.install_as_MySQLdb()
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'managesyllabusv2',
-        'USER': 'root',
-        'PASSWORD': '123456',
-        'HOST': '',
+        'NAME': os.getenv('DATABASE_NAME', 'managesyllabusv2'),
+        'USER': os.getenv('DATABASE_USER', 'root'),
+        'PASSWORD': os.getenv('DATABASE_PASSWORD', '123456'),
+        'HOST': os.getenv('DATABASE_HOST', ''),
+        'PORT': os.getenv('DATABASE_PORT', '3306'),
         'CONN_MAX_AGE': 0 if 'test' in sys.argv else int(os.getenv('DB_CONN_MAX_AGE', '0')),
         'CONN_HEALTH_CHECKS': True,
     }
 }
 
-DJANGO_INTERNAL_URL = 'http://host.docker.internal:8000'
+DJANGO_INTERNAL_URL = os.getenv('DJANGO_INTERNAL_URL', 'http://host.docker.internal:8000')
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -112,7 +120,8 @@ USE_I18N = True
 
 USE_TZ = True
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 CKEDITOR_UPLOAD_PATH = "images/ckeditors/"
@@ -164,6 +173,8 @@ SSE_HEARTBEAT_SECONDS = float(os.getenv("SSE_HEARTBEAT_SECONDS", "20.0"))
 SSE_MAX_CONNECTIONS_PER_USER = int(os.getenv("SSE_MAX_CONNECTIONS_PER_USER", "5"))
 SSE_QUEUE_MAX_SIZE = int(os.getenv("SSE_QUEUE_MAX_SIZE", "100"))
 METRICS_ENABLED = os.getenv("METRICS_ENABLED", "true").lower() == "true"
+GOTENBERG_URL = os.getenv("GOTENBERG_URL", "http://127.0.0.1:3001")
+GOTENBERG_TIMEOUT = float(os.getenv("GOTENBERG_TIMEOUT", "30.0"))
 
 
 if IS_TESTING:

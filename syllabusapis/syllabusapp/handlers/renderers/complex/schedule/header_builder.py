@@ -26,22 +26,19 @@ def style_schedule_cell(
 
 class ScheduleHeaderBuilder:
 
-    GROUP_TITLES = {
-        "morning": "Lớp buổi sáng",
-        "evening": "Lớp buổi tối",
-        "practice": "Thực hành",
-    }
-
     @classmethod
     def create_schedule_table(
         cls,
         doc: Document,
-        group_key: str,
+        group_title: str = "Kế hoạch giảng dạy",
         activity_specs: list[dict] | None = None,
     ):
         specs = activity_specs or build_schedule_activity_specs()
         p = doc.add_paragraph()
-        p.add_run(cls.GROUP_TITLES.get(group_key, "Lớp buổi sáng")).bold = True
+        p.paragraph_format.keep_with_next = True
+        p.paragraph_format.space_before = Pt(6)
+        p.paragraph_format.space_after = Pt(3)
+        p.add_run(group_title or "Kế hoạch giảng dạy").bold = True
 
         total_cols = 5 + 2 * len(specs)
         table = doc.add_table(rows=5, cols=total_cols)
@@ -67,6 +64,8 @@ class ScheduleHeaderBuilder:
     def sync_activity_headers(table, activity_specs: list[dict]) -> None:
         if len(table.rows) < 2:
             return
+        if len(table.columns) > 2 and "CDR" in (table.cell(0, 2).text or ""):
+            table.cell(0, 2).text = table.cell(0, 2).text.replace("CDR", "CĐR")
         for idx, spec in enumerate(activity_specs):
             col_idx = 3 + 2 * idx
             if col_idx >= len(table.columns):
@@ -140,12 +139,9 @@ class ScheduleHeaderBuilder:
 
     @staticmethod
     def build_col_twips(activity_specs: list[dict]) -> list[int]:
-        twips = [850, 2600, 900]
-        for spec in activity_specs:
-            act_w = 2000 if spec.get("category") == "offline" else 1800
-            twips.extend([act_w, 650])
-        twips.extend([1300, 1300])
-        return twips
+        from .schedule_helpers import build_schedule_col_twips
+
+        return build_schedule_col_twips(activity_specs)
 
     @classmethod
     def apply_column_widths(

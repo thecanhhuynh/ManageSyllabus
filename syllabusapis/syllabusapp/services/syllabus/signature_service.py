@@ -149,7 +149,7 @@ class SignatureService:
             if not methods.exists() or total_weight != 100:
                 missing.append(f"Phương pháp đánh giá (tổng trọng số = {total_weight}%, yêu cầu 100%)")
 
-        if cls._has_section_code(active_codes, "objective_outcomes", "objectives_and_outcomes"):
+        if cls._has_section_code(active_codes, "objective_outcomes"):
             if not CourseObjective.objects.filter(syllabus=syllabus).exists():
                 missing.append("Mục tiêu môn học (CO)")
 
@@ -259,6 +259,50 @@ class SignatureService:
         cls._advance_syllabus_status(syllabus, role, user)
         return sig, ""
 
+    @classmethod
+    def _resolve_approval_signature_file(cls, user, image_raw):
+        if image_raw:
+            processed = cls.process_signature_image(image_raw, prefix="dean_sig")
+            if not processed:
+                return None, "Ảnh chữ ký không hợp lệ."
+            return processed, ""
+        lecturer = Lecturer.objects.filter(user_id=getattr(user, "id", None)).first()
+        if not lecturer or not lecturer.signature_image:
+            return None, ""
+        return lecturer.signature_image, ""
+
+    @classmethod
+    def save_dean_approval_signature(
+        cls, user, syllabus: Syllabus, image_raw=None
+    ) -> tuple[bool, str]:
+        image_file, err = cls._resolve_approval_signature_file(user, image_raw)
+        if err:
+            return False, err
+        if not image_file:
+            return True, ""
+
+        role = SyllabusSignature.SignatureRole.FACULTY_DEAN
+        lecturer = Lecturer.objects.filter(user_id=getattr(user, "id", None)).first()
+        existing = SyllabusSignature.objects.filter(syllabus=syllabus, role=role).first()
+        old_name = existing.signature_image.name if existing and existing.signature_image else None
+        old_storage = existing.signature_image.storage if existing and existing.signature_image else None
+
+        sig, _ = SyllabusSignature.objects.update_or_create(
+            syllabus=syllabus,
+            role=role,
+            defaults={
+                "signer": user,
+                "signer_name": cls._format_signer_name(user),
+                "signer_title": cls._resolve_signer_title(lecturer, role, syllabus),
+                "signature_image": image_file,
+                "status": SyllabusSignature.SignatureStatus.SIGNED,
+            },
+        )
+        cls._cleanup_replaced_signature_file(
+            old_storage, old_name, sig.signature_image.name if sig.signature_image else None
+        )
+        return True, ""
+
     @staticmethod
     def _cleanup_replaced_signature_file(storage, old_name: str | None, new_name: str | None) -> None:
         if not storage or not old_name or old_name == new_name:
@@ -280,7 +324,7 @@ class SignatureService:
             decoded = cls.decode_base64_image(image_raw)
             if decoded:
                 return decoded
-        lecturer = getattr(user, "lecturer_profile", None)
+        lecturer = Lecturer.objects.filter(user_id=getattr(user, "id", None)).first()
         if lecturer and lecturer.signature_image:
             return lecturer.signature_image
         return None

@@ -8,26 +8,75 @@ import {
   Modal,
   Table,
 } from "antd";
-import {useContext, useEffect, useState} from "react";
+import {useEffect, useState} from "react";
 import {authApis, endpoints} from "../../config/Apis";
 import {
   SearchOutlined,
   EditOutlined,
-  DownloadOutlined,
+  EyeOutlined,
+  FileWordOutlined,
+  FilePdfOutlined,
   CheckCircleOutlined,
+  SafetyCertificateOutlined,
+  SettingOutlined,
+  FileTextOutlined,
+  UserOutlined,
 } from "@ant-design/icons";
 import MySpinner from "../../components/common/LoadingSpinner";
 import LazySelect from "../../components/common/LazySelect";
 import StatusTag from "../../components/common/StatusTag";
-import {useNavigate} from "react-router-dom";
-import {MyUserContext} from "../../config/contexts/MyContext";
+import DashboardHeader from "../../components/common/DashboardHeader";
+import {useNavigate, useSearchParams} from "react-router-dom";
+import {useAuth} from "../../config/contexts/MyContext";
 import SignatureService from "../../services/signatureService";
 import {getApiErrorMessage, getApiSuccessMessage} from "../../utils/apiMessage";
+import {exportSyllabusFile} from "../../utils/exportFileHelper";
 import CleanInput from "../../components/common/CleanInput";
 
+const buildHomeQuickStats = (programs, activeTab, tabCache) => {
+  if (!programs || programs.length === 0) return [];
+  const stats = [`${programs.length} chương trình đào tạo`];
+  const activeProgram = programs.find((p) => String(p.id) === String(activeTab));
+  const activeCache = activeTab ? tabCache[String(activeTab)] : null;
+  if (activeProgram && typeof activeCache?.total === "number") {
+    stats.push(`${activeCache.total} đề cương (${activeProgram.name})`);
+  }
+  return stats;
+};
+
+const resolveHomePrimaryAction = (auth, nav) => {
+  if (auth.isAdmin) {
+    return {
+      label: "Quản trị hệ thống",
+      icon: <SettingOutlined />,
+      onClick: () => nav("/admin"),
+    };
+  }
+  if (auth.isSpecialist) {
+    return {
+      label: "Thiết kế biểu mẫu",
+      icon: <FileTextOutlined />,
+      onClick: () => nav("/specialist"),
+    };
+  }
+  if (auth.isFacultyLeader) {
+    return {
+      label: "Phê duyệt đề cương",
+      icon: <SafetyCertificateOutlined />,
+      onClick: () => nav("/approvals"),
+    };
+  }
+  return {
+    label: "Hồ sơ & Chữ ký",
+    icon: <UserOutlined />,
+    onClick: () => nav("/profile"),
+  };
+};
+
 const Home = () => {
-  const [user] = useContext(MyUserContext);
-  const [exportingId, setExportingId] = useState(null);
+  const auth = useAuth();
+  const {user} = auth;
+  const [exportingKey, setExportingKey] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [quickApproveModal, setQuickApproveModal] = useState({
     open: false,
@@ -45,6 +94,7 @@ const Home = () => {
   const [tabCache, setTabCache] = useState({});
 
   const nav = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const fetchSyllabusesPage = async (tabId, pageToLoad = 1) => {
     let url = `${endpoints["syllabuses-programs"](tabId)}?page=${pageToLoad}`;
@@ -143,7 +193,13 @@ const Home = () => {
       if (page === 1) {
         setPrograms(newPrograms);
         if (newPrograms.length > 0) {
-          setActiveTab(newPrograms[0].id.toString());
+          const requestedTab = searchParams.get("tab");
+          const hasRequestedTab =
+            requestedTab &&
+            newPrograms.some((p) => String(p.id) === String(requestedTab));
+          setActiveTab(
+            hasRequestedTab ? String(requestedTab) : newPrograms[0].id.toString(),
+          );
           prefetchPrograms(newPrograms);
         }
         return;
@@ -161,6 +217,63 @@ const Home = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
+  useEffect(() => {
+    const approveId = searchParams.get("approveId");
+    if (!approveId || !user) return;
+
+    const cachedLists = Object.values(tabCache);
+    if (cachedLists.length === 0) return;
+
+    const findInCache = () => {
+      for (const entry of cachedLists) {
+        const hit = (entry?.items || []).find(
+          (item) => String(item.id) === String(approveId),
+        );
+        if (hit) return hit;
+      }
+      return null;
+    };
+
+    const clearApproveParam = () => {
+      const next = new URLSearchParams(searchParams);
+      next.delete("approveId");
+      setSearchParams(next, {replace: true});
+    };
+
+    const found = findInCache();
+    if (found) {
+      setQuickApproveModal({open: true, item: found, loading: false});
+      clearApproveParam();
+      return;
+    }
+
+    const stillLoading = cachedLists.some((entry) => entry?.loading);
+    if (stillLoading) return;
+
+    authApis()
+      .get(endpoints["syllabus-detail"](approveId))
+      .then((res) => {
+        if (res?.data?.id) {
+          setQuickApproveModal({open: true, item: res.data, loading: false});
+        }
+      })
+      .catch(() => {})
+      .finally(clearApproveParam);
+  }, [searchParams, setSearchParams, tabCache, user]);
+
+  const handlePreviewBeforeQuickApprove = () => {
+    const item = quickApproveModal.item;
+    if (!item?.id) return;
+    const backParams = new URLSearchParams();
+    backParams.set("approveId", String(item.id));
+    if (activeTab) backParams.set("tab", String(activeTab));
+    const returnUrl = `/?${backParams.toString()}`;
+    window.history.replaceState(window.history.state, "", returnUrl);
+    nav(
+      `/syllabuses/${item.id}?preview=1&returnUrl=${encodeURIComponent(returnUrl)}`,
+    );
+  };
+
   const handleTabChange = (key) => {
     setActiveTab(key);
     if (!tabCache[key]) {
@@ -168,11 +281,15 @@ const Home = () => {
     }
   };
 
-  const handleExportDocx = async (itemOrId) => {
+  const handleExportFile = async (itemOrId, fileType = "docx") => {
     const syllabusId = typeof itemOrId === "object" ? itemOrId.id : itemOrId;
-    const isApproved = typeof itemOrId === "object"
-      ? Boolean((itemOrId.is_approved || itemOrId.status === "Approved") && itemOrId.approved_by)
-      : true;
+    const isApproved =
+      typeof itemOrId === "object"
+        ? Boolean(
+            (itemOrId.is_approved || itemOrId.status === "Approved") &&
+            itemOrId.approved_by,
+          )
+        : true;
 
     if (typeof itemOrId === "object" && !isApproved) {
       message.warning(
@@ -181,60 +298,13 @@ const Home = () => {
       return;
     }
 
-    try {
-      setExportingId(syllabusId);
-      message.loading({
-        content: "Đang tạo tệp Word...",
-        key: `export_${syllabusId}`,
-      });
-
-      const url = endpoints["export-docx"](syllabusId);
-      const res = await authApis().get(url, {responseType: "blob"});
-
-      const fileData = res.data ? res.data : res;
-      if (!fileData) {
-        throw new Error("Không nhận được dữ liệu tệp từ máy chủ.");
-      }
-
-      const blob = new Blob([fileData], {
-        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      });
-      const downloadUrl = window.URL.createObjectURL(blob);
-
-      const link = document.createElement("a");
-      link.href = downloadUrl;
-      link.setAttribute("download", `De_Cuong_${syllabusId}.docx`);
-
-      document.body.appendChild(link);
-      link.click();
-
-      link.parentNode.removeChild(link);
-      window.URL.revokeObjectURL(downloadUrl);
-
-      message.success({
-        content: "Đã tải tệp Word thành công!",
-        key: `export_${syllabusId}`,
-      });
-    } catch (error) {
-      console.error(error);
-      if (error?.response?.data instanceof Blob) {
-        try {
-          const text = await error.response.data.text();
-          message.warning({
-            content: text || "Đề cương chưa được Lãnh đạo Khoa phê duyệt.",
-            key: `export_${syllabusId}`,
-          });
-          return;
-        } catch {
-        }
-      }
-      message.error({
-        content: "Lỗi khi xuất tệp Word!",
-        key: `export_${syllabusId}`,
-      });
-    } finally {
-      setExportingId(null);
-    }
+    const activeKey = `${syllabusId}_${fileType}`;
+    await exportSyllabusFile({
+      syllabusId,
+      fileType,
+      onStart: () => setExportingKey(activeKey),
+      onFinish: () => setExportingKey(null),
+    });
   };
 
   const isFacultyLeader = Boolean(
@@ -254,7 +324,10 @@ const Home = () => {
       setQuickApproveModal((prev) => ({...prev, loading: true}));
       const res = await SignatureService.approveSyllabus(item.id);
       message.success(
-        getApiSuccessMessage(res, `Đã phê duyệt thành công đề cương "${item.name}"!`),
+        getApiSuccessMessage(
+          res,
+          `Đã phê duyệt thành công đề cương "${item.name}"!`,
+        ),
       );
       setQuickApproveModal({open: false, item: null, loading: false});
       if (activeTab) {
@@ -298,6 +371,32 @@ const Home = () => {
     return true;
   };
 
+  const canExportItem = (item) => {
+    if (!user || !item) return false;
+    if (user.is_superuser || user.user_role === "admin") return true;
+    const isOwner = Boolean(
+      (item.lecturer?.user?.id && item.lecturer.user.id === user.id) ||
+      (item.lecturer?.id &&
+        user.lecturer?.id &&
+        item.lecturer.id === user.lecturer.id) ||
+      (item.lecturer_id &&
+        (item.lecturer_id === user.lecturer?.id ||
+          item.lecturer_id === user.id)),
+    );
+    if (isOwner) return true;
+    const userFacultyId =
+      user.lecturer?.faculty?.id ??
+      user.lecturer?.faculty_id ??
+      user.lecturer?.faculty;
+    const itemFacultyId = item.faculty?.id ?? item.faculty_id ?? item.faculty;
+    return Boolean(
+      user.lecturer?.is_leader &&
+      userFacultyId &&
+      itemFacultyId &&
+      userFacultyId === itemFacultyId,
+    );
+  };
+
   const columns = [
     {
       title: "Mã HP",
@@ -307,7 +406,7 @@ const Home = () => {
         const code = record.subject_code || record.subject?.code;
         return (
           <span className="text-[#1890ff] font-semibold whitespace-nowrap">
-            {code || "N/A"}
+            {code || "Chưa có"}
           </span>
         );
       },
@@ -346,7 +445,7 @@ const Home = () => {
           record.lecturer_name ||
           (record.lecturer?.last_name
             ? `${record.lecturer.last_name} ${record.lecturer.first_name}`.trim()
-            : "N/A");
+            : "Chưa phân công");
         return (
           <div style={{minWidth: 150, wordBreak: "normal"}}>
             <div className="text-[#374151] font-medium">{lecName}</div>
@@ -420,10 +519,11 @@ const Home = () => {
     {
       title: "Thao tác",
       key: "actions",
-      width: 280,
+      width: 340,
       fixed: "right",
       render: (_, item) => {
         const canApprove = canApproveItem(item);
+        const canExport = canExportItem(item);
         const isApproved = Boolean(
           item.status === "Approved" || item.is_approved,
         );
@@ -435,7 +535,6 @@ const Home = () => {
                 icon={<EditOutlined />}
                 type="primary"
                 ghost
-                className="rounded-[6px] font-medium"
                 onClick={() => nav(`/syllabuses/${item.id}`)}
               >
                 Chỉnh sửa
@@ -447,39 +546,39 @@ const Home = () => {
                   size="small"
                   type="primary"
                   icon={<CheckCircleOutlined />}
-                  className="rounded-[6px] font-medium"
-                  style={{backgroundColor: "#16a34a", borderColor: "#16a34a"}}
+                  className="ms-btn-success"
                   onClick={() => handleQuickApprove(item)}
                 >
                   Phê duyệt
                 </Button>
               </Tooltip>
             )}
-            <Tooltip
-              title={
-                isApproved
-                  ? "Tải xuống file Word"
-                  : "Đề cương chưa được phê duyệt"
-              }
-            >
-              <span>
-                <Button
-                  size="small"
-                  icon={<DownloadOutlined />}
-                  disabled={!isApproved}
-                  loading={exportingId === item.id}
-                  className="rounded-[6px] font-medium"
-                  style={
-                    isApproved
-                      ? {color: "#16a34a", borderColor: "#16a34a"}
-                      : undefined
-                  }
-                  onClick={() => handleExportDocx(item)}
-                >
-                  Xuất file
-                </Button>
-              </span>
-            </Tooltip>
+            {canExport && isApproved && (
+              <>
+                <Tooltip title="Tải xuống tệp Word">
+                  <Button
+                    size="small"
+                    icon={<FileWordOutlined />}
+                    loading={exportingKey === `${item.id}_docx`}
+                    className="ms-btn-success-outline"
+                    onClick={() => handleExportFile(item, "docx")}
+                  >
+                    Word
+                  </Button>
+                </Tooltip>
+                <Tooltip title="Tải xuống tệp PDF">
+                  <Button
+                    size="small"
+                    danger
+                    icon={<FilePdfOutlined />}
+                    loading={exportingKey === `${item.id}_pdf`}
+                    onClick={() => handleExportFile(item, "pdf")}
+                  >
+                    PDF
+                  </Button>
+                </Tooltip>
+              </>
+            )}
           </Space>
         );
       },
@@ -490,14 +589,11 @@ const Home = () => {
 
   return (
     <div className="w-full pb-8">
-      <div className="mb-[20px]">
-        <h1 className="text-[22px] font-bold text-[#1f2937] m-0">
-          Quản lý Đề cương Môn học
-        </h1>
-        <p className="text-[13px] text-[#6b7280] mt-1 mb-0">
-          Tra cứu, biên soạn, phê duyệt và xuất file DOCX đề cương theo chương trình đào tạo
-        </p>
-      </div>
+      <DashboardHeader
+        className="mb-[20px]"
+        stats={buildHomeQuickStats(programs, activeTab, tabCache)}
+        primaryAction={resolveHomePrimaryAction(auth, nav)}
+      />
 
       <div className="ms-home-filter-bar flex flex-wrap items-center gap-3 mb-[20px]">
         <div className="flex-1 min-w-[260px]">
@@ -633,20 +729,17 @@ const Home = () => {
             <strong>{quickApproveModal.item?.lecturer_name}</strong> | Môn:{" "}
             <strong>{quickApproveModal.item?.subject_name}</strong>
           </p>
-          <div
-            style={{
-              background: "#f0fdf4",
-              border: "1px solid #bbf7d0",
-              padding: 12,
-              borderRadius: 8,
-              fontSize: 13,
-              color: "#166534",
-            }}
-          >
-            Chữ ký cá nhân trong hồ sơ của bạn ({user?.last_name}{" "}
-            {user?.first_name}) sẽ được tự động đóng dấu vào bảng chữ ký ở
-            chân trang khi xuất file Word.
-          </div>
+          {quickApproveModal.item?.id && (
+            <div style={{marginTop: 8}}>
+              <Button
+                icon={<EyeOutlined />}
+                onClick={handlePreviewBeforeQuickApprove}
+                className="rounded-[8px] font-medium text-[#1890ff] border-[#91caff]"
+              >
+                Xem trước nội dung đề cương trước khi duyệt
+              </Button>
+            </div>
+          )}
         </div>
       </Modal>
     </div>

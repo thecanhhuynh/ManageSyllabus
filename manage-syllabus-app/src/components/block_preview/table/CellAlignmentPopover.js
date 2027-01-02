@@ -19,10 +19,17 @@ export const ALIGN_ICONS = {
 
 export const ALIGN_KEYS = ["LEFT", "CENTER", "RIGHT", "JUSTIFY"];
 
+export const ALIGN_LABELS = {
+  LEFT: "trái",
+  CENTER: "giữa",
+  RIGHT: "phải",
+  JUSTIFY: "đều 2 bên",
+};
+
 export const CellAlignPopoverContent = ({ currentAlign, onSelectAlign, onClearAlign }) => (
   <div className="flex items-center gap-1 p-1">
     {ALIGN_KEYS.map((align) => (
-      <Tooltip key={align} title={`Căn ${align}`}>
+      <Tooltip key={align} title={`Căn ${ALIGN_LABELS[align]}`}>
         <Button
           size="small"
           type={currentAlign === align ? "primary" : "default"}
@@ -61,7 +68,7 @@ export const BatchAlignmentBar = ({ count, onAlign, onClear, onDeselect }) => (
     </div>
     <div className="flex items-center gap-1.5">
       {ALIGN_KEYS.map((align) => (
-        <Tooltip key={align} title={`Căn ${align} cho ${count} ô đã chọn`}>
+        <Tooltip key={align} title={`Căn ${ALIGN_LABELS[align]} cho ${count} ô đã chọn`}>
           <Button
             size="small"
             icon={ALIGN_ICONS[align]}
